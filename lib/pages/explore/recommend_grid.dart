@@ -130,10 +130,10 @@ class ExploreRecommendPageState
             // 空结果也给「换一批」：源偶尔超时/限流时，整页只剩一句
             // 「暂无推荐」，用户没有重新拉取的入口。
             onPressed: () => _load(next: true),
-            icon: HugeIcon(
+            icon: KcIcon(
               // 交叉箭头 = 换一批；原来用的循环箭头（Refresh）会让人以为
               // 只是重新加载眼前这一批，而内容其实不会变。
-              icon: HugeIcons.strokeRoundedShuffle,
+              Symbols.shuffle_rounded,
               size: 16,
               color: cs.onSurfaceVariant,
             ),

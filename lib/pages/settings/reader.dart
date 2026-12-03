@@ -10,6 +10,9 @@ enum ReaderSettingsSection {
   /// 全部（阅读器浮层里打开时用）。
   all,
 
+  /// 合并后的单页双分段 Tab（画面与布局 | 翻页与交互）。
+  tabbed,
+
   /// 阅读布局 + 图片与缩放。
   reading,
 
@@ -25,19 +28,23 @@ class ReaderSettings extends StatefulWidget {
     this.comicSource,
     this.appbarColor,
     this.section = ReaderSettingsSection.all,
+    this.initialTab = 0,
   });
 
   final void Function(String key)? onChanged;
   final String? comicId;
   final String? comicSource;
 
-  /// 只渲染哪一段；根页拆出来的两页分别传 [ReaderSettingsSection.reading]
-  /// 与 [ReaderSettingsSection.turning]。
+  /// 只渲染哪一段；根页合并后默认走 [ReaderSettingsSection.tabbed]。
   final ReaderSettingsSection section;
+
+  /// [ReaderSettingsSection.tabbed] 下的初始分段下标（0=画面与布局，1=翻页与交互）。
+  final int initialTab;
 
   String get _title => switch (section) {
     ReaderSettingsSection.reading => "Reading & images",
     ReaderSettingsSection.turning => "Page & interface",
+    ReaderSettingsSection.tabbed => "Reader Settings",
     ReaderSettingsSection.all => "Reader Settings",
   };
 
@@ -53,6 +60,208 @@ class ReaderSettings extends StatefulWidget {
 }
 
 class _ReaderSettingsState extends State<ReaderSettings> {
+  late int _tabIndex = widget.initialTab.clamp(0, 1);
+
+  void _applyPreset({required bool webtoon}) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (webtoon) {
+        _writeReaderSetting('readerMode', 'continuousTopToBottom');
+        _writeReaderSetting('autoWebtoon', true);
+        _writeReaderSetting('webtoonMargin', 0);
+      } else {
+        _writeReaderSetting('readerMode', 'galleryRightToLeft');
+        _writeReaderSetting('enableTapToTurnPages', true);
+        _writeReaderSetting('enablePageAnimation', true);
+      }
+      appdata.saveData();
+    });
+    widget.onChanged?.call('readerMode');
+    context.showMessage(
+      message: webtoon
+          ? "Applied Webtoon Scroll preset".tl
+          : "Applied Manga Paged preset".tl,
+    );
+  }
+
+  Widget _buildPresetBar() {
+    final cs = Theme.of(context).colorScheme;
+    final mode = _readReaderString('readerMode');
+    final isWebtoon = mode == 'continuousTopToBottom';
+    final isManga = mode == 'galleryRightToLeft';
+
+    Widget chip({
+      required String label,
+      required IconData icon,
+      required bool active,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: KcPressScale(
+          pressedScale: 0.97,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kcRadius16),
+              boxShadow: active ? null : kcClashChipShadow(context),
+            ),
+            child: Material(
+              color: active ? kcAccentColor(context) : cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(kcRadius16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kcSpaceMd,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      KcIcon(
+                        icon,
+                        size: 16,
+                        color: active ? kcOnAccentColor : cs.onSurfaceVariant,
+                        filled: active,
+                      ),
+                      const SizedBox(width: kcSpace6),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            fontWeight: FontWeight.w600,
+                            color: active ? kcOnAccentColor : cs.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+      child: Row(
+        children: [
+          chip(
+            label: "Webtoon Scroll".tl,
+            icon: Symbols.auto_stories_rounded,
+            active: isWebtoon,
+            onTap: () => _applyPreset(webtoon: true),
+          ),
+          const SizedBox(width: kcSpaceSm),
+          chip(
+            label: "Manga Paged".tl,
+            icon: Symbols.menu_book_rounded,
+            active: isManga,
+            onTap: () => _applyPreset(webtoon: false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTapZoneDiagram() {
+    final cs = Theme.of(context).colorScheme;
+    final layout = _readReaderString('tapZoneLayout');
+    final reversed = _readReaderSetting('reverseTapToTurnPages') == true;
+    final leftLabel = reversed ? "Next".tl : "Prev".tl;
+    final rightLabel = reversed ? "Prev".tl : "Next".tl;
+    final menuLabel = "Menu".tl;
+
+    int leftFlex = 30;
+    int midFlex = 40;
+    int rightFlex = 30;
+    String lText = leftLabel;
+    String mText = menuLabel;
+    String rText = rightLabel;
+
+    switch (layout) {
+      case 'leftRight':
+        leftFlex = 50;
+        midFlex = 0;
+        rightFlex = 50;
+      case 'rightOnly':
+        leftFlex = 0;
+        midFlex = 40;
+        rightFlex = 60;
+        rText = "Next".tl;
+      case 'leftOnly':
+        leftFlex = 60;
+        midFlex = 40;
+        rightFlex = 0;
+        lText = "Next".tl;
+      case 'edge':
+        leftFlex = 15;
+        midFlex = 70;
+        rightFlex = 15;
+      default:
+        leftFlex = 30;
+        midFlex = 40;
+        rightFlex = 30;
+    }
+
+    Widget zone(int flex, String text, {required bool isMenu}) {
+      if (flex <= 0) return const SizedBox.shrink();
+      return Expanded(
+        flex: flex,
+        child: Container(
+          height: 64,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isMenu
+                ? cs.surface
+                : kcAccentSurface(context, alpha: 0.14),
+            borderRadius: BorderRadius.circular(kcRadius10),
+          ),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: kcCaption,
+              fontWeight: FontWeight.w600,
+              color: isMenu ? cs.onSurfaceVariant : kcBrandAdaptive(context),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          boxShadow: kcClashChipShadow(context),
+        ),
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcRadius16),
+          child: Padding(
+            padding: const EdgeInsets.all(kcSpaceMd),
+            child: Row(
+              spacing: kcSpace6,
+              children: [
+                zone(leftFlex, lText, isMenu: false),
+                zone(midFlex, mText, isMenu: true),
+                zone(rightFlex, rText, isMenu: false),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   bool _isChapterCommentsAtEndSupported() {
     // Route through the scope-aware helpers: reading the global key directly
     // skips the comic- and device-specific overrides, so this entry would show
@@ -139,9 +348,13 @@ class _ReaderSettingsState extends State<ReaderSettings> {
         !isEnabledSpecificSettings &&
         appdata.settings.isDeviceSpecificSettingsEnabled();
 
-    // 分段只影响「根页拆出来的两页」：整页模式两段都为 true。
-    final showReading = widget.section != ReaderSettingsSection.turning;
-    final showTurning = widget.section != ReaderSettingsSection.reading;
+    final isTabbed = widget.section == ReaderSettingsSection.tabbed;
+    final showReading = isTabbed
+        ? _tabIndex == 0
+        : widget.section != ReaderSettingsSection.turning;
+    final showTurning = isTabbed
+        ? _tabIndex == 1
+        : widget.section != ReaderSettingsSection.reading;
 
     return SmoothCustomScrollView(
       slivers: [
@@ -154,10 +367,30 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           backgroundColor: widget.appbarColor,
           leading: IconButton(
             tooltip: "Close".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+            icon: KcIcon(Symbols.close_rounded, size: 18),
             onPressed: () => Navigator.maybePop(context),
           ),
         ),
+        if (isTabbed)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceSm,
+                kcSpaceLg,
+                kcSpaceXs,
+              ),
+              child: KcChoiceTabBar(
+                labels: ["Display & layout".tl, "Turning & UI".tl],
+                index: _tabIndex,
+                onChanged: (i) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _tabIndex = i);
+                },
+              ),
+            ),
+          ),
+        _buildPresetBar().toSliver(),
         if (comicId != null && sourceKey != null)
           SliverMainAxisGroup(
             slivers: [
@@ -260,10 +493,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
         if (showTurning) ...[
           _SettingPartTitle(
             title: "Page turning".tl,
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedFlipHorizontal,
-              size: 20,
-            ),
+            icon: KcIcon(Symbols.flip_rounded, size: 20),
           ),
           _SwitchSetting(
             title: "Tap to turn Pages".tl,
@@ -303,6 +533,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
             useDeviceSettings: useDeviceSpecificSettings,
           ).toSliver(),
+          _buildTapZoneDiagram().toSliver(),
           _SwitchSetting(
             title: "Page animation".tl,
             settingKey: "enablePageAnimation",
@@ -344,7 +575,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
         if (showReading) ...[
           _SettingPartTitle(
             title: "Reading layout".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedBook02, size: 20),
+            icon: KcIcon(Symbols.menu_book_rounded, size: 20),
           ),
           SelectSetting(
             title: "Reading mode".tl,
@@ -447,7 +678,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           ),
           _SettingPartTitle(
             title: "Images & zoom".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedImage02, size: 20),
+            icon: KcIcon(Symbols.photo_library_rounded, size: 20),
           ),
           _SwitchSetting(
             title: 'Double tap to zoom'.tl,
@@ -574,7 +805,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
         if (showTurning) ...[
           _SettingPartTitle(
             title: "Interface".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedEye, size: 20),
+            icon: KcIcon(Symbols.visibility_rounded, size: 20),
           ),
           _SwitchSetting(
             title: "Display time & battery info in reader".tl,
@@ -666,7 +897,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
           ).toSliver(),
           _SettingPartTitle(
             title: "Chapters & comments".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedComment01, size: 20),
+            icon: KcIcon(Symbols.chat_bubble_rounded, size: 20),
           ),
           _SwitchSetting(
             title: "Show Chapter Comments".tl,

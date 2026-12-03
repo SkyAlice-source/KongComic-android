@@ -85,11 +85,7 @@ class Select extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedArrowDown01,
-              size: 18,
-              color: kcBrandAdaptive(context),
-            ),
+            KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18, color: kcBrandAdaptive(context)),
           ],
         ).padding(const EdgeInsets.symmetric(horizontal: kcSpaceMd, vertical: kcSpaceXs)),
       ),
@@ -221,11 +217,7 @@ class AnimatedCheckWidget extends AnimatedWidget {
         child: FractionallySizedBox(
           widthFactor: animation.value,
           child: ClipRRect(
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-              size: iconSize,
-              color: kcBrandAdaptive(context),
-            ),
+            child: KcIcon(Symbols.check_circle_rounded, size: iconSize, color: kcBrandAdaptive(context)),
           ),
         ),
       ),
@@ -290,32 +282,39 @@ class OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isSelected
-        ? kcAccentSurface(context, alpha: 0.12)
-        : (isDark ? Colors.white.withValues(alpha: 0.10) : cs.surface);
-    final borderColor = isSelected
         ? kcAccentColor(context)
-        : (isDark ? Colors.white.withValues(alpha: 0.14) : cs.outline);
-    final textColor = isSelected
-        ? kcBrandAdaptive(context)
-        : (isDark ? Colors.white.withValues(alpha: 0.95) : cs.onSurface);
-    return AnimatedContainer(
-      duration: _fastAnimationDuration,
-      constraints: const BoxConstraints(minHeight: 40),
-      decoration: BoxDecoration(
-        color: bg,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(kcRadius8),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(kcRadius8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpace6),
-            child: Text(text, style: TextStyle(color: textColor)),
+        : cs.surfaceContainerLow;
+    final textColor = isSelected ? kcOnAccentColor : cs.onSurfaceVariant;
+    return KcPressScale(
+      pressedScale: 0.96,
+      child: AnimatedContainer(
+        duration: _fastAnimationDuration,
+        constraints: const BoxConstraints(minHeight: 36),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          boxShadow: isSelected ? null : kcClashChipShadow(context),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(kcPillRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceLg,
+                vertical: kcSpaceSm,
+              ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: kcBody,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: textColor,
+                ),
+              ),
+            ),
           ),
         ),
       ),

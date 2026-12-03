@@ -39,17 +39,80 @@ class _AuthPageState extends State<AuthPage> {
           SystemNavigator.pop();
         }
       },
-      child: Material(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedSecurityLock, size: 36),
-              const SizedBox(height: 16),
-              Text("Authentication Required".tl),
-              const SizedBox(height: 16),
-              Button.filled(onPressed: auth, child: Text("Continue".tl)),
-            ],
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
+              padding: const EdgeInsets.all(kcSpaceLg),
+              decoration: BoxDecoration(
+                color: kcTonalCard(context),
+                borderRadius: BorderRadius.circular(kcSurfaceRadius),
+                border: Border.all(
+                  color: kcTonalBorder(context),
+                  width: kcHairline,
+                ),
+                boxShadow: kcClashCardShadow(context),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: kcAccentSurface(context, alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: KcIcon(
+                      Symbols.lock_rounded,
+                      size: 28,
+                      color: kcBrandAdaptive(context),
+                    ),
+                  ),
+                  const SizedBox(height: kcSpaceLg),
+                  Text(
+                    "Authentication Required".tl,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: kcSectionTitle,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: kcSpaceLg),
+                  SizedBox(
+                    width: double.infinity,
+                    child: KcPressScale(
+                      pressedScale: 0.96,
+                      child: Material(
+                        color: kcAccentColor(context),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: auth,
+                          child: SizedBox(
+                            height: kcMinTapTarget,
+                            child: Center(
+                              child: Text(
+                                "Continue".tl,
+                                style: const TextStyle(
+                                  fontSize: kcBody,
+                                  fontWeight: FontWeight.w600,
+                                  color: kcOnAccentColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

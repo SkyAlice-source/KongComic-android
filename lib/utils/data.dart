@@ -23,48 +23,123 @@ Future<File> exportAppData([bool sync = true]) async {
   if (await cacheFile.exists()) {
     await cacheFile.delete();
   }
+  // 导出读的是磁盘上的 appdata.json / syncdata.json，不带 ? 号里那份内存态。
+  // 设置项是异步落盘的（saveData 内部还有 _isSavingData 排队），用户刚改完
+  // 开关就点「导出」，很可能拿到上一次写盘的内容 —— 实测备份里的
+  // appdata.json 比导出时刻早 45 分钟。这里先强制 flush 一次，保证包里是
+  // 「此刻」的状态。传 false：导出不该顺带触发 WebDAV 上传。
+  await appdata.saveData(false);
   await Isolate.run(() {
     var zipFile = ZipFile.open(cacheFilePath);
-    var historyFile = FilePath.join(dataPath, "history.db");
-    var localFavoriteFile = FilePath.join(dataPath, "local_favorite.db");
-    var appdata = FilePath.join(
-      dataPath,
-      sync ? "syncdata.json" : "appdata.json",
-    );
-    var cookies = FilePath.join(dataPath, "cookie.db");
-    var coversDir = FilePath.join(dataPath, "covers");
-    zipFile.addFile("history.db", historyFile);
-    zipFile.addFile("local_favorite.db", localFavoriteFile);
-    zipFile.addFile("appdata.json", appdata);
-    zipFile.addFile("cookie.db", cookies);
-    if (Directory(coversDir).existsSync()) {
-      for (var file in Directory(coversDir).listSync()) {
-        if (file is File) {
-          zipFile.addFile("covers/${file.name}", file.path);
+    try {
+      var historyFile = FilePath.join(dataPath, "history.db");
+      var localFavoriteFile = FilePath.join(dataPath, "local_favorite.db");
+      var appdataFile = FilePath.join(
+        dataPath,
+        sync ? "syncdata.json" : "appdata.json",
+      );
+      var cookies = FilePath.join(dataPath, "cookie.db");
+      var coversDir = FilePath.join(dataPath, "covers");
+      if (File(historyFile).existsSync()) {
+        zipFile.addFile("history.db", historyFile);
+      }
+      if (File(localFavoriteFile).existsSync()) {
+        zipFile.addFile("local_favorite.db", localFavoriteFile);
+      }
+      if (File(appdataFile).existsSync()) {
+        zipFile.addFile("appdata.json", appdataFile);
+      }
+      if (File(cookies).existsSync()) {
+        zipFile.addFile("cookie.db", cookies);
+      }
+      if (Directory(coversDir).existsSync()) {
+        for (var file in Directory(coversDir).listSync()) {
+          if (file is File) {
+            zipFile.addFile("covers/${file.name}", file.path);
+          }
         }
       }
-    }
-    var comicSourceDir = FilePath.join(dataPath, "comic_source");
-    if (Directory(comicSourceDir).existsSync()) {
-      for (var file in Directory(comicSourceDir).listSync()) {
-        if (file is File) {
-          zipFile.addFile("comic_source/${file.name}", file.path);
+      var comicSourceDir = FilePath.join(dataPath, "comic_source");
+      if (Directory(comicSourceDir).existsSync()) {
+        for (var file in Directory(comicSourceDir).listSync()) {
+          if (file is File) {
+            zipFile.addFile("comic_source/${file.name}", file.path);
+          }
         }
       }
+      // 备份 implicitData.json（自定义封面映射等隐式数据）
+      var implicitDataFile = FilePath.join(dataPath, "implicitData.json");
+      if (File(implicitDataFile).existsSync()) {
+        zipFile.addFile("implicitData.json", implicitDataFile);
+      }
+      // 备份 local_path（自定义下载路径）
+      var localPathFile = FilePath.join(dataPath, "local_path");
+      if (File(localPathFile).existsSync()) {
+        zipFile.addFile("local_path", localPathFile);
+      }
+    } finally {
+      // 中途 addFile 抛异常（某个源文件被占用 / 不可读）时也必须关句柄：
+      // 不关会留下一个没写完 central directory 的包，用户拿到的是坏文件，
+      // 而且下一次同名导出（同一秒内重试）会直接撞上它。
+      zipFile.close();
     }
-    // 备份 implicitData.json（自定义封面映射等隐式数据）
-    var implicitDataFile = FilePath.join(dataPath, "implicitData.json");
-    if (File(implicitDataFile).existsSync()) {
-      zipFile.addFile("implicitData.json", implicitDataFile);
-    }
-    // 备份 local_path（自定义下载路径）
-    var localPathFile = FilePath.join(dataPath, "local_path");
-    if (File(localPathFile).existsSync()) {
-      zipFile.addFile("local_path", localPathFile);
-    }
-    zipFile.close();
   });
   return cacheFile;
+}
+
+/// 用备份里的 DB 整包替换本机 DB，失败时回滚。
+///
+/// 旧实现是「close → 删本机 db → rename 备份 → init」：rename 一旦失败
+/// （目标仍在被占用、跨分区、文件系统异常），本机 DB 已经删掉、Manager 还停在
+/// close 状态 —— 之后所有历史 / 收藏操作直接崩，而且原数据永久丢失。
+///
+/// 这里改成「先把原文件改名成 .importbak → 再把备份挪进来 → 成功后删 .importbak」，
+/// 任一步失败都把 .importbak 挪回去，保证最差情况也停在「导入前的状态」。
+bool _replaceDbSync({
+  required String fileName,
+  required File incoming,
+  required void Function() close,
+  required void Function() init,
+}) {
+  final dbPath = FilePath.join(App.dataPath, fileName);
+  final backupPath = '$dbPath.importbak';
+  const suffixes = ['', '-wal', '-shm'];
+  close();
+  try {
+    for (final suffix in suffixes) {
+      final original = File('$dbPath$suffix');
+      if (original.existsSync()) {
+        original.renameSync('$backupPath$suffix');
+      }
+    }
+    incoming.renameSync(dbPath);
+    init();
+    for (final suffix in suffixes) {
+      File('$backupPath$suffix').deleteIfExistsSync();
+    }
+    return true;
+  } catch (e) {
+    Log.error("Import Data", "Replace $fileName failed, rolling back: $e");
+    try {
+      File(dbPath).deleteIfExistsSync();
+      for (final suffix in suffixes) {
+        final backup = File('$backupPath$suffix');
+        if (backup.existsSync()) {
+          backup.renameSync('$dbPath$suffix');
+        }
+      }
+    } catch (e2) {
+      Log.error("Import Data", "Rollback $fileName failed: $e2");
+    }
+    // 无论回滚是否成功都必须重新打开数据库：close 之后没人再 init 的话，
+    // 后面任何一次查询都会抛「database is closed」。
+    try {
+      init();
+    } catch (e3) {
+      Log.error("Import Data", "Reopen $fileName failed: $e3");
+    }
+    return false;
+  }
 }
 
 /// [syncAssets] 只由 WebDAV 自动同步传入：合并 DB 之后继续执行 settings /
@@ -77,12 +152,20 @@ Future<bool> importAppData(
   bool syncAssets = false,
 ]) async {
   var needRestart = false;
-  var cacheDirPath = FilePath.join(App.cachePath, 'temp_data');
+  // 每次导入用独立临时目录：固定名 `temp_data` 在上一次导入被中断时会残留，
+  // 而这里的 deleteSync 一旦因为句柄未释放失败，整次导入会直接抛到调用方，
+  // 用户只看到「导入失败」却不知道为什么。
+  var cacheDirPath = FilePath.join(
+    App.cachePath,
+    'temp_data_${DateTime.now().millisecondsSinceEpoch}',
+  );
   var cacheDir = Directory(cacheDirPath);
-  if (cacheDir.existsSync()) {
-    cacheDir.deleteSync(recursive: true);
+  try {
+    cacheDir.createSync(recursive: true);
+  } catch (e) {
+    Log.error("Import Data", "Failed to create temp dir: $e");
+    return false;
   }
-  cacheDir.createSync();
   try {
     await Isolate.run(() {
       ZipFile.openAndExtract(file.path, cacheDirPath);
@@ -92,8 +175,12 @@ Future<bool> importAppData(
     var appdataFile = cacheDir.joinFile("appdata.json");
     var cookieFile = cacheDir.joinFile("cookie.db");
     if (checkVersion && appdataFile.existsSync()) {
-      var data = jsonDecode(await appdataFile.readAsString());
-      var version = data["settings"]["dataVersion"];
+      // 备份可能来自老版本 / 被手工改过：`data["settings"]["dataVersion"]`
+      // 直接索引会在结构缺失时抛 TypeError，让「跳过旧版本」这个保护变成
+      // 一次崩溃。这里逐层判型，拿不到就当没有版本信息（照常导入）。
+      var parsed = jsonDecode(await appdataFile.readAsString());
+      var settings = parsed is Map ? parsed["settings"] : null;
+      var version = settings is Map ? settings["dataVersion"] : null;
       if (version is int && version <= appdata.settings["dataVersion"]) {
         return false;
       }
@@ -132,20 +219,20 @@ Future<bool> importAppData(
       // 全量替换模式：删掉本机 DB 再换上备份。只有手动「覆盖导入」走这里，
       // WebDAV 已改走 merge，避免本机新增的收藏被远端快照整包覆盖。
       if (await historyFile.exists()) {
-        HistoryManager().close();
-        File(FilePath.join(App.dataPath, "history.db")).deleteIfExistsSync();
-        historyFile.renameSync(FilePath.join(App.dataPath, "history.db"));
-        HistoryManager().init();
+        _replaceDbSync(
+          fileName: 'history.db',
+          incoming: historyFile,
+          close: () => HistoryManager().close(),
+          init: () => HistoryManager().init(),
+        );
       }
       if (await localFavoriteFile.exists()) {
-        LocalFavoritesManager().close();
-        File(
-          FilePath.join(App.dataPath, "local_favorite.db"),
-        ).deleteIfExistsSync();
-        localFavoriteFile.renameSync(
-          FilePath.join(App.dataPath, "local_favorite.db"),
+        _replaceDbSync(
+          fileName: 'local_favorite.db',
+          incoming: localFavoriteFile,
+          close: () => LocalFavoritesManager().close(),
+          init: () => LocalFavoritesManager().init(),
         );
-        LocalFavoritesManager().init();
       }
     }
     if (await appdataFile.exists()) {

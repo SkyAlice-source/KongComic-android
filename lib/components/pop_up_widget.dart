@@ -137,23 +137,23 @@ class _PopUpWidgetScaffoldState extends State<PopUpWidgetScaffold> {
                   Tooltip(
                     message: "Back".tl,
                     child: IconButton(
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowLeft01,
-                        size: 18,
-                      ),
+                      icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
                       onPressed: () =>
                           context.canPop() ? context.pop() : App.pop(),
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontSize: kcFont22,
-                      fontWeight: FontWeight.w500,
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: kcFont22,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   if (widget.tailing != null) ...widget.tailing!,
                   const SizedBox(width: 8),
                 ],

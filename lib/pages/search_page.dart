@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/components/quick_search.dart';
@@ -47,6 +48,7 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
   late List<String> searchSources;
 
   Set<String> _selectedSources = {};
+  bool _sourcePickerOpen = false;
   final _searchTextController = TextEditingController();
   Timer? _debounceTimer;
 
@@ -416,7 +418,7 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
         child: Column(
           children: [
             _buildHeader(),
-            _buildSourceRow(),
+            _buildSourcePicker(),
             Expanded(
               child: SmoothCustomScrollView(
                 slivers: [
@@ -437,15 +439,14 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
     if (suggestions.isNotEmpty) {
       yield buildSuggestions(context);
     } else {
-      // 自上而下：最近搜过什么 → 换一种搜法（本地库）→ 当前源的检索选项。
-      // 选项是「配置」不是「内容」，压到底部；本地搜索入口放在历史正下方，
-      // 断网时第一屏就能看到它，而不是要滚到最后。
+      // 方案 C：搜索框下方紧接单条离线入口，随后是卡片式纵向搜索历史，
+      // 最底是单源检索选项，视觉干净克制且不重复。
+      yield const _LocalSearchEntry();
       if (appdata.searchHistory.isNotEmpty) {
         yield _SearchHistory(search);
       } else {
         yield _EmptySearchHint();
       }
-      yield const _LocalSearchEntry();
       yield SliverAnimatedPaintExtent(
         duration: kcReduceMotion(context)
             ? Duration.zero
@@ -455,107 +456,197 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
     }
   }
 
-  /// 搜索范围卡片：一颗「全选」入口 + 各源胶囊。
-  ///
-  /// 「按源 / 聚合」这组前置模式档已撤掉：勾一个源就是单源搜，勾多个就是
-  /// 聚合搜；结果怎么摆交给结果页的后置分段控件，不在两处重复表达。
-  ///
-  /// 过去源区是一排裸胶囊直接怼在搜索框下面，和滚动区里的搜索历史胶囊长得
-  /// 一模一样、中间没有任何过渡 —— 两块连成一片，语义却完全不同，读起来就是
-  /// 「突然切了一刀」。现在把源区收进设置式浅卡片（12dp 圆角 + 发丝描边），
-  /// 卡片边界本身就是分隔；历史区留在卡片外，靠留白过渡，不用再画硬线。
-  ///
-  /// 胶囊按文字宽度紧凑排布，一行能放好几枚：以前外层 Center 没给
-  /// widthFactor，每枚都撑满整行，7 个源排成 8 行、又被写死的 116dp 上限
-  /// 裁成 2 行，用户只能看到「全选 + 第一个源」。现在上限改为屏高的 45%，
-  /// 常见的源数量一次全部露出来；只有源多到离谱时才在卡片内部滚动。
-  Widget _buildSourceRow() {
+  /// 顶栏源胶囊触发器对应的可折叠 2 列源选择网格卡片。
+  Widget _buildSourcePicker() {
     final cs = Theme.of(context).colorScheme;
-    final isDark = cs.brightness == Brightness.dark;
-    // whereType 兜住「源已删除但 searchSources 还没刷新」：遍历源胶囊时
-    // 强解包会让整个搜索页白屏。
     final sources = searchSources
         .map(ComicSource.find)
         .whereType<ComicSource>()
         .toList();
-    final allSelected = _selectedSources.length == searchSources.length;
-    final chips = <Widget>[
-      // 「全选」是进入多源搜索的唯一入口：点它全选，再点收回单选。
-      // 不再有「按源 / 聚合」模式档 —— 勾几个源就是搜几个源。
-      _SearchChip(
-        label: "Select all".tl,
-        selected: allSelected,
-        onTap: () {
-          setState(() {
-            _selectedSources = allSelected
-                ? {searchSources.first}
-                : searchSources.toSet();
-            if (_selectedSources.length == 1) {
-              useDefaultOptions();
-            }
-          });
-        },
-      ),
-      for (final source in sources)
-        _SearchChip(
-          label: source.name,
-          selected: _selectedSources.contains(source.key),
-          onTap: () {
-            setState(() {
-              if (_selectedSources.length == 1) {
-                // 单源：点别的源直接换过去，并重建该源的检索选项。
-                _selectedSources = {source.key};
-                useDefaultOptions();
-                return;
-              }
-              // 多源：逐个勾选 / 取消，至少留一个，否则 search() 会静默什么都不做。
-              if (_selectedSources.contains(source.key)) {
-                _selectedSources.remove(source.key);
-              } else {
-                _selectedSources.add(source.key);
-              }
-              // 取消到只剩一个源时回到单选语义，检索选项跟着回来。
-              if (_selectedSources.length == 1) {
-                useDefaultOptions();
-              }
-            });
-          },
-        ),
-    ];
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, kcSpaceMd),
-      padding: const EdgeInsets.all(kcSpaceMd),
-      decoration: BoxDecoration(
-        // 深色下不能用 surfaceContainerLow（#181415）：它离页面底 #100D0F 只有
-        // 一档，卡片边界几乎看不出来，一片糊。抬到 surfaceContainer（#1F1A1C）
-        // 后卡片比底色明确浮起一层，卡内胶囊（surfaceContainerHigh）仍在它之上。
-        color: isDark ? cs.surfaceContainer : Colors.white,
-        borderRadius: BorderRadius.circular(kcCardRadius),
-        border: Border.all(
-          // 深色下 outline@0.45 与近黑底几乎同色，统一走 [kcHairlineColor]
-          // 由令牌保证明暗两端都有足够对比（详见令牌定义）。
-          color: kcHairlineColor(context),
-          width: kcHairline,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-        ),
-        child: SingleChildScrollView(
-          // SizedBox 撑满卡片宽度，Wrap 才能把整排胶囊居中；直接把 Wrap
-          // 放进 Center 会拿到无界宽度，胶囊全部挤成一行溢出。
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: chips,
+    final allSelected =
+        searchSources.isNotEmpty && _selectedSources.length == searchSources.length;
+
+    return AnimatedSize(
+      duration: kcReduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: !_sourcePickerOpen
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, kcSpaceMd),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                  boxShadow: kcClashCardShadow(context),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(kcSpaceMd),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            "Search Sources".tl,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(width: kcSpaceSm),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceSm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(kcRadius8),
+                            ),
+                            child: Text(
+                              "${_selectedSources.length}/${sources.length}",
+                              style: TextStyle(
+                                fontSize: kcCaption,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedSources = allSelected
+                                    ? {searchSources.first}
+                                    : searchSources.toSet();
+                                if (_selectedSources.length == 1) {
+                                  useDefaultOptions();
+                                }
+                              });
+                            },
+                            behavior: HitTestBehavior.opaque,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kcSpaceXs,
+                                vertical: kcSpaceXs,
+                              ),
+                              child: Text(
+                                allSelected ? "Single source".tl : "Select all".tl,
+                                style: TextStyle(
+                                  fontSize: kcCaption,
+                                  fontWeight: FontWeight.w600,
+                                  color: kcBrandAdaptive(context),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: kcSpaceSm),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * 0.36,
+                        ),
+                        child: SingleChildScrollView(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              const gap = kcSpaceSm;
+                              final tileWidth =
+                                  ((constraints.maxWidth - gap) / 2).clamp(100.0, double.infinity);
+                              return Wrap(
+                                spacing: gap,
+                                runSpacing: gap,
+                                children: [
+                                  for (final source in sources)
+                                    _buildSourceGridTile(
+                                      source: source,
+                                      width: tileWidth,
+                                      selected: _selectedSources.contains(source.key),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+    );
+  }
+
+  Widget _buildSourceGridTile({
+    required ComicSource source,
+    required double width,
+    required bool selected,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          if (_selectedSources.length == 1) {
+            _selectedSources = {source.key};
+            useDefaultOptions();
+            return;
+          }
+          if (_selectedSources.contains(source.key)) {
+            if (_selectedSources.length > 1) {
+              _selectedSources.remove(source.key);
+            }
+          } else {
+            _selectedSources.add(source.key);
+          }
+          if (_selectedSources.length == 1) {
+            useDefaultOptions();
+          }
+        });
+      },
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: kcReduceMotion(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        width: width,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+        decoration: BoxDecoration(
+          color: selected ? cs.onSurface : cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(kcRadius10),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                source.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? cs.surface : cs.onSurface,
+                ),
+              ),
+            ),
+            if (selected) ...[
+              const SizedBox(width: kcSpaceXs),
+              KcIcon(
+                Symbols.check_rounded,
+                size: 15,
+                color: cs.surface,
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -669,7 +760,7 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
       final typeColor = translationTypeColor(value.right, cs);
       if (value.left == "**URL**") {
         return KcListTile(
-          leading: HugeIcon(icon: HugeIcons.strokeRoundedLink01, size: 18),
+          leading: KcIcon(Symbols.link_rounded, size: 18),
           title: Text("Open link".tl),
           subtitle: Text(
             _searchTextController.text,
@@ -796,7 +887,7 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
           // 长得一模一样，分不出层级）。
           child: KcSectionHeader(
             title: "Suggestions".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedAiNetwork, size: 16),
+            icon: KcIcon(Symbols.lan_rounded, size: 16),
             trailing: GestureDetector(
               onTap: () {
                 suggestions.clear();
@@ -805,13 +896,9 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedCancel01,
-                  size: 16,
-                  color: Theme.of(
+                child: KcIcon(Symbols.close_rounded, size: 16, color: Theme.of(
                     context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
+                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
               ),
             ),
           ),
@@ -825,13 +912,87 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
     );
   }
 
-  /// 顶栏：返回 + 页面标题 + 源管理，下面一行是搜索框。
-  ///
-  /// 抄的是设置页的顶栏节奏（左 8 起、返回 48 宽、标题 [kcTitleMain]、右侧
-  /// 单颗图标、8 收尾），所以从设置页进来不会有「换了一套皮肤」的断裂感。
-  /// 上一版把返回、搜索框、提交圆钮挤在同一行，返回键贴着屏幕边、搜索框左边
-  /// 距 38、内容左边距 16 —— 三套内缩叠在一起，越看越歪。拆成两行之后，
-  /// 搜索框和下面的胶囊、标题共用 16 这条竖线。
+  Widget _buildSourceTrigger() {
+    final cs = Theme.of(context).colorScheme;
+    final count = _selectedSources.length;
+    final String label;
+    if (count == 1) {
+      label = ComicSource.find(_selectedSources.first)?.name ?? "Search Sources".tl;
+    } else if (count == searchSources.length && count > 1) {
+      label = "${"All".tl} $count";
+    } else {
+      label = "@count sources".tlParams({"count": count});
+    }
+    return GestureDetector(
+      onTap: () => setState(() => _sourcePickerOpen = !_sourcePickerOpen),
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: kcMinTapTarget,
+        child: Center(
+          widthFactor: 1,
+          child: AnimatedContainer(
+            duration: kcReduceMotion(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 150),
+            height: 32,
+            constraints: const BoxConstraints(maxWidth: 136),
+            padding: const EdgeInsets.only(left: kcSpaceMd, right: kcSpaceSm),
+            decoration: BoxDecoration(
+              color: cs.onSurface,
+              borderRadius: BorderRadius.circular(kcRadius22),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcCaption,
+                      fontWeight: FontWeight.w600,
+                      color: cs.surface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: kcSpaceXs),
+                AnimatedRotation(
+                  turns: _sourcePickerOpen ? 0.5 : 0.0,
+                  duration: kcReduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  child: KcIcon(
+                    Symbols.keyboard_arrow_down_rounded,
+                    size: 15,
+                    color: cs.surface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final pasted = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (pasted.isEmpty) {
+      context.showMessage(message: "Please enter a keyword".tl);
+      return;
+    }
+    _searchTextController.text = pasted;
+    _searchTextController.selection = TextSelection.collapsed(
+      offset: pasted.length,
+    );
+    findSuggestions();
+    setState(() {});
+  }
+
+  /// 顶栏：返回 + 页面标题 + 唯一源胶囊触发器 + 源管理，下面一行是浮起白底搜索条。
   Widget _buildHeader() {
     final cs = Theme.of(context).colorScheme;
     final topPad = MediaQuery.of(context).padding.top;
@@ -846,14 +1007,11 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
               Tooltip(
                 message: "Back".tl,
                 child: IconButton(
-                  icon: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowLeft01,
-                    size: kcBackIconSize,
-                  ),
+                  icon: const KcIcon(Symbols.chevron_left_rounded, size: kcBackIconSize),
                   onPressed: () => Navigator.maybePop(context),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: kcSpaceSm),
               Expanded(
                 child: Text(
                   "Search".tl,
@@ -866,33 +1024,27 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
                   ),
                 ),
               ),
+              _buildSourceTrigger(),
+              const SizedBox(width: kcSpaceXs),
               Tooltip(
                 message: "Manage Sources".tl,
                 child: IconButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedSettings01,
-                    size: 22,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  icon: KcIcon(Symbols.settings_rounded, size: 22, color: cs.onSurfaceVariant),
                   onPressed: manageSearchSources,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: kcSpaceSm),
             ],
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: kcSpaceXs),
         _buildSearchField(),
-        const SizedBox(height: 12),
+        const SizedBox(height: kcSpaceMd),
       ],
     );
   }
 
-  /// 搜索框：整条胶囊铺满 16–16，提交键收进胶囊右侧做文字按钮。
-  ///
-  /// 上一版右边那颗 44 的实心圆是全页最重的元素：没字时是灰圆、有字时是红圆，
-  /// 抢的注意力比搜索框本身还多，还把右边缘顶到 12。改成胶囊内的「搜索」文字
-  /// 按钮后，左右边距都是 16，最重的元素回到输入内容本身。
+  /// 搜索框：方案 C 浮起白底圆角卡片，空态右侧提供「粘贴」快捷按钮，输入后切换为清除 + 搜索。
   Widget _buildSearchField() {
     final cs = Theme.of(context).colorScheme;
     return Padding(
@@ -902,29 +1054,27 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
         builder: (context, _) {
           final hasText = _searchTextController.text.isNotEmpty;
           return Container(
-            height: 44,
+            height: 48,
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(kcRadius22),
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(kcRadius16),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.45),
+              ),
+              boxShadow: kcClashCardShadow(context),
             ),
             clipBehavior: Clip.antiAlias,
             child: Row(
               children: [
-                const SizedBox(width: 14),
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedSearch02,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
+                const SizedBox(width: kcSpaceMd),
+                KcIcon(Symbols.search_rounded, size: 18, color: cs.onSurfaceVariant),
+                const SizedBox(width: kcSpaceSm),
                 Expanded(
                   child: TextField(
                     focusNode: focusNode,
                     controller: _searchTextController,
                     textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
-                      // 提示词不用「搜索」：胶囊右侧已有一颗「搜索」按钮，
-                      // 两个同词并排会被读成重复的标签而不是「提示 + 动作」。
                       hintText: 'Search comics, authors or links'.tl,
                       hintStyle: TextStyle(
                         color: cs.onSurfaceVariant.withValues(alpha: 0.6),
@@ -961,8 +1111,33 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
                     },
                   ),
                 ),
+                if (!hasText)
+                  GestureDetector(
+                    onTap: _pasteFromClipboard,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: kcSpaceSm),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceSm,
+                          vertical: kcSpaceXs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(kcRadius8),
+                        ),
+                        child: Text(
+                          "Paste".tl,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w500,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (hasText)
-                  // 清除：只有在有字时才占位，空闲态右侧留给「搜索」。
                   GestureDetector(
                     onTap: () {
                       _searchTextController.clear();
@@ -973,21 +1148,17 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 12,
+                        horizontal: kcSpaceSm,
+                        vertical: kcSpaceMd,
                       ),
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
+                      child: KcIcon(
+                        Symbols.close_rounded,
                         size: 16,
                         color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
                 if (hasText)
-                  // 提交键**只在有字时出现**。空态右侧那颗灰「搜索」既点不动、
-                  // 又和左侧 hint「搜索漫画、作者或链接」重复出现同一个词，
-                  // 读起来像多贴了一个标签；有字时才让它亮成品牌色，语义就
-                  // 变成明确的「按这里开始搜」。
                   GestureDetector(
                     onTap: () {
                       suggestions.clear();
@@ -995,7 +1166,7 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
                     },
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(kcSpaceSm, kcSpaceMd, 14, kcSpaceMd),
+                      padding: const EdgeInsets.fromLTRB(kcSpaceSm, kcSpaceMd, kcSpaceMd, kcSpaceMd),
                       child: Text(
                         "Search".tl,
                         style: TextStyle(
@@ -1140,9 +1311,10 @@ class _SearchChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
             decoration: BoxDecoration(
               color: selected
-                  ? kcAccentSurface(context, alpha: 0.18)
-                  : cs.surfaceContainerHigh,
+                  ? cs.onSurface
+                  : cs.surfaceContainerLow,
               borderRadius: BorderRadius.circular(kcRadius22),
+              boxShadow: selected ? null : kcClashChipShadow(context),
             ),
             // 宽度必须收到文字上。带 alignment 的 Container 在 Wrap（有界宽）里
             // 会拉满整行 —— 检索选项的 select / multi-select 就渲染成一排满宽
@@ -1159,9 +1331,9 @@ class _SearchChip extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: kcBody,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: selected
-                        ? kcBrandAdaptive(context)
+                        ? cs.surface
                         : cs.onSurfaceVariant,
                   ),
                 ),
@@ -1247,11 +1419,7 @@ class _OptionDropdown extends StatelessWidget {
                     // 菜单里标出「现在选的是哪个」—— 原来只能靠记住胶囊上的
                     // 文字再回来比一遍。
                     if (values[i] == current)
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                        size: 16,
-                        color: kcBrandAdaptive(context),
-                      ),
+                      KcIcon(Symbols.check_circle_rounded, size: 16, color: kcBrandAdaptive(context)),
                   ],
                 ),
               ),
@@ -1279,11 +1447,7 @@ class _OptionDropdown extends StatelessWidget {
               style: TextStyle(fontSize: kcBody, color: cs.onSurfaceVariant),
             ),
             const SizedBox(width: 4),
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedArrowDown01,
-              size: 14,
-              color: cs.onSurfaceVariant,
-            ),
+            KcIcon(Symbols.keyboard_arrow_down_rounded, size: 14, color: cs.onSurfaceVariant),
           ],
         ),
       ),
@@ -1317,50 +1481,72 @@ class _SearchHistoryState extends State<_SearchHistory> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final history = appdata.searchHistory;
+    if (history.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 与设置页同一个分区标题件（20 内缩、12sp w600、上 18 下 6 的呼吸）。
           KcSectionHeader(
             title: "Search History".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedClock01, size: 16),
-            trailing: history.isEmpty
-                ? null
-                : GestureDetector(
-                    onTap: _clear,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        "Clear".tl,
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          fontWeight: FontWeight.w500,
-                          color: kcBrandAdaptive(context),
-                        ),
-                      ),
-                    ),
+            icon: const KcIcon(Symbols.schedule_rounded, size: 16),
+            trailing: GestureDetector(
+              onTap: _clear,
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceXs,
+                  vertical: kcSpaceXs,
+                ),
+                child: Text(
+                  "Clear".tl,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w500,
+                    color: kcBrandAdaptive(context),
                   ),
+                ),
+              ),
+            ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _gutter),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: history
-                  .map(
-                    (item) => _HistoryChip(
-                      item: item,
-                      onTap: () => widget.search(item),
-                      onRemove: () => _remove(item),
-                    ),
-                  )
-                  .toList(),
+            padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, kcSpaceMd),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kcRadius16),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.45),
+                ),
+                boxShadow: kcClashCardShadow(context),
+              ),
+              child: Material(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(kcRadius16),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < history.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          indent: kcSpaceMd,
+                          endIndent: kcSpaceMd,
+                          color: cs.outlineVariant.withValues(alpha: 0.35),
+                        ),
+                      _HistoryRow(
+                        item: history[i],
+                        onTap: () => widget.search(history[i]),
+                        onRemove: () => _remove(history[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -1369,8 +1555,8 @@ class _SearchHistoryState extends State<_SearchHistory> {
   }
 }
 
-class _HistoryChip extends StatelessWidget {
-  const _HistoryChip({
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({
     required this.item,
     required this.onTap,
     required this.onRemove,
@@ -1383,55 +1569,45 @@ class _HistoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // 视觉胶囊 40dp、整行命中 48dp；右侧删除 X 单独给 40×40 热区，
-    // 原来是 12dp 图标 + 6dp padding ≈ 24dp，最容易点空或误触整条历史。
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       onLongPress: onRemove,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        height: kcMinTapTarget,
-        // 必须给 widthFactor：Wrap 给下来的是整行宽约束，不收口的话 Center
-        // 会拉伸到满宽、每个历史项占一整行且内容居中，看起来就是「一直居中」。
-        // 收口到文字宽后，多个历史胶囊才能像源胶囊那样紧凑左对齐成一行。
-        child: Center(
-          widthFactor: 1,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.only(left: kcSpaceMd),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(kcRadius22),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    item,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: kcBody, color: cs.onSurface),
-                  ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+        child: Padding(
+          padding: const EdgeInsets.only(left: kcSpaceMd, right: kcSpaceXs),
+          child: Row(
+            children: [
+              KcIcon(
+                Symbols.schedule_rounded,
+                size: 16,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+              const SizedBox(width: kcSpaceSm),
+              Expanded(
+                child: Text(
+                  item,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: kcBody, color: cs.onSurface),
                 ),
-                const SizedBox(width: 2),
-                GestureDetector(
-                  onTap: onRemove,
-                  behavior: HitTestBehavior.opaque,
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 16,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                      ),
+              ),
+              GestureDetector(
+                onTap: onRemove,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: KcIcon(
+                      Symbols.close_rounded,
+                      size: 16,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1448,15 +1624,11 @@ class _EmptySearchHint extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_gutter, 20, _gutter, 0),
+        padding: const EdgeInsets.fromLTRB(_gutter, kcSpaceLg, _gutter, 0),
         child: Row(
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedSearch02,
-              size: 18,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-            ),
-            const SizedBox(width: 10),
+            KcIcon(Symbols.search_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
+            const SizedBox(width: kcSpaceSm),
             Expanded(
               child: Text(
                 "Start typing to search".tl,
@@ -1473,38 +1645,80 @@ class _EmptySearchHint extends StatelessWidget {
   }
 }
 
-/// 本地库搜索入口。
-///
-/// 网络搜索依赖源站，断网/源站抽风时这页什么也做不了；而用户的收藏和历史
-/// 是完整存在本机的。把速搜浮层挂在这里，等于给搜索页一条离线兜底路径，
-/// 也让两个搜索入口之间有了明确的先后关系：「找已经看过的」→ 本地，
-/// 「找新的」→ 网络。
-///
-/// 版式按设置页的行来做：上方一条 16 缩进的发丝线，行内「图标 + 标题 + 副标题
-/// + 右箭头」、无卡片底色。上一版是 surfaceContainerLow 圆角卡 + 34 的强调色
-/// 方块图标，在这页里是第三套视觉（胶囊一套、卡片一套、卡片里的方块又一套），
-/// 和刚统一好的栅格对不上。
+/// 本地库搜索入口：紧贴搜索框下方的单条白底卡片（支持离线）。
 class _LocalSearchEntry extends StatelessWidget {
   const _LocalSearchEntry();
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final brand = kcBrandAdaptive(context);
     return SliverToBoxAdapter(
-      // 直接复用设置页的通用行：20 内缩、48 高点击区、发丝分隔线、
-      // 无溅射水波。上一版是 surfaceContainerLow 圆角卡 + 34 的强调色方块
-      // 图标，在这页里是第三套视觉（胶囊一套、卡片一套、卡片里的方块又一套），
-      // 和刚统一的栅格对不上。
-      child: KcListTile(
-        leading: HugeIcon(
-          icon: HugeIcons.strokeRoundedBookmark01,
-          size: 20,
-          color: cs.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, kcSpaceSm),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius16),
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: 0.45),
+            ),
+            boxShadow: kcClashCardShadow(context),
+          ),
+          child: Material(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(kcRadius16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => showQuickSearch(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceMd,
+                  vertical: kcSpaceMd,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: brand.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(kcRadius10),
+                      ),
+                      alignment: Alignment.center,
+                      child: KcIcon(Symbols.bookmark_rounded, size: 18, color: brand),
+                    ),
+                    const SizedBox(width: kcSpaceMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "Search favorites & history".tl,
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            "Works offline".tl,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    KcIcon(Symbols.chevron_right_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.45)),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        title: Text("Search favorites & history".tl),
-        subtitle: Text("Works offline".tl),
-        chevron: true,
-        onTap: () => showQuickSearch(context),
       ),
     );
   }

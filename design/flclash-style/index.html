@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic × FlClash 质感设计稿 — 主页 &amp; 收藏页</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+  }
+
+  body {
+    font-family: var(--font);
+    background: #111012;
+    color: #F2EFF0;
+    padding: 28px 28px 34px;
+    width: 1320px;
+  }
+
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    padding: 0 6px;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
+  }
+  .header p {
+    font-size: 13px;
+    color: #A29BA0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .col-head {
+    width: 390px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .col-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tag-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(232, 90, 63, 0.20);
+    color: #FF9D8A;
+  }
+  .tag-pill.dark {
+    background: rgba(255, 255, 255, 0.10);
+    color: #D6D0D4;
+  }
+  .col-note {
+    width: 390px;
+    font-size: 12px;
+    color: #A69FA4;
+    line-height: 1.5;
+    padding: 0 4px;
+  }
+
+  /* ==================== PHONE THEME TOKENS (FlClash M3 Tonal) ==================== */
+  .phone {
+    --canvas: #F5F4F2;
+    --card: #FFFFFF;
+    --tonal: #ECEAE6;
+    --ink: #181514;
+    --ink-2: #68625F;
+    --ink-3: #968F8B;
+    --accent: #C83A22;
+    --accent-soft: #FBE9E5;
+    --on-accent: #FFFFFF;
+    --hairline: rgba(24, 21, 20, 0.06);
+    --dock-bg: rgba(255, 255, 255, 0.72);
+    --dock-border: rgba(24, 21, 20, 0.08);
+    --dock-shadow: 0 10px 30px rgba(20, 16, 14, 0.10);
+    --ok: #229452;
+
+    width: 390px;
+    height: 790px;
+    background: var(--canvas);
+    color: var(--ink);
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 5px #2B282A;
+  }
+
+  .phone.dark {
+    --canvas: #100D0F;
+    --card: #1B1719;
+    --tonal: #252023;
+    --ink: #F2EEF0;
+    --ink-2: #A39A9E;
+    --ink-3: #726A6E;
+    --accent: #E85A3F;
+    --accent-soft: rgba(232, 90, 63, 0.16);
+    --on-accent: #FFFFFF;
+    --hairline: rgba(242, 238, 240, 0.08);
+    --dock-bg: rgba(28, 24, 26, 0.72);
+    --dock-border: rgba(242, 238, 240, 0.12);
+    --dock-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    --ok: #42C274;
+  }
+
+  /* Status Bar */
+  .status {
+    height: 36px;
+    padding: 10px 22px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .status-r { display: flex; align-items: center; gap: 5px; }
+
+  /* Topbar (Preserved) */
+  .topbar {
+    height: 50px;
+    padding: 0 16px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .topbar h2 {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--ink);
+  }
+  .topbar-icons {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--ink);
+  }
+
+  .body {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ==================== HOME: PRESERVED STACKED HERO CARD ==================== */
+  .hero-wrap {
+    padding: 4px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .hero-stack {
+    position: relative;
+    width: 100%;
+    height: 222px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .h-card {
+    position: absolute;
+    width: 154px;
+    height: 212px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2.5px solid var(--canvas);
+    box-shadow: 0 10px 24px rgba(20, 16, 14, 0.14);
+    background: var(--tonal);
+  }
+  .h-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .h-card.center { z-index: 3; }
+  .h-card.left { z-index: 2; transform: translateX(-82px) scale(0.84) rotate(-5deg); filter: brightness(0.86); }
+  .h-card.right { z-index: 2; transform: translateX(82px) scale(0.84) rotate(5deg); filter: brightness(0.86); }
+
+  .hero-title {
+    font-size: 17.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-top: 10px;
+    letter-spacing: -0.2px;
+  }
+  .hero-sub {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 3px;
+  }
+  .hero-cta-row {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cta-soft {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cta-tonal {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* ==================== FLCLASH-STYLE BENTO DASHBOARD CARDS ==================== */
+  .section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-2);
+    padding: 4px 20px 8px;
+    letter-spacing: 0.2px;
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 0 16px 12px;
+  }
+  .fc-card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 14px 14px 13px;
+    border: 0.8px solid var(--hairline);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .fc-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .fc-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: var(--tonal);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+  }
+  .fc-icon.accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .fc-metric {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .fc-metric.accent { color: var(--accent); }
+  .fc-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .fc-sub {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ok-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: var(--ok);
+    display: inline-block;
+  }
+
+  /* Full-width recent resume card (FlClash horizontal dashboard card) */
+  .fc-wide-card {
+    margin: 0 16px;
+    background: var(--card);
+    border-radius: 20px;
+    padding: 11px 13px;
+    border: 0.8px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .wide-thumb {
+    width: 44px;
+    height: 58px;
+    border-radius: 9px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .wide-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ==================== FAVORITES: FLCLASH TONAL PANEL + SHELF ==================== */
+  .fc-filter-card {
+    margin: 2px 16px 12px;
+    background: var(--card);
+    border-radius: 20px;
+    padding: 10px 12px 11px;
+    border: 0.8px solid var(--hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .chip-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .chip {
+    height: 31px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--tonal);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .chip.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .chip.dashed {
+    background: transparent;
+    border: 1px dashed var(--ink-3);
+    color: var(--ink-2);
+  }
+  .chip .cnt { font-size: 11px; opacity: 0.75; }
+
+  .sub-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 0.8px solid var(--hairline);
+  }
+  .mini-tabs {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .m-chip {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+  .m-chip.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .sort-pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .shelf-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .meta-icons {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--ink-2);
+  }
+
+  /* 3-Column Uniform Cover Grid */
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 10px;
+    padding: 0 16px;
+  }
+  .book {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .cover {
+    width: 100%;
+    height: 152px;
+    border-radius: 13px;
+    overflow: hidden;
+    position: relative;
+    background: var(--tonal);
+    border: 0.8px solid var(--hairline);
+  }
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .upd {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 99px;
+  }
+  .prog {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.28);
+  }
+  .prog > i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .b-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .b-sub {
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+
+  /* ==================== PRESERVED TRANSLUCENT FROSTED BOTTOM DOCK ==================== */
+  .dock {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    height: 60px;
+    background: var(--dock-bg);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 0.8px solid var(--dock-border);
+    border-radius: 999px;
+    box-shadow: var(--dock-shadow);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 4px;
+    align-items: center;
+    z-index: 20;
+  }
+  .dock-item {
+    height: 50px;
+    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .dock-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic × FlClash 质感设计稿 · 主页与收藏页</h1>
+    <p>保留半透明磨砂底栏 · 保留主页堆叠封面卡 · Material 3 色阶圆角卡片（无脏阴影、零彩色噪音）</p>
+  </div>
+
+  <div class="grid">
+    <!-- ==================== PHONE 1: HOME (Light · FlClash Bento) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">主页 · 堆叠卡 + FlClash 仪表盘卡 <span class="tag-pill">浅色</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <h2>主页</h2>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- Preserved Home Stacked Hero Card -->
+          <div class="hero-wrap">
+            <div class="hero-stack">
+              <div class="h-card left"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+              <div class="h-card right"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+              <div class="h-card center">
+                <img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" />
+                <div class="prog"><i style="width:18%"></i></div>
+              </div>
+            </div>
+            <div class="hero-title">青丘女帝：夫君要造反</div>
+            <div class="hero-sub">天绘神画 · 读至第1话 12%</div>
+            <div class="hero-cta-row">
+              <span class="cta-soft"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg> 继续阅读</span>
+              <span class="cta-tonal">详情</span>
+            </div>
+          </div>
+
+          <!-- FlClash Bento Dashboard Cards -->
+          <div class="section-label">快捷入口</div>
+          <div class="bento-grid">
+            <div class="fc-card">
+              <div class="fc-card-top">
+                <div class="fc-icon accent"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div>
+                <span class="fc-metric accent">3</span>
+              </div>
+              <div>
+                <div class="fc-title">追更</div>
+                <div class="fc-sub">今日有新章</div>
+              </div>
+            </div>
+
+            <div class="fc-card">
+              <div class="fc-card-top">
+                <div class="fc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
+                <span class="fc-metric">12</span>
+              </div>
+              <div>
+                <div class="fc-title">本地</div>
+                <div class="fc-sub">CBZ / 已缓存</div>
+              </div>
+            </div>
+
+            <div class="fc-card">
+              <div class="fc-card-top">
+                <div class="fc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div>
+                <span class="fc-metric">28</span>
+              </div>
+              <div>
+                <div class="fc-title">图片收藏</div>
+                <div class="fc-sub">单页分镜</div>
+              </div>
+            </div>
+
+            <div class="fc-card">
+              <div class="fc-card-top">
+                <div class="fc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></svg></div>
+                <span class="fc-metric">2</span>
+              </div>
+              <div>
+                <div class="fc-title">漫画源</div>
+                <div class="fc-sub"><i class="ok-dot"></i>全部已连通</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fc-wide-card">
+            <div class="wide-thumb"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+            <div style="flex:1;min-width:0;">
+              <div class="fc-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">无限细菌死灵法师</div>
+              <div class="fc-sub">上次阅读 · 第42话 64%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">保留招牌堆叠英雄封面与半透明磨砂底栏；下方 4 入口升级为 FlClash 风格 20dp 色阶圆角仪表盘卡，视觉清爽利落。</div>
+    </div>
+
+    <!-- ==================== PHONE 2: FAVORITES (Light · FlClash Tonal) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">收藏 · 色阶筛选卡 + 书架 <span class="tag-pill">浅色</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <h2>收藏</h2>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- FlClash Tonal Filter Panel Card -->
+          <div class="fc-filter-card">
+            <div class="chip-row">
+              <span class="chip active">全部 <span class="cnt">6</span></span>
+              <span class="chip">222 <span class="cnt">4</span></span>
+              <span class="chip">完结 <span class="cnt">2</span></span>
+              <span class="chip dashed">+ 新建</span>
+            </div>
+            <div class="sub-bar">
+              <div class="mini-tabs">
+                <span class="m-chip active">全部</span>
+                <span class="m-chip">未读</span>
+                <span class="m-chip">未读完</span>
+                <span class="m-chip">已读完</span>
+              </div>
+              <span class="sort-pill">最近更新 ▾</span>
+            </div>
+          </div>
+
+          <div class="shelf-meta-bar">
+            <span>共 6 部作品</span>
+            <div class="meta-icons">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:64%"></i></div></div>
+              <div class="b-title">无限细菌死灵法师</div>
+              <div class="b-sub">读至 64%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /><div class="prog"><i style="width:32%"></i></div></div>
+              <div class="b-title">描绘地下城的画家</div>
+              <div class="b-sub">读至 32%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:12%"></i></div></div>
+              <div class="b-title">青丘女帝：夫君要造反</div>
+              <div class="b-sub">第1话 · 12%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /><div class="prog"><i style="width:82%"></i></div></div>
+              <div class="b-title">叫我森先生</div>
+              <div class="b-sub">读至 82%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /></div>
+              <div class="b-title">白夜行歌</div>
+              <div class="b-sub">未读</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /><div class="prog"><i style="width:26%"></i></div></div>
+              <div class="b-title">龙女回归了</div>
+              <div class="b-sub">读至 26%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">文件夹与筛选收敛进同一张 20dp 纯白圆角卡片，落在 #F5F4F2 柔和画布上；底部封面刚好从半透明毛玻璃底栏下方透出。</div>
+    </div>
+
+    <!-- ==================== PHONE 3: FAVORITES (Dark · FlClash Obsidian) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">收藏 · 同套 FlClash 质感 <span class="tag-pill dark">深色模式</span></div>
+      </div>
+      <div class="phone dark">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <h2>收藏</h2>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <div class="fc-filter-card">
+            <div class="chip-row">
+              <span class="chip active">全部 <span class="cnt">6</span></span>
+              <span class="chip">222 <span class="cnt">4</span></span>
+              <span class="chip">完结 <span class="cnt">2</span></span>
+              <span class="chip dashed">+ 新建</span>
+            </div>
+            <div class="sub-bar">
+              <div class="mini-tabs">
+                <span class="m-chip active">全部</span>
+                <span class="m-chip">未读</span>
+                <span class="m-chip">未读完</span>
+                <span class="m-chip">已读完</span>
+              </div>
+              <span class="sort-pill">最近更新 ▾</span>
+            </div>
+          </div>
+
+          <div class="shelf-meta-bar">
+            <span>共 6 部作品</span>
+            <div class="meta-icons">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:64%"></i></div></div>
+              <div class="b-title">无限细菌死灵法师</div>
+              <div class="b-sub">读至 64%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /><div class="prog"><i style="width:32%"></i></div></div>
+              <div class="b-title">描绘地下城的画家</div>
+              <div class="b-sub">读至 32%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:12%"></i></div></div>
+              <div class="b-title">青丘女帝：夫君要造反</div>
+              <div class="b-sub">第1话 · 12%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /><div class="prog"><i style="width:82%"></i></div></div>
+              <div class="b-title">叫我森先生</div>
+              <div class="b-sub">读至 82%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /></div>
+              <div class="b-title">白夜行歌</div>
+              <div class="b-sub">未读</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /><div class="prog"><i style="width:26%"></i></div></div>
+              <div class="b-title">龙女回归了</div>
+              <div class="b-sub">读至 26%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">深色下复用 KongComic 暖近黑（#100D0F）+ #1B1719 卡片层 + 暗色毛玻璃底栏，质感最接近 FlClash 原生暗黑体验。</div>
+    </div>
+  </div>
+</body>
+</html>

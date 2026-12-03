@@ -1,6 +1,3 @@
-import 'dart:io';
-
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 // MenuEntry / showMenuX 经 components.dart 的 part（menu.dart）导出；
@@ -17,19 +14,18 @@ import 'package:kong_comic/utils/translations.dart';
 /// 12/20、正文 kcBody / 辅助 kcCaption、hairline 描边。唯一新增图形元素
 /// 是 3px 品牌红「页内进度条」——把"读到哪里"从文字升级为可扫视的图形。
 
-/// 封面通用加载：http(s) 走网络缓存，本地路径走 FileImage，失败出占位图标。
-Widget kcCoverImage(String cover, {BoxFit fit = BoxFit.cover}) {
-  if (cover.startsWith('http')) {
-    return CachedNetworkImage(
-      imageUrl: cover,
-      fit: fit,
-      filterQuality: FilterQuality.high,
-      placeholder: (_, __) => const SizedBox(),
-      errorWidget: (_, __, ___) => const _CoverPlaceholder(),
-    );
-  }
+/// 历史 / 收藏行封面。
+///
+/// 必须走项目统一的 [comicCoverImageProvider]（历史走 [HistoryImageProvider]），
+/// 而不是裸 `CachedNetworkImage`：后者只发**裸请求**，不带源的 Referer / Cookie /
+/// User-Agent，防盗链的源（哔哩漫画、百合会）在历史页、收藏页一律 403，用户看到
+/// 的就是一整列灰色占位图标。统一入口还顺带拿到了本地封面兜底和 `cover.` 占位
+/// 地址的二次解析。
+Widget kcHistoryCoverImage(History history, {BoxFit fit = BoxFit.cover}) {
+  final provider = comicCoverImageProvider(history);
+  if (provider == null) return const _CoverPlaceholder();
   return Image(
-    image: FileImage(File(cover)),
+    image: provider,
     fit: fit,
     filterQuality: FilterQuality.high,
     errorBuilder: (_, __, ___) => const _CoverPlaceholder(),
@@ -42,11 +38,7 @@ class _CoverPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: HugeIcon(
-        icon: HugeIcons.strokeRoundedImage01,
-        size: 28,
-        color: context.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-      ),
+      child: KcIcon(Symbols.image_rounded, size: 28, color: context.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
     );
   }
 }
@@ -103,97 +95,104 @@ class KcContinueHero extends StatelessWidget {
     final cs = context.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceXs),
-      child: Material(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcRadius20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(kcSpaceMd),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // 封面：12 圆角（kcCardRadius），与主页英雄卡一致。
-                Container(
-                  width: 76,
-                  height: 104,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(kcCardRadius),
-                    color: cs.surfaceContainerHighest,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius22),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcRadius22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(kcSpaceMd),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // 封面：12 圆角（kcCardRadius），与主页英雄卡一致。
+                  Container(
+                    width: 76,
+                    height: 104,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(kcCardRadius),
+                      color: cs.surfaceContainerHighest,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: kcHistoryCoverImage(history),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: kcCoverImage(history.cover),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        history.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: kcFont15, // 15：介于正文与标题之间，走阶梯档不写算式
-                          fontWeight: FontWeight.bold,
-                          height: 1.25,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          history.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: kcFont15, // 15：介于正文与标题之间，走阶梯档不写算式
+                            fontWeight: FontWeight.bold,
+                            height: 1.25,
+                          ),
                         ),
-                      ),
-                      if (history.subtitle.isNotEmpty)
+                        if (history.subtitle.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              history.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: kcCaption,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
                         Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            history.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: kcCaption,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
+                          padding: const EdgeInsets.only(top: kcSpace6, bottom: kcSpaceSm),
+                          child: KcPageProgressBar(history: history),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: kcSpace6, bottom: kcSpaceSm),
-                        child: KcPageProgressBar(history: history),
-                      ),
-                      Material(
-                        color: kcAccentColor(context),
-                        borderRadius: BorderRadius.circular(kcPillRadius),
-                        child: InkWell(
-                          onTap: onOpen,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                HugeIcon(
-                                  icon: HugeIcons.strokeRoundedPlay,
-                                  size: 14,
-                                  color: kcOnAccentColor,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  "Continue Reading".tl,
-                                  style: TextStyle(
-                                    fontSize: kcCaption,
-                                    fontWeight: FontWeight.w600,
+                        Material(
+                          color: kcAccentColor(context),
+                          borderRadius: BorderRadius.circular(kcPillRadius),
+                          child: InkWell(
+                            onTap: onOpen,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const KcIcon(
+                                    Symbols.play_arrow_rounded,
+                                    size: 16,
                                     color: kcOnAccentColor,
+                                    filled: true,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    "Continue Reading".tl,
+                                    style: TextStyle(
+                                      fontSize: kcCaption,
+                                      fontWeight: FontWeight.w600,
+                                      color: kcOnAccentColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -202,9 +201,10 @@ class KcContinueHero extends StatelessWidget {
   }
 }
 
-/// 入口高卡 —— 84dp 圆角方块图标底座 + 大字标签 + 中性计数胶囊，
-/// 收藏总览顶部用作「收藏空间导航」（对齐用户设计稿）。[highlight] 把
-/// 图标底座点亮为品牌红（页面唯一彩色块），[icon] 需按 highlight 自配前景色。
+/// 入口紧凑卡 —— 40dp 柔和圆角方块图标底座 + 标题/副标题 + 计数胶囊，
+/// 收藏总览顶部用作「全部收藏」入口（方案 B 微调：压紧凑、图标柔和化）。
+/// [highlight] 把图标底座染成品牌柔光底（[kcAccentSurface]），与分类页胶囊
+/// 同源，AMOLED 下自动退化为中性灰。
 class KcEntryBox extends StatelessWidget {
   const KcEntryBox({
     super.key,
@@ -220,7 +220,7 @@ class KcEntryBox extends StatelessWidget {
   final String label;
 
   /// 标签下方的一行小字，用来交代右侧数字的口径（如「本地 · 3 文件夹」）。
-  /// 为空时卡片与旧版完全一致，不留空行。
+  /// 为空时不留空行。
   final String? subtitle;
   final String? value;
   final VoidCallback? onTap;
@@ -229,86 +229,98 @@ class KcEntryBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        // 设计稿高卡：84dp，给图标底座与两行标题留足呼吸感（旧版 48dp 扁条
-        // 压不出层级，已废弃）。
-        height: 84,
-        padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kcRadius16),
-          color: cs.surfaceContainerLow,
-        ),
-        child: Row(
-          children: [
-            // 圆角方块图标底座：highlight（全部收藏）用品牌红实心块，是总览
-            // 页唯一的一块彩色；其余走中性面，避免同屏多色噪音。AMOLED 下
-            // 保留这一块品牌红 —— 它是页面级品牌标记（用户设计稿明确定色），
-            // 不属于「零彩色」约束要清掉的散点红。
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(kcCardRadius),
-                color: highlight ? kcBrandColor : cs.surfaceContainerHigh,
-              ),
-              child: Center(child: icon),
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(kcRadius16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceMd,
+              vertical: kcSpaceMd,
             ),
-            const SizedBox(width: kcSpaceMd),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    // 有副标题时收回一行：两行标签 + 副标题会把 84dp 卡撑满。
-                    maxLines: subtitle == null ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: kcFont15,
-                      fontWeight: FontWeight.w500,
-                      height: 1.25,
-                      color: cs.onSurface,
-                    ),
+            child: Row(
+              children: [
+                // 柔和圆角方块图标底座：highlight（全部收藏）用品牌柔光底，
+                // 不再用高饱和实心红块抢戏；AMOLED 下自动走中性灰。
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(kcCardRadius),
+                    color: highlight
+                        ? kcAccentSurface(context, alpha: 0.14)
+                        : cs.surfaceContainerHigh,
                   ),
-                  if (subtitle != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        subtitle!,
-                        maxLines: 1,
+                  child: Center(child: icon),
+                ),
+                const SizedBox(width: kcSpaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: subtitle == null ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: kcCaption,
+                          fontSize: kcFont15,
+                          fontWeight: FontWeight.w600,
                           height: 1.25,
-                          color: cs.onSurfaceVariant,
+                          color: cs.onSurface,
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            if (value != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: kcSpaceXs),
-                constraints: const BoxConstraints(minWidth: 24),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(kcPillRadius),
-                ),
-                child: Text(
-                  value!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: kcFont11,
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurface,
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              height: 1.25,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-          ],
+                if (value != null) ...[
+                  const SizedBox(width: kcSpaceSm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kcSpaceSm + 1,
+                      vertical: kcSpaceXs,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 28),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(kcPillRadius),
+                      border: Border.all(
+                        color: kcHairlineColor(context),
+                        width: kcHairline,
+                      ),
+                    ),
+                    child: Text(
+                      value!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -471,7 +483,7 @@ class KcHistoryTile extends StatelessWidget {
                             color: cs.surfaceContainerHighest,
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: kcCoverImage(history.cover),
+                          child: kcHistoryCoverImage(history),
                         ),
                         // 页内进度条压在封面底缘（替代原深色文字胶囊）。
                         Positioned(
@@ -561,7 +573,7 @@ class KcHistoryTile extends StatelessWidget {
                   ],
                 ),
                 child: Icon(
-                  Icons.check_rounded,
+                  Symbols.check_rounded,
                   size: 15,
                   color: kcOnAccentColor,
                 ),
@@ -581,11 +593,7 @@ class _TileMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: HugeIcon(
-        icon: HugeIcons.strokeRoundedMoreVertical,
-        size: 18,
-        color: context.colorScheme.onSurfaceVariant,
-      ),
+      icon: KcIcon(Symbols.more_vert_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
       tooltip: "More".tl,
       onPressed: () {
         final rb = context.findRenderObject() as RenderBox;

@@ -1,7 +1,9 @@
 part of 'settings_page.dart';
 
 class ExploreSettings extends StatefulWidget {
-  const ExploreSettings({super.key});
+  const ExploreSettings({super.key, this.embed = false});
+
+  final bool embed;
 
   @override
   State<ExploreSettings> createState() => _ExploreSettingsState();
@@ -12,13 +14,13 @@ class _ExploreSettingsState extends State<ExploreSettings> {
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Explore".tl)),
+        if (!widget.embed) SliverAppbar(title: Text("Explore".tl)),
         // 三段：怎么显示 → 显示哪些页 / 搜哪些源 → 屏蔽什么。
         // 以前 15 项平铺，页面管理和关键词过滤夹在显示项中间，找「屏蔽词」
         // 得先滚过一堆开关。
         _SettingPartTitle(
           title: "Display".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedGridView, size: 20),
+          icon: KcIcon(Symbols.grid_view_rounded, size: 20),
         ),
         SelectSetting(
           title: "Display mode of comic tile".tl,
@@ -56,7 +58,7 @@ class _ExploreSettingsState extends State<ExploreSettings> {
         _HomeBannerFoldersSetting().toSliver(),
         _SettingPartTitle(
           title: "Pages & search".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedGlobe02, size: 20),
+          icon: KcIcon(Symbols.language_rounded, size: 20),
         ),
         _PopupWindowSetting(
           title: "Explore Pages".tl,
@@ -100,7 +102,7 @@ class _ExploreSettingsState extends State<ExploreSettings> {
         ).toSliver(),
         _SettingPartTitle(
           title: "Content filtering".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedFilter, size: 20),
+          icon: KcIcon(Symbols.filter_alt_rounded, size: 20),
         ),
         _PopupWindowSetting(
           title: "Keyword blocking".tl,
@@ -149,7 +151,7 @@ class _ManageBlockingWordViewState extends State<_ManageBlockingWordView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
+              KcIcon(Symbols.add_circle_rounded, size: 18),
               const SizedBox(width: 6),
               Text("Add".tl),
             ],
@@ -164,7 +166,7 @@ class _ManageBlockingWordViewState extends State<_ManageBlockingWordView> {
             title: Text('${words[index]}'),
             trailing: IconButton(
               tooltip: "Delete".tl,
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+              icon: KcIcon(Symbols.close_rounded, size: 18),
               onPressed: () {
                 words.removeAt(index);
                 appdata.saveData();
@@ -236,7 +238,12 @@ class _ManageBlockingWordViewState extends State<_ManageBlockingWordView> {
         );
       },
       // Covers every dismissal path: button, back gesture and barrier tap.
-    ).then((_) => controller.dispose());
+    ).then(
+      (_) => Future<void>.delayed(
+        const Duration(milliseconds: 350),
+        controller.dispose,
+      ),
+    );
   }
 }
 
@@ -318,7 +325,7 @@ class _ManageBlockingCommentWordViewState
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
+              KcIcon(Symbols.add_circle_rounded, size: 18),
               const SizedBox(width: 6),
               Text("Add".tl),
             ],
@@ -333,7 +340,7 @@ class _ManageBlockingCommentWordViewState
             title: Text('${words[index]}'),
             trailing: IconButton(
               tooltip: "Delete".tl,
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+              icon: KcIcon(Symbols.close_rounded, size: 18),
               onPressed: () {
                 words.removeAt(index);
                 appdata.saveData();
@@ -403,6 +410,11 @@ class _ManageBlockingCommentWordViewState
         );
       },
       // Covers every dismissal path: button, back gesture and barrier tap.
-    ).then((_) => controller.dispose());
+    ).then(
+      (_) => Future<void>.delayed(
+        const Duration(milliseconds: 350),
+        controller.dispose,
+      ),
+    );
   }
 }

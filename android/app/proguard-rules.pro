@@ -34,3 +34,6 @@
 # Play Core (SplitCompat)
 -keep class com.google.android.play.core.** { *; }
 -dontwarn com.google.android.play.core.**
+
+# AOMedia libavif JNI bindings
+-keep class org.aomedia.avif.android.** { *; }

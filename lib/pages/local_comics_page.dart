@@ -7,6 +7,7 @@ import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/appdata.dart';
 import 'package:kong_comic/foundation/comic_source/comic_source.dart';
 import 'package:kong_comic/foundation/comic_type.dart';
+import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/foundation/listen_mixin.dart';
 import 'package:kong_comic/foundation/log.dart';
@@ -74,80 +75,252 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     if (mounted) setState(() {});
   }
 
-  /// Always-visible shortcut at the top of the 本地 page so users can find
-  /// the download page without guessing. Shows a live count badge while
-  /// downloads are active.
+  String _sortLabel(LocalSortType t) => switch (t) {
+    LocalSortType.name => "Name".tl,
+    LocalSortType.timeAsc => "Date".tl,
+    LocalSortType.timeDesc => "Date Desc".tl,
+  };
+
+  /// Clash 风格 22dp 纯白「下载管理」进度卡：任务数实心红胶囊 + 实时进度条。
   Widget _buildDownloadEntry() {
     final cs = Theme.of(context).colorScheme;
-    final count = LocalManager().downloadingTasks.length;
-    // 做成主页「追更 / 本地」同款胶囊（填充 + 大圆角 + 发丝描边）：
-    // 之前是一条裸行直接贴在网格上方，既没有边界，也不像可点的入口。
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpace6),
-      child: Material(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcRadius22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showPopUpWidget(context, const DownloadingPage()),
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kcRadius22),
-              border: Border.all(color: kcHairlineColor(context), width: kcHairline),
-            ),
-            child: Row(
+    final tasks = LocalManager().downloadingTasks;
+    final count = tasks.length;
+    final activeTask = count > 0 ? tasks.first : null;
+
+    Widget buildCardContent() {
+      final double? progress = activeTask?.progress.clamp(0.0, 1.0);
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedDownload04,
-                  size: 20,
-                  color: kcBrandAdaptive(context),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    "Downloads".tl,
-                    style: TextStyle(
-                      fontSize: kcBody,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: kcAccentSurface(context, alpha: 0.12),
+                    borderRadius: BorderRadius.circular(kcCardRadius),
+                  ),
+                  child: Center(
+                    child: KcIcon(Symbols.download_rounded, size: 19, color: kcBrandAdaptive(context)),
                   ),
                 ),
-                if (count > 0) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 22),
-                    decoration: BoxDecoration(
-                      color: kcAccentSurface(context),
-                      borderRadius: BorderRadius.circular(kcPillRadius),
-                    ),
-                    child: Center(
-                      child: Text(
-                        count.toString(),
+                const SizedBox(width: kcSpaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "Downloads".tl,
                         style: TextStyle(
-                          fontSize: kcFont11,
-                          fontWeight: FontWeight.w600,
-                          color: kcBrandAdaptive(context),
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        // 队列为空时不能显示 "Downloading"：下载全部完成后
+                        // 这里会一直挂着「下载中」，进下载页却是「没有正在
+                        // 进行的下载」，两处对不上，看起来像任务卡住了。
+                        activeTask?.title ?? "No active downloads".tl,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                ],
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowRight01,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
                 ),
+                const SizedBox(width: kcSpaceSm),
+                if (count > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kcAccentColor(context),
+                      borderRadius: BorderRadius.circular(kcPillRadius),
+                    ),
+                    child: Text(
+                      "$count",
+                      style: const TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w700,
+                        color: kcOnAccentColor,
+                      ),
+                    ),
+                  )
+                else
+                  KcIcon(Symbols.chevron_right_rounded, size: 16, color: cs.onSurfaceVariant),
               ],
             ),
+            if (count > 0) ...[
+              const SizedBox(height: kcSpaceMd),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(kcPillRadius),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: progress),
+                  duration: kcReduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, val, _) => LinearProgressIndicator(
+                    value: val,
+                    minHeight: 4,
+                    backgroundColor: cs.surface,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      kcAccentColor(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceMd),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius22),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: kcTonalCard(context),
+          borderRadius: BorderRadius.circular(kcRadius22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showPopUpWidget(context, const DownloadingPage()),
+            child: activeTask != null
+                ? AnimatedBuilder(
+                    animation: activeTask,
+                    builder: (_, _) => buildCardContent(),
+                  )
+                : buildCardContent(),
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _onImportPressed() async {
+    final result = await _showImportChooser();
+    if (result == null) return;
+    if (result == 'cbz') {
+      await const ImportComic().cbz();
+    } else if (result == 'multiCbz') {
+      await const ImportComic().multipleCbz();
+    } else if (result == 'folder') {
+      await const ImportComic().directory(false);
+    }
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  /// 本地书架统计与操作行：左侧作品数，右侧导入胶囊 + 排序胶囊（单手直达，
+  /// 去掉顶栏与本行/下载卡重复的排序和下载图标）。
+  Widget _buildShelfHeader() {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceSm),
+      child: Row(
+        children: [
+          Text(
+            "${"Local".tl} · ${LocalManager().count}",
+            style: TextStyle(
+              fontSize: kcCaption,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const Spacer(),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kcPillRadius),
+              boxShadow: kcClashChipShadow(context),
+            ),
+            child: Material(
+              color: cs.surfaceContainerLow,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _onImportPressed,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KcIcon(
+                        Symbols.add_rounded,
+                        size: 15,
+                        color: cs.onSurface,
+                      ),
+                      const SizedBox(width: kcSpaceXs),
+                      Text(
+                        "Import".tl,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: kcSpaceSm),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kcPillRadius),
+              boxShadow: kcClashChipShadow(context),
+            ),
+            child: Material(
+              color: cs.surfaceContainerLow,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: sort,
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _sortLabel(sortType),
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      KcIcon(
+                        Symbols.keyboard_arrow_down_rounded,
+                        size: 13,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -178,7 +351,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     return MenuButton(
       entries: [
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 18),
+          icon: KcIcon(Symbols.delete_rounded, size: 18),
           text: "Delete".tl,
           onClick: () {
             deleteComics(selectedComics.keys.toList()).then((value) {
@@ -192,7 +365,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
           },
         ),
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 18),
+          icon: KcIcon(Symbols.favorite_rounded, size: 18),
           text: "Add to favorites".tl,
           onClick: () {
             addFavorite(selectedComics.keys.toList());
@@ -200,7 +373,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
         ),
         if (selectedComics.length == 1)
           MenuEntry(
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedFolderOpen, size: 18),
+            icon: KcIcon(Symbols.folder_open_rounded, size: 18),
             text: "Open Folder".tl,
             onClick: () {
               openComicFolder(selectedComics.keys.first);
@@ -208,7 +381,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
           ),
         if (selectedComics.length == 1)
           MenuEntry(
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+            icon: KcIcon(Symbols.book_2_rounded, size: 18),
             text: "View Detail".tl,
             onClick: () {
               context.to(
@@ -268,7 +441,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
       builder: (ctx) => ContentDialog(
         title: "Import".tl,
         subtitle: "Choose how to import".tl,
-        headerIcon: HugeIcons.strokeRoundedFolderImport,
+        headerIcon: Symbols.drive_folder_upload_rounded,
         showClose: false,
         // 顶部 4：紧跟富头部的 8dp 间隙，避免第一张卡片被推得离标题太远。
         contentPadding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, 0),
@@ -277,14 +450,14 @@ class _LocalComicsPageState extends State<LocalComicsPage>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ImportOptionTile(
-              icon: HugeIcons.strokeRoundedArchive,
+              icon: Symbols.archive_rounded,
               title: "Import a CBZ / ZIP / 7Z file".tl,
               subtitle: "Add a single comic archive".tl,
               onTap: () => ctx.pop('cbz'),
             ),
             const SizedBox(height: kcSpaceSm),
             _ImportOptionTile(
-              icon: HugeIcons.strokeRoundedFolderZip,
+              icon: Symbols.folder_zip_rounded,
               title: "Import archives in a folder".tl,
               subtitle:
                   "Batch import .cbz/.zip/.7z/.cb7 files from a folder".tl,
@@ -292,7 +465,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
             ),
             const SizedBox(height: kcSpaceSm),
             _ImportOptionTile(
-              icon: HugeIcons.strokeRoundedFolder01,
+              icon: Symbols.folder_rounded,
               title: "Import image folders".tl,
               subtitle: "Each subfolder with images becomes a comic".tl,
               onTap: () => ctx.pop('folder'),
@@ -310,20 +483,17 @@ class _LocalComicsPageState extends State<LocalComicsPage>
   Widget build(BuildContext context) {
     List<Widget> selectActions = [
       IconButton(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-          size: 18,
-        ),
+        icon: KcIcon(Symbols.check_circle_rounded, size: 18),
         tooltip: "Select All".tl,
         onPressed: selectAll,
       ),
       IconButton(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+        icon: KcIcon(Symbols.close_rounded, size: 18),
         tooltip: "Deselect".tl,
         onPressed: deSelect,
       ),
       IconButton(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFlipHorizontal, size: 18),
+        icon: KcIcon(Symbols.flip_rounded, size: 18),
         tooltip: "Invert Selection".tl,
         onPressed: invertSelection,
       ),
@@ -331,48 +501,13 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     ];
 
     List<Widget> normalActions = [
-      // 与收藏页同一个速搜浮层，只是数据源换成本地漫画。
+      // 顶栏仅留速搜；排序与下载管理在下方已有独立入口，导入也已下移到书架行右侧。
       Tooltip(
         message: "Search".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedSearch02, size: 18),
+          icon: KcIcon(Symbols.search_rounded, size: 18),
           onPressed: () =>
               showQuickSearch(context, scope: QuickSearchScope.local),
-        ),
-      ),
-      Tooltip(
-        message: "Sort".tl,
-        child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedSortDescending, size: 18),
-          onPressed: sort,
-        ),
-      ),
-      Tooltip(
-        message: "Downloading".tl,
-        child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
-          onPressed: () {
-            showPopUpWidget(context, const DownloadingPage());
-          },
-        ),
-      ),
-      Tooltip(
-        message: "Import".tl,
-        child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
-          onPressed: () async {
-            final result = await _showImportChooser();
-            if (result == null) return;
-            if (result == 'cbz') {
-              await const ImportComic().cbz();
-            } else if (result == 'multiCbz') {
-              await const ImportComic().multipleCbz();
-            } else if (result == 'folder') {
-              await const ImportComic().directory(false);
-            }
-            if (!mounted) return;
-            setState(() {});
-          },
         ),
       ),
     ];
@@ -395,14 +530,8 @@ class _LocalComicsPageState extends State<LocalComicsPage>
                   }
                 },
                 icon: multiSelectMode
-                    ? HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 18,
-                      )
-                    : HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowLeft01,
-                        size: 18,
-                      ),
+                    ? KcIcon(Symbols.close_rounded, size: 18)
+                    : KcIcon(Symbols.chevron_left_rounded, size: 18),
               ),
             ),
             title: multiSelectMode
@@ -411,9 +540,12 @@ class _LocalComicsPageState extends State<LocalComicsPage>
             actions: multiSelectMode ? selectActions : normalActions,
           ),
           SliverToBoxAdapter(child: _buildDownloadEntry()),
+          SliverToBoxAdapter(child: _buildShelfHeader()),
           PaginatedSliverGridComics(
             key: _gridKey,
             pageLoader: _loadPage,
+            showSourceOnCover: false,
+            showBottomSourceDate: false,
             emptySubtitle:
                 'No local comics yet? Tap + at the top right to add a folder.'
                     .tl,
@@ -446,27 +578,25 @@ class _LocalComicsPageState extends State<LocalComicsPage>
                   ComicType.fromKey(c.sourceKey),
                 );
                 if (comic != null) {
-                  comic.read();
+                  if (comic.chapters != null && comic.chapters!.length > 1) {
+                    _showLocalChaptersSheet(context, comic);
+                  } else {
+                    comic.read();
+                  }
                 }
               }
             },
             menuBuilder: (c) {
               return [
                 MenuEntry(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedFolderOpen,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.folder_open_rounded, size: 18),
                   text: "Open Folder".tl,
                   onClick: () {
                     openComicFolder(c as LocalComic);
                   },
                 ),
                 MenuEntry(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedDelete01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.delete_rounded, size: 18),
                   text: "Delete".tl,
                   onClick: () {
                     deleteComics([c as LocalComic]).then((value) {
@@ -510,6 +640,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     await showGeneralDialog(
       context: App.rootContext,
       barrierDismissible: true,
+      barrierLabel: "Delete".tl,
       barrierColor: Colors.black.withValues(alpha: 0.42),
       transitionDuration: kcReduceMotion(App.rootContext)
           ? Duration.zero
@@ -638,21 +769,21 @@ class _LocalComicsPageState extends State<LocalComicsPage>
   List<MenuEntry> exportActions(List<LocalComic> comics) {
     return [
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedUpload01, size: 18),
+        icon: KcIcon(Symbols.upload_rounded, size: 18),
         text: "Export as cbz".tl,
         onClick: () {
           exportComics(comics, CBZ.export, ".cbz");
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFile01, size: 18),
+        icon: KcIcon(Symbols.description_rounded, size: 18),
         text: "Export as pdf".tl,
         onClick: () async {
           exportComics(comics, createPdfFromComicIsolate, ".pdf");
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedAddressBook, size: 18),
+        icon: KcIcon(Symbols.contacts_rounded, size: 18),
         text: "Export as epub".tl,
         onClick: () async {
           exportComics(comics, createEpubWithLocalComic, ".epub");
@@ -661,25 +792,29 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     ];
   }
 
-  /// Export given comics to a file
+  /// Export given comics to a file (supports per-chapter selection when
+  /// exporting a single multi-chapter comic).
   void exportComics(
     List<LocalComic> comics,
     ExportComicFunc export,
     String ext,
   ) async {
+    List<String>? selectedChapters;
+    if (comics.length == 1 &&
+        comics.first.chapters != null &&
+        comics.first.downloadedChapters.length > 1) {
+      selectedChapters = await _pickExportChapters(context, comics.first);
+      if (selectedChapters == null || selectedChapters.isEmpty || !mounted) {
+        return;
+      }
+    }
     var current = 0;
     var cacheDir = FilePath.join(App.cachePath, 'comics_export');
     var outFile = FilePath.join(App.cachePath, 'comics_export.zip');
     bool canceled = false;
-    // 旧导出目录可能含多个大文件，递归删除/重建走 isolate，
-    // 避免在主 isolate 阻塞 UI 线程（审计 C5）。
-    await Isolate.run(() {
-      final dir = Directory(cacheDir);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-      dir.createSync();
-    });
+    // 旧导出目录可能含多个大文件，递归删除/重建走顶层 isolate 函数，
+    // 避免实例方法闭包捕获 State/BuildContext/_AsyncCompleter 导致 Isolate.run 抛错。
+    await _recreateDirInIsolate(cacheDir);
     var loadingController = showLoadingDialog(
       context,
       allowCancel: true,
@@ -696,15 +831,36 @@ class _LocalComicsPageState extends State<LocalComicsPage>
       var fileName = "";
       // For each comic, export it to a file
       for (var comic in comics) {
-        // 只按标题命名：两本本地漫画同标题（不同来源很常见）时后者覆盖
-        // 前者，压缩包里静默少一本。拼上 id 保证唯一。
-        fileName = FilePath.join(
-          cacheDir,
-          "${sanitizeFileName(comic.title, maxLength: 90)}_${comic.id}$ext",
-        );
+        final baseTitle = sanitizeFileName(comic.title, maxLength: 70);
+        String exportBaseName;
+        if (comics.length > 1) {
+          // 批量打包到同一个 zip 时拼上 id，避免不同来源同名漫画互相覆盖。
+          exportBaseName = "${baseTitle}_${sanitizeFileName(comic.id, maxLength: 24)}";
+        } else if (selectedChapters != null &&
+            selectedChapters.isNotEmpty &&
+            selectedChapters.length < comic.downloadedChapters.length) {
+          // 分集导出：单话带章节名，多话带首尾章节范围，避免连续导出不同章节时重名。
+          final firstTitle = sanitizeFileName(
+            comic.chapters?[selectedChapters.first] ?? selectedChapters.first,
+            maxLength: 24,
+          );
+          if (selectedChapters.length == 1) {
+            exportBaseName = "${baseTitle}_$firstTitle";
+          } else {
+            final lastTitle = sanitizeFileName(
+              comic.chapters?[selectedChapters.last] ?? selectedChapters.last,
+              maxLength: 24,
+            );
+            exportBaseName = "${baseTitle}_$firstTitle-$lastTitle";
+          }
+        } else {
+          exportBaseName = baseTitle;
+        }
+        fileName = FilePath.join(cacheDir, "$exportBaseName$ext");
         await export(
           comic,
           fileName,
+          selectedChapters: selectedChapters,
           onProgress: (imgCurrent, imgTotal) {
             // imgTotal 为 0（空目录 / 导入失败的漫画）时除法得 NaN，
             // 传给 LinearProgressIndicator 触发断言。
@@ -744,9 +900,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
       // For single comic, just save the file
       if (comics.length == 1) {
         await saveFile(file: File(fileName), filename: File(fileName).name);
-        await Isolate.run(
-          () => Directory(cacheDir).deleteSync(recursive: true),
-        );
+        await _deleteDirInIsolate(cacheDir);
         loadingController.close();
         return;
       }
@@ -771,7 +925,13 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     } finally {
       Directory(cacheDir).deleteIgnoreError(recursive: true);
     }
-    await saveFile(file: File(outFile), filename: "comics_export.zip");
+    final now = DateTime.now();
+    final stamp =
+        "${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}";
+    await saveFile(
+      file: File(outFile),
+      filename: "KongComic_Export_$stamp.zip",
+    );
     loadingController.close();
     File(outFile).deleteIgnoreError();
   }
@@ -782,7 +942,191 @@ typedef ExportComicFunc =
       LocalComic comic,
       String outFilePath, {
       void Function(int current, int total)? onProgress,
+      List<String>? selectedChapters,
     });
+
+/// 导出单本多话漫画时的分集选择弹窗（默认全选已下载章节，可自由勾选导出指定话数）。
+Future<List<String>?> _pickExportChapters(
+  BuildContext context,
+  LocalComic comic,
+) {
+  final allDownloaded = comic.downloadedChapters;
+  final selected = allDownloaded.toSet();
+  return showModalBottomSheet<List<String>>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black54,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModalState) {
+        final cs = Theme.of(ctx).colorScheme;
+        final dark = cs.brightness == Brightness.dark;
+        final sheetBg = dark ? cs.surfaceContainerHigh : kcTonalCard(ctx);
+        final allSelected = selected.length == allDownloaded.length;
+        return Material(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(kcSurfaceRadius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.76,
+            ),
+            child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: kcSpaceSm),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.20),
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceMd,
+                    kcSpaceMd,
+                    kcSpaceSm,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          "${"Export".tl} (${selected.length}/${allDownloaded.length})",
+                          style: TextStyle(
+                            fontSize: kcSubtitle,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      Button.text(
+                        onPressed: () {
+                          setModalState(() {
+                            if (allSelected) {
+                              selected.clear();
+                            } else {
+                              selected.addAll(allDownloaded);
+                            }
+                          });
+                        },
+                        child: Text(allSelected ? "Clear".tl : "Select All".tl),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: kcHairline,
+                  thickness: kcHairline,
+                  color: kcHairlineColor(ctx),
+                ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: allDownloaded.length,
+                    itemBuilder: (c, i) {
+                      final key = allDownloaded[i];
+                      final title = comic.chapters?[key] ?? key;
+                      final checked = selected.contains(key);
+                      return CheckboxListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                        ),
+                        value: checked,
+                        title: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onChanged: (v) {
+                          setModalState(() {
+                            if (v == true) {
+                              selected.add(key);
+                            } else {
+                              selected.remove(key);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceMd,
+                    kcSpaceLg,
+                    kcSpaceLg,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Button.normal(
+                          height: 44,
+                          color: cs.surfaceContainerHigh,
+                          onPressed: () => Navigator.of(ctx).pop(null),
+                          child: Text("Cancel".tl),
+                        ),
+                      ),
+                      const SizedBox(width: kcSpaceMd),
+                      Expanded(
+                        child: Button.filled(
+                          height: 44,
+                          color: selected.isEmpty
+                              ? cs.onSurface.withValues(alpha: 0.08)
+                              : null,
+                          onPressed: () {
+                            if (selected.isEmpty) return;
+                            final ordered = allDownloaded
+                                .where((k) => selected.contains(k))
+                                .toList();
+                            Navigator.of(ctx).pop(ordered);
+                          },
+                          child: Text(
+                            "${"Export".tl} (${selected.length})",
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: selected.isEmpty
+                                  ? cs.onSurface.withValues(alpha: 0.38)
+                                  : kcOnAccentColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+Future<void> _recreateDirInIsolate(String path) => Isolate.run(() {
+  final dir = Directory(path);
+  if (dir.existsSync()) {
+    dir.deleteSync(recursive: true);
+  }
+  dir.createSync(recursive: true);
+});
+
+Future<void> _deleteDirInIsolate(String path) => Isolate.run(() {
+  final dir = Directory(path);
+  if (dir.existsSync()) {
+    dir.deleteSync(recursive: true);
+  }
+});
 
 /// Opens the folder containing the comic in the system file explorer
 Future<void> openComicFolder(LocalComic comic) async {
@@ -957,6 +1301,7 @@ void showDeleteChaptersPopWindow(BuildContext context, LocalComic comic) {
   showGeneralDialog(
     context: context,
     barrierDismissible: true,
+    barrierLabel: "Delete".tl,
     barrierColor: Colors.black.withValues(alpha: 0.42),
     transitionDuration: reduceMotion
         ? Duration.zero
@@ -993,7 +1338,7 @@ class _ImportOptionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final List<List<dynamic>> icon;
+  final IconData icon;
 
   final String title;
 
@@ -1030,11 +1375,7 @@ class _ImportOptionTile extends StatelessWidget {
                   color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(kcRadius10),
                 ),
-                child: HugeIcon(
-                  icon: icon,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
+                child: KcIcon(icon, size: 20, color: scheme.onSurfaceVariant),
               ),
               const SizedBox(width: kcSpaceMd),
               Expanded(
@@ -1068,13 +1409,262 @@ class _ImportOptionTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: kcSpaceSm),
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowRight01,
-                size: 16,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-              ),
+              KcIcon(Symbols.chevron_right_rounded, size: 16, color: scheme.onSurfaceVariant.withValues(alpha: 0.5)),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 本地多话漫画的章节选择弹窗：支持离线直接选集阅读，并保留「继续阅读」与「查看详情」入口。
+void _showLocalChaptersSheet(BuildContext context, LocalComic comic) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black54,
+    isScrollControlled: true,
+    builder: (ctx) => _LocalChaptersSheet(comic: comic),
+  );
+}
+
+class _LocalChaptersSheet extends StatelessWidget {
+  const _LocalChaptersSheet({required this.comic});
+
+  final LocalComic comic;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dark = cs.brightness == Brightness.dark;
+    final sheetBg = dark ? cs.surfaceContainerHigh : kcTonalCard(context);
+    final chapters = comic.chapters!;
+    final history = HistoryManager().find(comic.id, comic.comicType);
+    final hasHistory =
+        history != null && (history.ep > 1 || history.page > 1);
+    final downloadedSet = comic.downloadedChapters.toSet();
+    final entries = <({String id, String title, int ep, int? group})>[];
+
+    if (chapters.isGrouped) {
+      for (int g = 0; g < chapters.groupCount; g++) {
+        final groupMap = chapters.getGroupByIndex(g);
+        int ep = 1;
+        for (final entry in groupMap.entries) {
+          entries.add((
+            id: entry.key,
+            title: entry.value,
+            ep: ep,
+            group: g + 1,
+          ));
+          ep++;
+        }
+      }
+    } else {
+      int ep = 1;
+      for (final entry in chapters.allChapters.entries) {
+        entries.add((
+          id: entry.key,
+          title: entry.value,
+          ep: ep,
+          group: null,
+        ));
+        ep++;
+      }
+    }
+
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
+    final canOpenOnlineDetail = comic.comicType != ComicType.local;
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kcSurfaceRadius),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: kcSpaceSm),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: cs.onSurface.withValues(alpha: 0.20),
+                borderRadius: BorderRadius.circular(kcPillRadius),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceMd,
+                kcSpaceMd,
+                kcSpaceSm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          comic.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcSubtitle,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: kcSpaceXs),
+                        Text(
+                          "${"Downloaded".tl} ${downloadedSet.length} / ${entries.length}",
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            color: cs.onSurfaceVariant,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (canOpenOnlineDetail)
+                    Button.text(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        App.mainNavigatorKey?.currentContext?.to(
+                          () => ComicPage(
+                            id: comic.id,
+                            sourceKey: comic.sourceKey,
+                          ),
+                        );
+                      },
+                      child: Text("View Detail".tl),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                0,
+                kcSpaceLg,
+                kcSpaceMd,
+              ),
+              child: KcPressScale(
+                pressedScale: 0.98,
+                child: Material(
+                  color: cs.onSurface,
+                  borderRadius: BorderRadius.circular(kcPillRadius),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      comic.read();
+                    },
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: kcMinTapTarget,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          KcIcon(
+                            Symbols.play_arrow_rounded,
+                            size: 20,
+                            filled: true,
+                            color: kcIsAmoled()
+                                ? cs.surface
+                                : kcAccentColor(context),
+                          ),
+                          const SizedBox(width: kcSpaceSm),
+                          Text(
+                            hasHistory ? "Continue".tl : "Read".tl,
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: cs.surface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Divider(
+              height: kcHairline,
+              thickness: kcHairline,
+              color: kcHairlineColor(context),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: kcSpaceXs),
+                itemCount: entries.length,
+                itemBuilder: (ctx, i) {
+                  final item = entries[i];
+                  final isDl =
+                      downloadedSet.isEmpty || downloadedSet.contains(item.id);
+                  final isCurrent =
+                      hasHistory &&
+                      history.ep == item.ep &&
+                      (item.group == null || history.group == item.group);
+                  return InkWell(
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      comic.read(ep: item.ep, group: item.group, page: 1);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceLg,
+                        vertical: kcSpaceMd,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: isCurrent
+                                    ? kcBrandAdaptive(context)
+                                    : (isDl
+                                          ? cs.onSurface
+                                          : cs.onSurfaceVariant.withValues(
+                                              alpha: 0.65,
+                                            )),
+                              ),
+                            ),
+                          ),
+                          if (isDl)
+                            KcIcon(
+                              Symbols.download_done_rounded,
+                              size: 16,
+                              color: isCurrent
+                                  ? kcBrandAdaptive(context)
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.6),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

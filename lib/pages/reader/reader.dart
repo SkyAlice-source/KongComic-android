@@ -284,8 +284,14 @@ class _ReaderState extends State<Reader>
     if (chapter < 1) {
       chapter = 1;
     }
-    if (widget.initialChapterGroup != null && widget.chapters != null) {
-      for (int i = 0; i < (widget.initialChapterGroup! - 1); i++) {
+    if (widget.initialChapterGroup != null &&
+        widget.chapters != null &&
+        widget.chapters!.isGrouped) {
+      final limit = (widget.initialChapterGroup! - 1).clamp(
+        0,
+        widget.chapters!.groupCount,
+      );
+      for (int i = 0; i < limit; i++) {
         chapter += widget.chapters!.getGroupByIndex(i).length;
       }
     }
@@ -394,23 +400,40 @@ class _ReaderState extends State<Reader>
   @override
   Widget build(BuildContext context) {
     _checkImagesPerPageChange();
+    final forceDark = appdata.settings['readerAlwaysDark'] == true;
+    Widget content = Overlay(
+      initialEntries: [
+        OverlayEntry(
+          builder: (context) {
+            return _ReaderScaffold(
+              child: _ReaderGestureDetector(
+                child: _ReaderImages(key: Key(chapter.toString())),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+    if (forceDark) {
+      final baseTheme = Theme.of(context);
+      content = ColoredBox(
+        color: kcAmoledBackground,
+        child: Theme(
+          data: baseTheme.copyWith(
+            scaffoldBackgroundColor: kcAmoledBackground,
+            colorScheme: baseTheme.colorScheme.copyWith(
+              surface: kcAmoledBackground,
+            ),
+          ),
+          child: content,
+        ),
+      );
+    }
     return KeyboardListener(
       focusNode: focusNode,
       autofocus: true,
       onKeyEvent: onKeyEvent,
-      child: Overlay(
-        initialEntries: [
-          OverlayEntry(
-            builder: (context) {
-              return _ReaderScaffold(
-                child: _ReaderGestureDetector(
-                  child: _ReaderImages(key: Key(chapter.toString())),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+      child: content,
     );
   }
 
@@ -468,9 +491,11 @@ class _ReaderState extends State<Reader>
       }
       history!.maxPage = images?.length ?? 1;
       if (widget.chapters?.isGrouped ?? false) {
+        final groupCount = widget.chapters!.groupCount;
         int g = 0;
         int c = chapter;
-        while (c > widget.chapters!.getGroupByIndex(g).length) {
+        while (g < groupCount - 1 &&
+            c > widget.chapters!.getGroupByIndex(g).length) {
           c -= widget.chapters!.getGroupByIndex(g).length;
           g++;
         }
@@ -492,34 +517,28 @@ class _ReaderState extends State<Reader>
 
   bool get isFirstChapterOfGroup {
     if (widget.chapters?.isGrouped ?? false) {
+      final groupCount = widget.chapters!.groupCount;
       int c = chapter - 1;
-      int g = 1;
-      while (c > 0) {
-        c -= widget.chapters!.getGroupByIndex(g - 1).length;
+      int g = 0;
+      while (c > 0 && g < groupCount) {
+        c -= widget.chapters!.getGroupByIndex(g).length;
         g++;
       }
-      if (c == 0) {
-        return true;
-      } else {
-        return false;
-      }
+      return c == 0;
     }
     return chapter == 1;
   }
 
   bool get isLastChapterOfGroup {
     if (widget.chapters?.isGrouped ?? false) {
+      final groupCount = widget.chapters!.groupCount;
       int c = chapter;
-      int g = 1;
-      while (c > 0) {
-        c -= widget.chapters!.getGroupByIndex(g - 1).length;
+      int g = 0;
+      while (c > 0 && g < groupCount) {
+        c -= widget.chapters!.getGroupByIndex(g).length;
         g++;
       }
-      if (c == 0) {
-        return true;
-      } else {
-        return false;
-      }
+      return c == 0;
     }
     return chapter == maxChapter;
   }

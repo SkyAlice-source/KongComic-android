@@ -19,7 +19,7 @@ class CoverPlaceholder extends StatelessWidget {
   final String? label;
 
   /// 自定义图标（默认用图片图标）。HugeIcons 的图标常量是嵌套 List，不是 IconData。
-  final List<List<dynamic>>? icon;
+  final IconData? icon;
 
   final double iconSize;
 
@@ -65,11 +65,7 @@ class CoverPlaceholder extends StatelessWidget {
                 ),
               )
             : (showIcon
-                  ? HugeIcon(
-                      icon: icon ?? HugeIcons.strokeRoundedImage01,
-                      size: iconSize,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.35),
-                    )
+                  ? KcIcon(icon ?? Symbols.image_rounded, size: iconSize, color: cs.onSurfaceVariant.withValues(alpha: 0.35))
                   : const SizedBox()),
       ),
     );
@@ -350,9 +346,29 @@ class _CoverBoxState extends State<CoverBox> {
   Timer? _autoRetry;
   bool _autoRetried = false;
 
+  static bool _connectivityBound = false;
+  static bool _wasOffline = false;
+
+  static void _ensureConnectivityListener() {
+    if (_connectivityBound) return;
+    _connectivityBound = true;
+    try {
+      Connectivity().onConnectivityChanged.listen((results) {
+        final online = results.any((r) => r != ConnectivityResult.none);
+        if (online && _wasOffline) {
+          CoverBox.generation.value++;
+        }
+        _wasOffline = !online;
+      });
+    } catch (_) {
+      // 测试环境或不支持 connectivity_plus 的平台静默跳过
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _ensureConnectivityListener();
     CoverBox.generation.addListener(_onGeneration);
   }
 
@@ -458,7 +474,7 @@ class _CoverBoxState extends State<CoverBox> {
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            loadingPlaceholder,
+            _failed ? placeholder : loadingPlaceholder,
             AnimatedImage(
               key: ValueKey('cover_${image.hashCode}_$_attempt'),
               image: image,
@@ -513,11 +529,7 @@ class _CoverRetryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final icon = HugeIcon(
-      icon: HugeIcons.strokeRoundedRefresh,
-      size: 13,
-      color: cs.onSurfaceVariant,
-    );
+    final icon = KcIcon(Symbols.refresh_rounded, size: 13, color: cs.onSurfaceVariant);
     final panel = BoxDecoration(
       // 半透明面板：不管封面是深是浅，按钮都能读出来。
       color: cs.surface.withValues(alpha: 0.88),

@@ -34,76 +34,8 @@ part 'side_bar.dart';
 part 'local_favorites_page.dart';
 part 'network_favorites_page.dart';
 
-/// 相邻两本书之间的基础间距（倾斜外扩另算）。
-const double _kShelfBookGap = 6.0;
-
-/// 货架右缘渐隐宽度，同时也是横滑行末尾的留白（两者相等，滑到尽头时
-/// 渐隐正好落在空白上，不会把最后一本封面擦淡）。
-const double _kShelfEdgeFade = 24.0;
-
-/// 书籍斜放角度的基准：100dp 卡宽时为 -0.05 rad（≈2.9°，顶部向左倒）。
-///
-/// 角度刻意压得很小：既要一眼看出「斜放」，又要让绕底边旋转之后的封面上角
-/// 仍然待在货架槽位里。历史越界 bug 的根因就是没给这点外扩留空间——
-/// 行高恰好等于封面高，旋转后的上角直接探出去压到了标题行。
-///
-/// 方案 J 把书架卡宽从 ~97dp 放大到 120～180dp：固定角度会让顶端位移随
-/// 卡宽线性放大（rise / bleed 跟着涨，相邻书的顶角又会压叠）。改成按卡宽
-/// 反比缩放 `angle ≈ -0.05 × 100 / cardW`，各档位的倾斜位移保持恒定；
-/// clamp 只是挡住极宽 / 极窄下的数值边界。
-const double _kShelfLeanBaseAngle = -0.05;
-const double _kShelfLeanBaseWidth = 100.0;
-
-double _shelfLeanAngle(double cardW) =>
-    (_kShelfLeanBaseAngle * _kShelfLeanBaseWidth / math.max(80.0, cardW))
-        .clamp(-0.06, -0.02)
-        .toDouble();
-
-/// 绕底边中点倾斜后，封面相对原外框多占的尺寸。
-///
-/// 用来给货架槽位预留高度/水平留白，把「斜放」限制在几何上算得出来的范围内，
-/// 而不是靠拍一个固定 padding 去兜。
-class _ShelfLean {
-  const _ShelfLean({
-    required this.rise,
-    required this.bleed,
-    required this.sink,
-  });
-
-  /// 封面上角相对原外框向上多出的高度。
-  final double rise;
-
-  /// 倾斜侧（左侧）相对原外框多出的宽度。
-  final double bleed;
-
-  /// 翘起侧的**对角**底角往下沉了多少。
-  ///
-  /// 绕底边中点转必然一只角上翘、另一只角下沉；不把下沉量算进来，那半只角
-  /// 就会被横向滚动区裁掉，圆角变成一刀切平。
-  final double sink;
-
-  static _ShelfLean of({
-    required double width,
-    required double height,
-    required double angle,
-  }) {
-    final sin = math.sin(-angle).abs();
-    final cos = math.cos(angle);
-    // 绕底边中点旋转：最高点 = (w/2)·sinθ + h·cosθ，故相对原高多出
-    // (w/2)·sinθ − h·(1−cosθ)；水平同理多出 h·sinθ − (w/2)·(1−cosθ)；
-    // 最低点则比原底边低 (w/2)·sinθ。
-    final rise = (width / 2) * sin - height * (1 - cos);
-    final bleed = height * sin - (width / 2) * (1 - cos);
-    return _ShelfLean(
-      rise: rise > 0 ? rise : 0,
-      bleed: bleed > 0 ? bleed : 0,
-      sink: (width / 2) * sin,
-    );
-  }
-}
-
 /// 收藏页：顶栏（标题 / leading / 工具）已全部并入 NaviPane 共享顶栏，
-/// 总览与各文件夹内页通过 [pushTopBar] 注入各自的顶栏内容。
+/// 各文件夹视图通过 [pushTopBar] 注入各自的顶栏内容。
 class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key});
 
@@ -242,13 +174,14 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
     }
     if (folder != null &&
         !isNetwork &&
+        folder != _localAllFolderLabel &&
         !LocalFavoritesManager().existsFolder(folder!)) {
-      folder = null;
+      folder = _localAllFolderLabel;
     }
-    // 不设默认文件夹：folder == null 就是「货架总览」，收藏 Tab 一进来先看
-    // 各个文件夹的横排书架，而不是被硬塞进某个文件夹的网格里。
+    // FlClash 单页书架：打开收藏 Tab 直接进入「全部」书架，减少一层跳转。
+    folder ??= _localAllFolderLabel;
     listen(LocalFavoritesManager(), _onFavoritesChanged);
-    // 排序等设置变化时重刷货架（内页里切的排序，回总览即刻生效）。
+    // 排序等设置变化时重刷书架。
     listen(appdata.settings, _onFavoritesChanged);
     super.initState();
   }
@@ -264,9 +197,13 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
   @override
   Widget build(BuildContext context) {
     // 收藏页是角标的「家」：书架上每本本来就是收藏，再贴「已收藏」
-    // 标签纯属噪音。整页关掉角标（发现/搜索等浏览场景照常显示）。
+    // 标签纯属噪音。整页关掉角标（发现/搜索等浏览场景照常显示），
+    // 同时启用中性浅灰标签与封面 3px 细进度条；底色与顶栏/分类页完全拉通。
     return FavoriteBadgeScope.disabled(
-      child: Stack(
+      child: NeutralTagScope.enabledScope(
+        child: ThinProgressScope.enabledScope(
+          child: BookshelfLedgeScope.enabledScope(
+            child: Stack(
         children: [
           // 常驻文件夹左栏已移除：NaviPane 在 >changePoint(600dp) 就提供侧栏
           // （600–840dp 折叠 72dp，>840dp 展开 224dp），而本页左栏原来只在
@@ -309,6 +246,9 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
             ),
           ),
         ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -399,383 +339,6 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
     return net;
   }
 
-  /// 每个货架最多展示多少本（多出来的走「全部」）。
-  static const int _shelfLimit = 12;
-
-  void _openComic(Comic c) {
-    App.mainNavigatorKey?.currentContext?.to(
-      () => ComicPage(id: c.id, sourceKey: c.sourceKey, cover: c.cover),
-    );
-  }
-
-  /// 货架式总览：每个文件夹一排横滑封面 + 网络分组入口 + 底部「推荐」。
-  ///
-  /// 与平铺网格的差别在「分组一眼可见」：一屏能同时看到每个文件夹各有什么，
-  /// 而不是把所有漫画混在一起、再靠顶部胶囊猜自己在哪儿。
-  Widget _buildOverview() {
-    final hidden = BookshelfLayout.hiddenFolders;
-    final folders = userFolderNames()
-        .where((f) => !hidden.contains(f))
-        .toList();
-
-    // 总览态顶栏：标题「收藏」+ 两枚裸图标 [文件夹 | 搜索]。
-    // 不再套 [ToolsPill]：那层圆角胶囊外壳 + 发丝描边在页面上像多出一块
-    // 悬浮面板，与文件夹内页 / 历史页「一枚裸搜索」的顶栏也不成体系。
-    // 「图片收藏」入口从右上角撤掉 —— 主页 2×2 快捷入口已经有一个，
-    // 总览层不必重复占一个高频位；两枚按钮各自仍是 48dp 命中区。
-    pushTopBar(
-      sig: 'ov',
-      title: Text(
-        "Favorites".tl,
-        style: TextStyle(fontSize: kcTitleMain, fontWeight: FontWeight.bold),
-        overflow: TextOverflow.ellipsis,
-      ),
-      actions: [
-        ToolsPillButton(
-          icon: HugeIcons.strokeRoundedFolder01,
-          tooltip: "Folders".tl,
-          onPressed: showFolderSelector,
-        ),
-        ToolsPillButton(
-          icon: HugeIcons.strokeRoundedSearch02,
-          tooltip: "Search".tl,
-          // 速搜浮层：一处搜遍全部收藏 + 历史；网络搜索在浮层底部兜底。
-          onPressed: () => showQuickSearch(context),
-        ),
-      ],
-      hideGlobalActions: true,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 卡片宽度按内容区（而不是整屏）算：宽屏下 NaviPane 侧栏已占 224，
-        // 用 MediaQuery 会把卡片算大一圈。-52 = 左侧留白 16 + 右侧让位 24
-        // + 两张卡间距 12。
-        // 方案 J：旧式 /3.3 + 96 下限让 411dp 手机的书架封面只剩 ~97dp，
-        // 与「卡片太小」的抱怨同源。改成 /2.6（一屏约 2.5 本）+ 110 下限，
-        // 手机封面到 ~123dp、720p 矮屏也有 110dp；上限 180dp 挡住平板把单本
-        // 放大成海报的极端值，宽屏多出来的宽度仍留给「能看到几本」。
-        final cardW = math.min(
-          180.0,
-          math.max(110.0, (constraints.maxWidth - 52) / 2.6),
-        );
-        // cardH 只是**封面**高度，按 0.7 宽高比（接近标准封面 2:3，减少裁切）。
-        // 书名行的开销由 [_shelf] 自己按 [comicTileTitleBlock] 加上去——写死在
-        // 这里就会和 ComicTile 的实际排版对不上，多出来的高度表现为整排下面的
-        // 一片空白（不同字号档位下尤其明显）。
-        final cardH = cardW / 0.7;
-
-        final shelves = <Widget>[];
-        // 空文件夹不占货架（一排纯空白比看不见更像排版坏了），但也不能完全
-        // 不露面：新建完文件夹还没放书时，总览里什么都没有，用户会以为没建
-        // 成功。这里先收集，页面末尾收成一行胶囊。
-        final emptyFolders = <String>[];
-        for (final f in folders) {
-          final shelf = _buildShelf(f, cardW, cardH);
-          if (shelf != null) {
-            shelves.add(shelf);
-          } else {
-            emptyFolders.add(f);
-          }
-        }
-
-        // 网络收藏（已登录源下的分组）不在本地库里，上面按文件夹查的货架
-        // 根本查不到它们。原实现只拿这个列表参与「是否全空」判断，正文一行
-        // 都没渲染——已登录且有网络收藏的用户，总览永远只有一张「全部收藏」
-        // 卡加一片空白。这里补成独立分区（见 [_networkSection]）。
-        final netFolders = _computeNetworkFolders();
-
-        final empty =
-            shelves.isEmpty && emptyFolders.isEmpty && netFolders.isEmpty;
-
-        return CustomScrollView(
-          controller: _scrollController,
-          // 独立存储槽：文件夹视图会往同一个 PageStorage 桶里写滚动偏移，
-          // 不加 key 时从深滚过的文件夹回到总览会落在半山腰。
-          key: const PageStorageKey('favoritesOverview'),
-          slivers: [
-            // 方案 A：总览顶部「收藏空间导航」——主页 _FlatBox 同款语言的
-            // 入口卡 2×2（全部收藏 / 网络收藏 / 图片收藏 / 漫画源）。
-            // 文件夹内容仍由下方货架承担，这里只做空间导航与统计。
-            if (!empty) ..._overviewEntryCards(folders.length),
-            // 顶栏已并入 NaviPane 共享栏：标题「收藏」贴左，窄屏右上角
-            // 保留「文件夹」入口（宽屏左栏常驻，无需重复）。原自绘
-            // SliverAppbar 删除，样式由共享栏统一保证（同高/纯色/粗体标题）。
-            if (empty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  title: 'No favorites yet'.tl,
-                  subtitle:
-                      'Favorite a comic from any source and it shows up here.'
-                          .tl,
-                  // 空态是「什么都还没做」的唯一引导位，必须给出可执行的下一步：
-                  // 主 CTA 直接进发现页，次按钮先建一个文件夹把结构搭起来。
-                  actionLabel: 'Browse Discover'.tl,
-                  onAction: () => context.to(() => const ExplorePage()),
-                  secondaryLabel: 'New Folder'.tl,
-                  onSecondary: () => newFolder().then((_) {
-                    if (mounted) setState(() {});
-                  }),
-                ),
-              )
-            else ...[
-              for (final s in shelves) SliverToBoxAdapter(child: s),
-              if (netFolders.isNotEmpty)
-                SliverToBoxAdapter(child: _networkSection(netFolders)),
-              if (emptyFolders.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _emptyFoldersSection(
-                    emptyFolders,
-                    constraints.maxWidth,
-                  ),
-                ),
-            ],
-            SliverToBoxAdapter(
-              // 底栏是浮岛式、覆盖在页面之上的，必须按它的实际占位让出空间。
-              // 只留系统手势区（context.padding.bottom）会让最后一行（网络入口）
-              // 被压在底栏下面，滚到底也露不出来。
-              child: SizedBox(
-                height: NaviPane.of(context).bottomBarHeight + kcSpaceLg,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  /// 总览入口卡：只留「全部收藏」一张高卡（KcEntryBox）。
-  ///
-  /// 原方案 A 的 2×2（本地/网络/图片收藏）与下方货架、文件夹选择器职责
-  /// 重复，已按反馈瘦身：次频入口收进顶栏 ⋮ 菜单，网络收藏单独成区（见
-  /// [_networkSection]）；总览正文只承担「货架」这一件事。
-  ///
-  /// [folderCount] 由调用方的已有列表传入：这里再查一次 `userFolderNames()`
-  /// 就是重复的同步 SQL。
-  List<Widget> _overviewEntryCards(int folderCount) {
-    final total = LocalFavoritesManager().totalComics;
-    // 副标题解释「右边那个数字数的是什么」：它只统计本地收藏，和下方货架
-    // 的数量口径一致，但和网络收藏无关。不写清楚，用户会拿它跟货架总数对，
-    // 对不上就当成 bug。
-    final subtitle = "${"Local".tl} · $folderCount ${"Folders".tl}";
-
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, 0),
-          child: KcEntryBox(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedFavourite,
-              size: 20,
-              // 品牌红块底座配白前景，两种主题下都与 42dp 底座保持可读对比。
-              color: kcOnAccentColor,
-            ),
-            label: "All Favorites".tl,
-            subtitle: subtitle,
-            value: "$total",
-            highlight: true,
-            onTap: () => setFolder(false, _localAllFolderLabel),
-          ),
-        ),
-      ),
-    ];
-  }
-
-  /// 单个文件夹货架。空文件夹不占位——否则刚建的文件夹会把整页拉得空空荡荡，
-  /// 要管理空文件夹走左上角文件夹弹窗。
-  Widget? _buildShelf(String folder, double cardW, double cardH) {
-    // 一次查询同时拿到总数与前 12 本（原先是 count + select 两次同步 SQL）。
-    final shelfData = LocalFavoritesManager().getFolderShelf(
-      folder,
-      limit: _shelfLimit,
-      // 跟随全局收藏排序（内页胶囊条里切换，这里的货架即时同步）。
-      orderBy: LocalFavoritesManager.favoriteSortOrderBy(
-        appdata.settings['favoriteSort'] as String?,
-      ),
-    );
-    final total = shelfData.total;
-    final comics = shelfData.comics;
-    if (total == 0 || comics.isEmpty) return null;
-
-    final name = getFavoriteDataOrNull(folder)?.title ?? folder;
-    return _shelf(
-      context: context,
-      title: name,
-      total: total,
-      comics: comics,
-      cardW: cardW,
-      cardH: cardH,
-      onOpenAll: () => setFolder(false, folder),
-      onTap: _openComic,
-    );
-  }
-
-  /// 「网络收藏」分区：每个已登录源一行入口。
-  ///
-  /// 这里刻意不拉封面。网络收藏的条目要按源发请求才有，N 个源就是 N 个网络
-  /// 往返——总览是打开 App 后第一屏之一，开局一排骨架屏比少一层信息更糟。
-  /// 所以只给「有收藏的源」这一层入口，点进去再由 [NetworkFavoritePage] 拉。
-  Widget _networkSection(List<String> keys) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeader(
-          context: context,
-          title: "Network Favorites".tl,
-          // 不给数量胶囊：货架上那颗数字是「本数」，这里的条目是「源」，同一
-          // 视觉元素承载两种口径会误导；行数本身就是数量。
-          topPadding: kcSectionGap(context),
-        ),
-        for (final key in keys)
-          _folderEntryRow(
-            title: getFavoriteDataOrNull(key)?.title ?? key,
-            onTap: () => setFolder(true, key),
-          ),
-      ],
-    );
-  }
-
-  /// 「空文件夹」分区：一行胶囊，点进去是现成的空态页（带「浏览发现」）。
-  ///
-  /// 空文件夹如果各占一排货架，三四个就能把首屏撑成大片空白；收成一行胶囊
-  /// 既说明「文件夹还在」，又不抢货架的视觉位置。
-  /// [contentWidth] 由上层 LayoutBuilder 传入（已是扣掉 NaviPane 侧栏后的
-  /// 内容列宽）；不能用 MediaQuery 的整屏宽，否则宽屏右栏装不下长名胶囊。
-  Widget _emptyFoldersSection(List<String> folders, double contentWidth) {
-    final cs = Theme.of(context).colorScheme;
-    final chipTextMaxWidth = math.max(120.0, contentWidth - 96);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeader(
-          context: context,
-          title: "Empty folders".tl,
-          total: folders.length,
-          topPadding: kcSectionGap(context),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final f in folders)
-                InkWell(
-                  onTap: () => setFolder(false, f),
-                  borderRadius: BorderRadius.circular(kcPillRadius),
-                  // 视觉仍是 32dp 胶囊，命中区补到 48dp：Wrap 里相邻胶囊只隔
-                  // 8dp，单手 / 大字号下 32dp 热区很容易点进隔壁文件夹。
-                  child: SizedBox(
-                    height: kcMinTapTarget,
-                    // widthFactor:1 让 Center 的宽度收回到胶囊自身。只给高度
-                    // 的 SizedBox 会把 Wrap 的「整行最大宽」透传给 Center，
-                    // Center 再撑满并把 32dp 胶囊推到行中间——分区标题、入口
-                    // 卡、胶囊三条左边缘就此错开。形状 / 描边 / 48dp 热区不变。
-                    child: Center(
-                      widthFactor: 1,
-                      child: Container(
-                        height: 32,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: kcSpaceMd,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(kcPillRadius),
-                          border: Border.all(
-                            color: kcHairlineColor(context),
-                            width: kcHairline,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedFolder01,
-                              size: 14,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 6),
-                            // Wrap 里的 Row 拿到的是无界宽度，长文件夹名会把胶囊
-                            // 撑出内容列（进而被 Wrap 裁掉）。按「内容列宽 − 左右
-                            // 留白 − 图标与内边距」给个上限，超了省略。
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: chipTextMaxWidth,
-                              ),
-                              child: Text(
-                                getFavoriteDataOrNull(f)?.title ?? f,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: kcCaption,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 一行文件夹入口（网络源分组用）。与货架标题行保持同一套左右基准线。
-  Widget _folderEntryRow({
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceSm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(kcRadius10),
-        child: Container(
-          height: kcMinTapTarget,
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(kcRadius10),
-            border: Border.all(
-              color: kcHairlineColor(context),
-              width: kcHairline,
-            ),
-          ),
-          child: Row(
-            children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedFolder01,
-                size: 16,
-                color: cs.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // 同一「文件夹名」在货架与入口行曾分别是 16 / 13 两种字号；
-                  // kcFont13 仅限固定高度/等宽容器例外，这里回正文档。
-                  style: TextStyle(fontSize: kcBody, color: cs.onSurface),
-                ),
-              ),
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowRight01,
-                size: 14,
-                color: cs.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 收藏页右上角工具胶囊条 —— 唯一实现见 `components/tools_pill.dart`
   /// 的 [ToolsPill]（历史页等列表页共用同一套外观，别再复制一份）。
   Widget _favToolsPill(BuildContext context, List<Widget> children) {
@@ -807,25 +370,24 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
   }
 
   Widget buildBody() {
-    if (folder == null) {
-      return _buildOverview();
-    }
+    final activeFolder = folder ?? _localAllFolderLabel;
     if (!isNetwork) {
       return _LocalFavoritesPage(
-        folder: folder!,
+        folder: activeFolder,
         controller: _scrollController,
-        key: PageStorageKey("local_$folder"),
+        key: PageStorageKey("local_$activeFolder"),
       );
     } else {
-      var favoriteData = getFavoriteDataOrNull(folder!);
+      var favoriteData = getFavoriteDataOrNull(activeFolder);
       if (favoriteData == null) {
-        folder = null;
+        isNetwork = false;
+        folder = _localAllFolderLabel;
         return buildBody();
       } else {
         return NetworkFavoritePage(
           favoriteData,
           controller: _scrollController,
-          key: PageStorageKey("network_$folder"),
+          key: PageStorageKey("network_$activeFolder"),
         );
       }
     }
@@ -836,261 +398,4 @@ abstract interface class FolderList {
   void update();
 
   void updateFolders();
-}
-
-/// 一排货架：标题行 + 横滑封面。
-///
-/// 做成顶层函数（而不是 [_FavoritesPageState] 的方法），便于复用同一套尺寸、
-/// 间距与标题排版；目前收藏页的文件夹货架都走这里。
-Widget _shelf({
-  required BuildContext context,
-  required String title,
-  required int? total,
-  required List<Comic> comics,
-  required double cardW,
-  required double cardH,
-  required ValueChanged<Comic> onTap,
-  VoidCallback? onOpenAll,
-  String? subtitle,
-  double topPadding = 24,
-}) {
-  // 书名行开销：书名放在封面下方独立一行，卡片高度必须和 [ComicTile] 内部
-  // 完全一致。之前书名叠在封面底部渐变上，封面被卡片高度「吃掉」标题那一段、
-  // 书名又和「第 X 话 · 进度」胶囊抢同一条底边，部分设备上直接看不见。
-  final titleBlock = comicTileTitleBlock(
-    cardW,
-    MediaQuery.textScalerOf(context),
-  );
-  // 斜放带来的外扩：槽位高度与左右留白都按它算，保证旋转后的封面不会探出货架。
-  // 角度按卡宽自适应后，放大封面不再牵动 rise / bleed / sink 的比例。
-  final angle = _shelfLeanAngle(cardW);
-  final lean = _ShelfLean.of(
-    width: cardW,
-    height: cardH + titleBlock,
-    angle: angle,
-  );
-
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _sectionHeader(
-        context: context,
-        title: title,
-        total: total,
-        subtitle: subtitle,
-        onTap: onOpenAll,
-        topPadding: topPadding,
-      ),
-      SizedBox(
-        // 槽位 = 封面 + 书名行 + 顶端上翘外扩 + 底角下沉 + 1px 余量：整个旋转
-        // 外框都兜在这一行里，所以不需要靠 Clip.none 去「放行」溢出——那会让
-        // 横向滚动区把书画到页面外面的左栏上。
-        height: cardH + titleBlock + lean.rise + lean.sink + 1,
-        child: ShaderMask(
-          // 右缘渐隐：横滑列表被屏幕边缘一刀切会显得「没做完」，也给不出
-          // 「后面还有」的暗示。渐隐宽度与右侧留白一致（_kShelfEdgeFade），
-          // 滑到末尾时渐隐正好落在空白上，不会把最后一本的封面擦掉。
-          shaderCallback: (rect) {
-            final stop = ((rect.width - _kShelfEdgeFade) / rect.width).clamp(
-              0.0,
-              1.0,
-            );
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Colors.white,
-                Colors.white,
-                Colors.white.withValues(alpha: 0),
-              ],
-              stops: [0.0, stop, 1.0],
-            ).createShader(rect);
-          },
-          blendMode: BlendMode.dstIn,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            // 行内已容得下整本书，左内边距再补一份 bleed，让第一本的上角
-            // 不会贴到（甚至压出）视口边界。
-            padding: EdgeInsets.only(
-              left: kcSpaceLg + lean.bleed,
-              right: _kShelfEdgeFade,
-            ),
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final c in comics) ...[
-                  _shelfBook(
-                    comic: c,
-                    width: cardW,
-                    height: cardH + titleBlock,
-                    angle: angle,
-                    onTap: () => onTap(c),
-                  ),
-                  // 间距要容得下单本书向左的外扩，否则相邻两本会在顶角处压叠。
-                  SizedBox(width: _kShelfBookGap + lean.bleed),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// 书架上的单本书：整体向左微倾，像从书架上抽出来还没摆正的一本。
-///
-/// 这里**不再**叠「书脊」那条暗渐变：封面在卡片内本来就有几像素透明内缩
-/// （卡片背景透出来），任何贴着左边缘画的渐变都会把那圈内缩染成一条白灰
-/// 边，看起来像封面外多了一圈边框。要书脊感就得先让封面真正铺满卡片，
-/// 那是 ComicTile 内部的事，不该在这一层硬压。
-Widget _shelfBook({
-  required Comic comic,
-  required double width,
-  required double height,
-  required double angle,
-  required VoidCallback onTap,
-}) {
-  final lean = _ShelfLean.of(width: width, height: height, angle: angle);
-
-  return Padding(
-    // 上留 rise+1、下沉 sink：旋转后的整本书正好落在自己的布局框里，
-    // 最下那只角就是这一行的基线，不会再被横向滚动区切平。
-    padding: EdgeInsets.only(top: lean.rise + 1, bottom: lean.sink),
-    child: Transform.rotate(
-      angle: angle,
-      alignment: Alignment.bottomCenter,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ComicTile(
-          comic: comic,
-          showSourceOnCover: false,
-          // 货架卡片本来就小，再叠一条「来源 · 收藏日期」黑条会把封面
-          // 压掉 1/6 且字号糊成一团；来源信息留给列表页和详情页。
-          showBottomSourceDate: false,
-          // 锁定 brief（纯封面 + 下方书名）：detailed 模式的封面宽按行高算
-          // （height * 0.68），塞进 cardW 窄槽位必横向溢出 57px、书名被挤成
-          // 0 宽（logcat 实证 comic.dart _buildDetailedMode Row OVERFLOWING）。
-          // 货架本意就是封面卡，模式不该随全局「详细列表」设置漂移。
-          displayMode: 'brief',
-          showTitleAtBottom: false,
-          onTap: onTap,
-        ),
-      ),
-    ),
-  );
-}
-
-/// 分区标题：名称 + 数量胶囊 +（可点进入时）右侧箭头。
-///
-/// 收藏总览里，「文件夹货架」和「网络收藏源」共用这一套标题排版，避免同一页
-/// 出现两种分区头的字号/间距。
-///
-/// 整行都是点击区（而不是只有原来那截「全部 ›」小字）：40dp 高、跨满宽度的
-/// InkWell 才有像样的按压反馈，也不会让人误以为只有右侧文字能点进去。
-Widget _sectionHeader({
-  required BuildContext context,
-  required String title,
-  int? total,
-  String? subtitle,
-  VoidCallback? onTap,
-  double topPadding = 24,
-  double bottomPadding = 0,
-}) {
-  final cs = Theme.of(context).colorScheme;
-  final children = <Widget>[
-    Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: kcSubtitle,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (total != null) ...[
-                const SizedBox(width: 6),
-                // 数量做成小胶囊：裸数字贴在标题后面，看起来像标题的一部分，
-                // 分不清是「第 5 个文件夹」还是「5 本」。
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(kcPillRadius),
-                  ),
-                  child: Text(
-                    total.toString(),
-                    style: TextStyle(
-                      fontSize: kcCaption,
-                      height: 1.35,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (subtitle != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: kcCaption,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-    // 箭头是「这一整块能进去」的唯一提示：把「全部 ›」那截红字删掉，
-    // 避免同一行出现两个指向同一动作的入口。
-    if (onTap != null) ...[
-      const SizedBox(width: kcSpaceSm),
-      HugeIcon(
-        icon: HugeIcons.strokeRoundedArrowRight01,
-        size: 16,
-        color: cs.onSurfaceVariant,
-      ),
-    ],
-  ];
-
-  final content = Padding(
-    // 横向 8 的内边距 + 外层 8 的负向补偿，让文字仍然落在 kcSpaceLg 基准线上。
-    padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 10),
-    child: Row(children: children),
-  );
-
-  return Padding(
-    padding: EdgeInsets.fromLTRB(
-      kcSpaceSm,
-      topPadding,
-      kcSpaceSm,
-      bottomPadding,
-    ),
-    child: onTap == null
-        ? content
-        : InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(kcRadius8),
-            child: content,
-          ),
-  );
 }

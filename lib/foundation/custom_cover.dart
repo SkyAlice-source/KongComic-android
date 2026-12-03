@@ -15,33 +15,37 @@ class CustomCoverManager {
   /// 封面存储目录
   static String get _coversDir => p.join(App.dataPath, 'covers');
 
-  static final Set<String> _existingCovers = {};
+  static final Map<String, bool> _existingCovers = {};
+  static Map<String, String>? _cachedMap;
 
-  /// Invalidate the existence cache (called by set/remove).
+  /// Invalidate the existence & map cache (called by set/remove).
   static void _invalidateExistsCache() {
     _existingCovers.clear();
+    _cachedMap = null;
   }
 
   /// Check whether a custom cover file actually exists on disk.
-  /// Results are cached to avoid blocking the UI thread with sync I/O.
+  /// Both positive and negative results are cached to avoid sync I/O on build().
   static bool coverFileExists(String path) {
-    if (_existingCovers.contains(path)) return true;
-    if (File(path).existsSync()) {
-      _existingCovers.add(path);
-      return true;
-    }
-    return false;
+    final cached = _existingCovers[path];
+    if (cached != null) return cached;
+    final exists = File(path).existsSync();
+    _existingCovers[path] = exists;
+    return exists;
   }
 
   /// 获取所有自定义封面映射（sourceKey@id → 本地文件路径）
   static Map<String, String> _getAll() {
+    if (_cachedMap != null) return _cachedMap!;
     final data = appdata.implicitData[_key];
     if (data is Map) {
-      return Map<String, String>.from(
+      _cachedMap = Map<String, String>.from(
         data.map((k, v) => MapEntry(k.toString(), v.toString())),
       );
+      return _cachedMap!;
     }
-    return {};
+    _cachedMap = {};
+    return _cachedMap!;
   }
 
   /// 获取某部漫画的自定义封面路径，没有则返回 null

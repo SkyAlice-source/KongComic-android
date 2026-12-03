@@ -212,7 +212,7 @@ Future<T?> showCenteredPanel<T>(
             // 两套长得不同的对话框（旧的是 24dp 描边，这里是 16dp 阴影）。
             child: Container(
               decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh,
+                color: isDark ? cs.surfaceContainerHigh : kcTonalCard(ctx),
                 borderRadius: BorderRadius.circular(kcSurfaceRadius),
                 border: Border.all(
                   color: isDark
@@ -229,7 +229,11 @@ Future<T?> showCenteredPanel<T>(
                 ],
               ),
               clipBehavior: Clip.antiAlias,
-              child: Material(color: Colors.transparent, child: widget),
+              child: MediaQuery.removePadding(
+                context: ctx,
+                removeTop: true,
+                child: Material(color: Colors.transparent, child: widget),
+              ),
             ),
           ),
         );

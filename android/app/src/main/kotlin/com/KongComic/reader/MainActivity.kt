@@ -7,6 +7,8 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -35,6 +37,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.GeneratedPluginRegistrant
+import org.aomedia.avif.android.AvifDecoder
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -55,6 +58,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingPermissionResult: MethodChannel.Result? = null
 
     private val storagePermissionRequestCode = 1001
+
+    /// 平台图片解码兜底（AVIF / HEIC / 超大图）的解码线程池。
+    /// 固定 2 路：解码是内存密集型，无上限并发会集体 OOM（见 decodeAvif 处注释）。
+    private val decodeExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,6 +171,25 @@ class MainActivity : FlutterFragmentActivity() {
                     res.success(getDeviceAbi())
                 }
 
+                // 通用平台图片解码兜底（AVIF / HEIC / HEIF / CMYK JPEG / 容错 JPEG / 超大图）：
+                // 在后台线程用 Android ImageDecoder (API 28+) + BitmapFactory 解码并按需缩放到
+                // 安全纹理尺寸，再编码为紧凑 JPEG（透明小图保留 PNG）回传给 Dart，避免主线程卡顿与 OOM。
+                "decodeAvif", "decodeImageFallback" -> {
+                    val bytes = call.arguments as? ByteArray
+                    if (bytes == null || bytes.isEmpty()) {
+                        res.success(null)
+                        return@setMethodCallHandler
+                    }
+                    // 固定 2 线程池而不是每请求裸起 Thread：条漫画廊几十张图同时
+                    // 解码失败时会瞬间并发几十个解码任务，单张 4096×8192 ARGB
+                    // 位图就要 ~134MB，并发无上限会集体 OOM。串行化到 2 路既控
+                    // 内存峰值，也避免线程数爆炸。
+                    decodeExecutor.execute {
+                        val out = decodeImageToSafeBytes(bytes)
+                        runOnUiThread { res.success(out) }
+                    }
+                }
+
                 // Exclude a strip of the window from the system back gesture
                 // (Android 10+). Used by the horizontally scrolling tab bar on
                 // the root pages: the system's back-gesture hotspot is a ~20dp
@@ -255,17 +281,19 @@ class MainActivity : FlutterFragmentActivity() {
                 "requestStoragePermission" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         res.success(false)
-                    } else if (ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.WRITE_EXTERNAL_STORAGE
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
+                    } else if (hasStoragePermission()) {
                         res.success(true)
+                    } else if (pendingPermissionResult != null) {
+                        // 已有一次授权弹窗正在等待用户确认，避免覆盖前一个 Result 导致 Dart 永久挂起。
+                        res.success(false)
                     } else {
                         pendingPermissionResult = res
                         ActivityCompat.requestPermissions(
                             this,
-                            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                            arrayOf(
+                                Manifest.permission.READ_EXTERNAL_STORAGE,
+                                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                            ),
                             storagePermissionRequestCode
                         )
                     }
@@ -391,6 +419,118 @@ class MainActivity : FlutterFragmentActivity() {
             "$host:$port"
         } else {
             "No Proxy"
+        }
+    }
+
+    /// Decode arbitrary image bytes (AVIF, HEIF/HEIC, CMYK/tolerant JPEG, WebP,
+    /// oversized webtoon strips, etc.) on a background thread using Android's
+    /// ImageDecoder (API 28+) with BitmapFactory fallback, clamping dimensions
+    /// to safe GPU texture bounds and re-encoding to compact JPEG (or PNG for
+    /// smaller alpha images) so Skia can always display them without OOM.
+    private fun decodeImageToSafeBytes(bytes: ByteArray): ByteArray? {
+        var bitmap: Bitmap? = null
+        try {
+            val maxW = 4096
+            val maxH = 8192
+            // 优先使用独立 libavif + dav1d 软件解码 AVIF，彻底绕过模拟器/老机型
+            // 残缺的系统 HeifDecoderImpl（videoFrame is a nullptr）。
+            try {
+                val directBuf = java.nio.ByteBuffer.allocateDirect(bytes.size)
+                directBuf.put(bytes)
+                directBuf.rewind()
+                if (AvifDecoder.isAvifImage(directBuf)) {
+                    directBuf.rewind()
+                    val info = AvifDecoder.Info()
+                    if (AvifDecoder.getInfo(directBuf, bytes.size, info) &&
+                        info.width > 0 && info.height > 0
+                    ) {
+                        directBuf.rewind()
+                        val rawBmp = Bitmap.createBitmap(
+                            info.width,
+                            info.height,
+                            Bitmap.Config.ARGB_8888
+                        )
+                        if (AvifDecoder.decode(directBuf, bytes.size, rawBmp)) {
+                            if (info.width > maxW || info.height > maxH) {
+                                val scale = minOf(
+                                    maxW.toFloat() / info.width,
+                                    maxH.toFloat() / info.height
+                                )
+                                val tw = (info.width * scale).toInt().coerceAtLeast(1)
+                                val th = (info.height * scale).toInt().coerceAtLeast(1)
+                                bitmap = Bitmap.createScaledBitmap(rawBmp, tw, th, true)
+                                rawBmp.recycle()
+                            } else {
+                                bitmap = rawBmp
+                            }
+                        } else {
+                            rawBmp.recycle()
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.w("KongComic", "libavif decode failed: ${e.message}")
+            }
+            if (bitmap == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    val source = ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+                    bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        decoder.isMutableRequired = false
+                        val w = info.size.width
+                        val h = info.size.height
+                        if (w > maxW || h > maxH) {
+                            val scale = minOf(
+                                maxW.toFloat() / w.coerceAtLeast(1),
+                                maxH.toFloat() / h.coerceAtLeast(1)
+                            )
+                            decoder.setTargetSize(
+                                (w * scale).toInt().coerceAtLeast(1),
+                                (h * scale).toInt().coerceAtLeast(1)
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w("KongComic", "ImageDecoder fallback failed: ${e.message}")
+                }
+            }
+            if (bitmap == null) {
+                val bounds = android.graphics.BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > maxW || bounds.outHeight / sampleSize > maxH) {
+                    sampleSize *= 2
+                }
+                val opts = android.graphics.BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                bitmap = try {
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                } catch (_: OutOfMemoryError) {
+                    val lowMemOpts = android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize * 2
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, lowMemOpts)
+                }
+            }
+            val bmp = bitmap ?: return null
+            val out = java.io.ByteArrayOutputStream()
+            val pixels = bmp.width.toLong() * bmp.height.toLong()
+            if (bmp.hasAlpha() && pixels <= 4_000_000L) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            } else {
+                bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            }
+            return out.toByteArray()
+        } catch (e: Throwable) {
+            Log.w("KongComic", "Platform image decode failed: ${e.message}")
+            return null
+        } finally {
+            bitmap?.recycle()
         }
     }
 
@@ -592,10 +732,11 @@ class MainActivity : FlutterFragmentActivity() {
         Thread {
             try {
                 copyDirectory(contentResolver, uri, tmp)
-                result.success(tmp.absolutePath)
-            }
-            catch (e: Exception) {
-                result.error("copy error", e.message, null)
+                val outPath = tmp.absolutePath
+                runOnUiThread { result.success(outPath) }
+            } catch (e: Exception) {
+                val msg = e.message
+                runOnUiThread { result.error("copy error", msg, null) }
             }
         }.start()
 
@@ -629,7 +770,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == storagePermissionRequestCode) {
             pendingPermissionResult?.success(
                 grantResults.isNotEmpty() &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                    grantResults.all { it == PackageManager.PERMISSION_GRANTED }
             )
             pendingPermissionResult = null
         }
@@ -860,10 +1001,11 @@ class MainActivity : FlutterFragmentActivity() {
                             output.flush()
                         }
                     }
-                    result.success(tmp.absolutePath)
-                }
-                catch (e: Exception) {
-                    result.error("copy error", e.message, null)
+                    val outPath = tmp.absolutePath
+                    runOnUiThread { result.success(outPath) }
+                } catch (e: Exception) {
+                    val msg = e.message
+                    runOnUiThread { result.error("copy error", msg, null) }
                 }
             }.start()
         }

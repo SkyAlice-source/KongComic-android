@@ -43,7 +43,7 @@ class ScrollTopFab extends StatelessWidget {
       focusElevation: 0,
       hoverElevation: 0,
       disabledElevation: 0,
-      child: HugeIcon(icon: HugeIcons.strokeRoundedArrowUp01, size: 22),
+      child: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 22),
     );
     if (avoidNavBar) {
       return Padding(

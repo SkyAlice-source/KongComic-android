@@ -12,17 +12,30 @@ enum AppSettingsSection {
   /// 语言与启动 + 存储 + 缓存。
   app,
 
+  /// 仅语言、启动与退出偏好（嵌入「通用与系统」Tab）。
+  general,
+
+  /// 仅本地存储路径与缓存（嵌入「下载与存储」Tab）。
+  storage,
+
   /// 备份与同步 + 用户。
   data,
 }
 
 class AppSettings extends StatefulWidget {
-  const AppSettings({super.key, this.section = AppSettingsSection.all});
+  const AppSettings({
+    super.key,
+    this.section = AppSettingsSection.all,
+    this.embed = false,
+  });
 
   final AppSettingsSection section;
+  final bool embed;
 
   String get title => switch (section) {
     AppSettingsSection.app => "App & storage",
+    AppSettingsSection.general => "General",
+    AppSettingsSection.storage => "Storage & cache",
     AppSettingsSection.data => "Data & backup",
     AppSettingsSection.all => "APP",
   };
@@ -34,6 +47,47 @@ class AppSettings extends StatefulWidget {
 class _AppSettingsState extends State<AppSettings> {
   /// 把存储路径切到公共 Download/Comic 与权限入口已抽到 permissions.dart，
   /// 与「权限」分类共用同一份实现：两边各写一份必然会分叉。
+
+  Future<void> _pickAndSetStoragePath() async {
+    if (App.isAndroid && !await LocalManager.hasAllFilesAccess()) {
+      if (!mounted) return;
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => ContentDialog(
+          title: "All files access".tl,
+          content: Text(
+            "All files access is required to use a custom storage folder.".tl,
+          ),
+          actions: [
+            Button.text(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text("Cancel".tl),
+            ),
+            Button.filled(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text("Open settings".tl),
+            ),
+          ],
+        ),
+      );
+      if (open == true && mounted) {
+        await openStoragePermission(context);
+      }
+      return;
+    }
+    String? result;
+    if (App.isAndroid) {
+      var picker = DirectoryPicker();
+      result = (await picker.pickDirectory())?.path;
+    } else if (App.isIOS) {
+      result = await selectDirectoryIOS();
+    } else {
+      result = await selectDirectory();
+    }
+    if (result == null || result.isEmpty || !mounted) return;
+    final changed = await setStoragePathWithPrompt(context, result);
+    if (changed && mounted) setState(() {});
+  }
 
   /// 把散落在存储目录之外的本地漫画归拢进当前存储路径。
   ///
@@ -109,19 +163,24 @@ class _AppSettingsState extends State<AppSettings> {
 
   @override
   Widget build(BuildContext context) {
-    final showApp = widget.section != AppSettingsSection.data;
-    final showData = widget.section != AppSettingsSection.app;
+    final showGeneral =
+        widget.section == AppSettingsSection.all ||
+        widget.section == AppSettingsSection.app ||
+        widget.section == AppSettingsSection.general;
+    final showStorage =
+        widget.section == AppSettingsSection.all ||
+        widget.section == AppSettingsSection.app ||
+        widget.section == AppSettingsSection.storage;
+    final showData =
+        widget.section == AppSettingsSection.all ||
+        widget.section == AppSettingsSection.data;
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text(widget.title.tl)),
-        // 「语言与启动」：与数据无关、也不属于任何权限的应用级偏好。
-        // 语言从「外观」挪过来 —— 它不影响任何视觉样式，放在主题页里会让人
-        // 以为「改语言=换外观」。不叫「通用」是因为本分类在中文里已经叫
-        // 「通用设置」，组内再出现一个「通用」会有两层同名。
-        if (showApp) ...[
+        if (!widget.embed) SliverAppbar(title: Text(widget.title.tl)),
+        if (showGeneral) ...[
           _SettingPartTitle(
             title: "Language & startup".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings02, size: 18),
+            icon: KcIcon(Symbols.tune_rounded, size: 18),
           ),
           SelectSetting(
             title: "Initial Page".tl,
@@ -172,79 +231,36 @@ class _AppSettingsState extends State<AppSettings> {
               settingKey: "exitConfirm",
               subtitle: "Ask before exiting via back gesture at root".tl,
             ).toSliver(),
+        ],
+        if (showStorage) ...[
           _SettingPartTitle(
             title: "Storage".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedFolder01, size: 18),
+            icon: KcIcon(Symbols.folder_rounded, size: 18),
           ),
-          _KcSettingTile(
-            title: Text("Storage Path for local comics".tl),
-            // 路径很长：基座里的副标题统一做单行省略，避免被硬裁到半截。
-            subtitle: LocalManager().path,
-            subtitleMaxLines: 1,
-            trailing: IconButton(
-              tooltip: "Copy".tl,
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: LocalManager().path));
-                context.showMessage(message: "Path copied to clipboard".tl);
-              },
-            ),
+          _StoragePathCard(
+            onPickNewPath: _pickAndSetStoragePath,
+            onUsePublicDownload: () async {
+              final changed = await useDownloadComicFolder(context);
+              if (changed && mounted) setState(() {});
+            },
+            onMoveExternal: () => _moveExternalToCurrentPath(),
           ).toSliver(),
           // 上次启动发现存储目录不可用、已临时切换时，提示用户文件还在原处。
           if (LocalManager().pendingPathFallback != null)
             _StoragePathFallbackBanner(
               onResolved: () => setState(() {}),
             ).toSliver(),
-          _CallbackSetting(
-            title: "Set New Storage Path".tl,
-            actionTitle: "Set".tl,
-            callback: () async {
-              String? result;
-              if (App.isAndroid) {
-                var picker = DirectoryPicker();
-                result = (await picker.pickDirectory())?.path;
-              } else if (App.isIOS) {
-                result = await selectDirectoryIOS();
-              } else {
-                result = await selectDirectory();
-              }
-              if (result == null || result.isEmpty) return;
-              final changed = await setStoragePathWithPrompt(context, result);
-              if (changed && mounted) setState(() {});
-            },
-          ).toSliver(),
-          _CallbackSetting(
-            title: "Move to Current Storage Path".tl,
-            subtitle:
-                "Move all your local comics into the Storage Path folder. No extra permission needed, and the setting stays unchanged."
-                    .tl,
-            actionTitle: "Move".tl,
-            callback: () => _moveExternalToCurrentPath(),
-          ).toSliver(),
           _SettingPartTitle(
             title: "Cache".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedDatabase, size: 18),
+            icon: KcIcon(Symbols.database_rounded, size: 18),
           ),
-          // 所有与系统授权相关的项（存储访问、通知、后台运行、安装未知应用）都已
-          // 迁到独立的「权限」分类：它们和存储路径、缓存大小不是一类东西，夹在
-          // 这里时用户既找不到，也没法一处看全。
-          //
-          // 「缓存大小」不再是单独一行：它是一块只读信息，和「清缓存」讲的是
-          // 同一件事，合成一行后少一次上下对照。
-          _CallbackSetting(
-            title: "Clear Cache".tl,
-            subtitle: "Used @size".tlParams({
-              'size': bytesToReadableString(CacheManager().currentSize),
-            }),
-            actionTitle: "Clear".tl,
-            callback: () async {
+          _StorageOverviewCard(
+            onClearCache: () async {
               var loadingDialog = showLoadingDialog(
                 App.rootContext,
                 barrierDismissible: false,
                 allowCancel: false,
               );
-              // 这个框既不能点外部关闭也没有取消按钮：clear() 一旦抛 IO 异常
-              // （缓存目录被占用 / 权限异常），不兜住就永远挂在屏幕上出不去。
               try {
                 await CacheManager().clear();
               } catch (e, s) {
@@ -260,32 +276,19 @@ class _AppSettingsState extends State<AppSettings> {
               context.showMessage(message: "Cache cleared".tl);
               setState(() {});
             },
-          ).toSliver(),
-          _CallbackSetting(
-            title: "Cache Limit".tl,
-            subtitle: "${appdata.settings['cacheSize']} ${"MB".tl}",
-            callback: () {
-              showInputDialog(
-                context: context,
-                title: "Set Cache Limit".tl,
-                hintText: "Size in MB".tl,
-                inputValidator: RegExp(r"^\d+$"),
-                onConfirm: (value) {
-                  appdata.settings['cacheSize'] = int.parse(value);
-                  appdata.saveData();
-                  setState(() {});
-                  CacheManager().setLimitSize(appdata.settings['cacheSize']);
-                  return null;
-                },
-              );
+            onLimitChanged: (mb) {
+              HapticFeedback.selectionClick();
+              appdata.settings['cacheSize'] = mb;
+              appdata.saveData();
+              CacheManager().setLimitSize(mb);
+              setState(() {});
             },
-            actionTitle: 'Set'.tl,
           ).toSliver(),
         ],
         if (showData) ...[
           _SettingPartTitle(
             title: "Backup & sync".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedCloudBackup, size: 18),
+            icon: KcIcon(Symbols.cloud_sync_rounded, size: 18),
           ),
           _CallbackSetting(
             title: "Export App Data".tl,
@@ -302,6 +305,7 @@ class _AppSettingsState extends State<AppSettings> {
                 final renamed = await file.copy(targetPath);
                 file.deleteIgnoreError();
                 await saveFile(filename: targetName, file: renamed);
+                renamed.deleteIgnoreError();
                 if (context.mounted) {
                   context.showMessage(message: "Export completed".tl);
                 }
@@ -502,7 +506,7 @@ class _AppSettingsState extends State<AppSettings> {
           ).toSliver(),
           _SettingPartTitle(
             title: "User".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedUser, size: 18),
+            icon: KcIcon(Symbols.person_rounded, size: 18),
           ),
           if (!App.isLinux)
             _SwitchSetting(
@@ -548,6 +552,225 @@ class _AppSettingsState extends State<AppSettings> {
 }
 
 /// 「上次使用的存储目录不可用，已临时切换」提示条。
+/// 统一「本地存储路径」Clash 22dp 卡片：
+/// - 自动标识当前路径类型（公共目录卸载保留 / 应用私有目录卸载会清空 / 自定义目录）
+/// - 完整等宽路径展示（最多 2 行，点击直接复制）
+/// - 底部操作胶囊：更改路径 / Android 一键切公共 Download/Comic / 按需显示「归拢外部漫画」
+class _StoragePathCard extends StatelessWidget {
+  const _StoragePathCard({
+    required this.onPickNewPath,
+    required this.onUsePublicDownload,
+    required this.onMoveExternal,
+  });
+
+  final VoidCallback onPickNewPath;
+  final VoidCallback onUsePublicDownload;
+  final VoidCallback onMoveExternal;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final path = LocalManager().path;
+    final normalized = path.replaceAll('\\', '/').toLowerCase();
+    final isPrivate =
+        normalized.startsWith(App.dataPath.replaceAll('\\', '/').toLowerCase()) ||
+        normalized.contains('/android/data/');
+    final isDownloadComic = normalized.endsWith('/download/comic');
+    final isPublic = !isPrivate &&
+        (normalized.contains('/download') ||
+            normalized.contains('/documents') ||
+            normalized.contains('/storage/emulated/0/'));
+    final externalCount = LocalManager().externalComics.length;
+
+    final (String badgeText, Color badgeFg, Color badgeBg) = isPrivate
+        ? (
+            "App private folder".tl,
+            kcStatusColor(context, ok: false),
+            kcStatusColor(context, ok: false).withValues(alpha: 0.12),
+          )
+        : isPublic
+        ? (
+            "Public folder".tl,
+            kcStatusColor(context, ok: true),
+            kcStatusColor(context, ok: true).withValues(alpha: 0.12),
+          )
+        : (
+            "Custom folder".tl,
+            cs.onSurfaceVariant,
+            cs.surfaceContainerLow,
+          );
+
+    Widget pillBtn({
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+      bool primary = false,
+    }) {
+      return KcPressScale(
+        pressedScale: 0.96,
+        child: Material(
+          color: primary ? kcAccentColor(context) : cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpaceSm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KcIcon(
+                    icon,
+                    size: 16,
+                    color: primary ? kcOnAccentColor : cs.onSurface,
+                  ),
+                  const SizedBox(width: kcSpace6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: kcCaption,
+                      fontWeight: FontWeight.w600,
+                      color: primary ? kcOnAccentColor : cs.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        kcSpaceLg,
+        kcSpaceXs,
+        kcSpaceLg,
+        kcSpaceSm,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(kcSpaceLg),
+        decoration: BoxDecoration(
+          color: kcTonalCard(context),
+          borderRadius: BorderRadius.circular(kcRadius22),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    "Storage Path for local comics".tl,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: kcSpaceSm),
+                Text(
+                  badgeText,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w500,
+                    color: badgeFg,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: kcSpaceSm),
+            KcPressScale(
+              pressedScale: 0.99,
+              child: Material(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(kcCardRadius),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: path));
+                    context.showMessage(message: "Path copied to clipboard".tl);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kcSpaceMd,
+                      vertical: kcSpaceSm,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            path,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              fontFamily: "monospace",
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: kcSpaceSm),
+                        KcIcon(
+                          Symbols.content_copy_rounded,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (isPrivate) ...[
+              const SizedBox(height: kcSpace6),
+              Text(
+                "Files in app private storage will be cleared if the app is uninstalled."
+                    .tl,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: kcSpaceMd),
+            Wrap(
+              spacing: kcSpaceSm,
+              runSpacing: kcSpaceSm,
+              children: [
+                pillBtn(
+                  icon: Symbols.folder_open_rounded,
+                  label: "Set New Storage Path".tl,
+                  primary: true,
+                  onTap: onPickNewPath,
+                ),
+                if (App.isAndroid && !isDownloadComic)
+                  pillBtn(
+                    icon: Symbols.download_rounded,
+                    label: "Use Download/Comic".tl,
+                    onTap: onUsePublicDownload,
+                  ),
+                if (externalCount > 0)
+                  pillBtn(
+                    icon: Symbols.drive_file_move_rounded,
+                    label: "${"Move".tl} ($externalCount)",
+                    onTap: onMoveExternal,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 路径失效后的「找回原文件」横幅。
 ///
 /// 目录失效（SAF 授权被收回 / 文件夹被删 / SD 卡卸载）后 App 会切到默认目录，
 /// 已下载的漫画随之从界面消失，但文件仍在原目录。这里把这件事说清楚，并给出
@@ -663,38 +886,47 @@ class _StoragePathFallbackBannerState
     // 「正在使用临时文件夹」就不对了，得提醒他原目录的文件并没有跟过来。
     final usingFallbackPath = LocalManager().path == fallback.fallbackPath;
     final colorScheme = Theme.of(context).colorScheme;
+    final accentTone = usingFallbackPath
+        ? colorScheme.error
+        : colorScheme.onSurface;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpaceXs),
-      padding: const EdgeInsets.all(kcSpaceSm),
+      margin: const EdgeInsets.symmetric(
+        horizontal: kcSpaceLg,
+        vertical: kcSpaceXs,
+      ),
+      padding: const EdgeInsets.all(kcSpaceLg),
       decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
-        // 与设置页其它卡片同档圆角：8dp 在这张「一屏里最显眼的红卡片」上
-        // 会显得方，和 16dp 的输入框、12dp 的卡片都不搭。
-        borderRadius: BorderRadius.circular(kcCardRadius),
+        color: kcTonalCard(context),
+        borderRadius: BorderRadius.circular(kcRadius22),
+        border: Border.all(
+          color: usingFallbackPath
+              ? colorScheme.error.withValues(alpha: 0.45)
+              : colorScheme.outlineVariant.withValues(alpha: 0.6),
+          width: kcHairline,
+        ),
+        boxShadow: kcClashCardShadow(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedInformationCircle,
-                size: 20,
-                color: colorScheme.onErrorContainer,
-              ),
-              const SizedBox(width: 8),
+              KcIcon(Symbols.info_rounded, size: 20, color: accentTone),
+              const SizedBox(width: kcSpaceSm),
               Expanded(
                 child: Text(
-                  "Storage path unavailable".tl,
+                  usingFallbackPath
+                      ? "Storage path unavailable".tl
+                      : "Storage path changed".tl,
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.w700,
+                    color: accentTone,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: kcSpaceSm),
           Text(
             (usingFallbackPath
                     ? "The folder used last time is no longer accessible, so a temporary folder is in use. Your files are still in the original folder."
@@ -702,31 +934,37 @@ class _StoragePathFallbackBannerState
                 .tl,
             style: TextStyle(
               fontSize: kcCaption,
-              color: colorScheme.onErrorContainer,
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
-          // 原路径为空（记录损坏 / 早期的异常数据）时不展示：一行空白既没信息量，
-          // 又会让人以为「路径就是空的」，下面的「找回」按钮同样无从下手。
           if (fallback.originalPath.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              fallback.originalPath,
-              style: TextStyle(
-                fontSize: kcCaption,
-                color: colorScheme.onErrorContainer,
-                fontFamily: "monospace",
+            const SizedBox(height: kcSpace6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpace6,
+              ),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(kcRadius8),
+              ),
+              child: Text(
+                fallback.originalPath,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  color: colorScheme.onSurface,
+                  fontFamily: "monospace",
+                ),
               ),
             ),
-            const SizedBox(height: 6),
-            // 「接下来该怎么办」——过去只有三个按钮，每个都跟「文件夹」有关，
-            // 用户看完并不知道点哪个才能把书找回来。这里先用一句话把两条路径
-            // 摊开，再由下面的按钮各自对应。
+            const SizedBox(height: kcSpace6),
             Text(
               "Move the files into the new folder to keep using it, or switch back to the original one."
                   .tl,
               style: TextStyle(
                 fontSize: kcCaption,
-                color: colorScheme.onErrorContainer,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -788,79 +1026,78 @@ class _LogsPageState extends State<LogsPage> {
       appBar: Appbar(
         title: Text("Logs".tl),
         actions: [
-          IconButton(
-            tooltip: "Filter".tl,
-            onPressed: () => setState(() {
-              final RelativeRect position = RelativeRect.fromLTRB(
-                MediaQuery.of(context).size.width,
-                MediaQuery.of(context).padding.top + kToolbarHeight,
-                0.0,
-                0.0,
-              );
-              showMenu(
-                context: context,
-                position: position,
-                items: [
-                  PopupMenuItem(
-                    child: Text("all"),
-                    onTap: () => setState(() => logLevelToShow = "all"),
+          Builder(
+            builder: (btnCtx) => IconButton(
+              tooltip: "Filter".tl,
+              onPressed: () {
+                final box = btnCtx.findRenderObject() as RenderBox?;
+                final pos = box != null
+                    ? box.localToGlobal(Offset(box.size.width, box.size.height))
+                    : Offset(
+                        MediaQuery.sizeOf(context).width,
+                        MediaQuery.paddingOf(context).top + kToolbarHeight,
+                      );
+                showMenuX(context, pos, [
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.list_rounded, size: 18),
+                    text: "all",
+                    onClick: () => setState(() => logLevelToShow = "all"),
                   ),
-                  PopupMenuItem(
-                    child: Text("info"),
-                    onTap: () => setState(() => logLevelToShow = "info"),
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.info_rounded, size: 18),
+                    text: "info",
+                    onClick: () => setState(() => logLevelToShow = "info"),
                   ),
-                  PopupMenuItem(
-                    child: Text("warning"),
-                    onTap: () => setState(() => logLevelToShow = "warning"),
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.warning_rounded, size: 18),
+                    text: "warning",
+                    onClick: () => setState(() => logLevelToShow = "warning"),
                   ),
-                  PopupMenuItem(
-                    child: Text("error"),
-                    onTap: () => setState(() => logLevelToShow = "error"),
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.error_rounded, size: 18),
+                    text: "error",
+                    onClick: () => setState(() => logLevelToShow = "error"),
                   ),
-                ],
-              );
-            }),
-            icon: const HugeIcon(
-              icon: HugeIcons.strokeRoundedFilterHorizontal,
-              size: 18,
+                ]);
+              },
+              icon: const KcIcon(Symbols.tune_rounded, size: 18),
             ),
           ),
-          IconButton(
-            tooltip: "More".tl,
-            onPressed: () => setState(() {
-              final RelativeRect position = RelativeRect.fromLTRB(
-                MediaQuery.of(context).size.width,
-                MediaQuery.of(context).padding.top + kToolbarHeight,
-                0.0,
-                0.0,
-              );
-              showMenu(
-                context: context,
-                position: position,
-                items: [
-                  PopupMenuItem(
-                    child: Text("Clear".tl),
-                    onTap: () => setState(() => Log.clear()),
+          Builder(
+            builder: (btnCtx) => IconButton(
+              tooltip: "More".tl,
+              onPressed: () {
+                final box = btnCtx.findRenderObject() as RenderBox?;
+                final pos = box != null
+                    ? box.localToGlobal(Offset(box.size.width, box.size.height))
+                    : Offset(
+                        MediaQuery.sizeOf(context).width,
+                        MediaQuery.paddingOf(context).top + kToolbarHeight,
+                      );
+                showMenuX(context, pos, [
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.delete_rounded, size: 18),
+                    text: "Clear".tl,
+                    onClick: () => setState(() => Log.clear()),
                   ),
-                  PopupMenuItem(
-                    child: Text("Disable Length Limitation".tl),
-                    onTap: () {
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.all_inclusive_rounded, size: 18),
+                    text: "Disable Length Limitation".tl,
+                    onClick: () {
                       Log.ignoreLimitation = true;
                       context.showMessage(
                         message: "Only valid for this run".tl,
                       );
                     },
                   ),
-                  PopupMenuItem(
-                    child: Text("Export".tl),
-                    onTap: () => saveLog(Log().toString()),
+                  MenuEntry(
+                    icon: const KcIcon(Symbols.save_rounded, size: 18),
+                    text: "Export".tl,
+                    onClick: () => saveLog(Log().toString()),
                   ),
-                ],
-              );
-            }),
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedMoreHorizontal,
-              size: 18,
+                ]);
+              },
+              icon: const KcIcon(Symbols.more_horiz_rounded, size: 18),
             ),
           ),
         ],
@@ -1052,10 +1289,7 @@ class _WebdavSettingState extends State<_WebdavSetting> {
                 hintText: "field0, field1, field2, ...",
                 suffixIcon: IconButton(
                   tooltip: "Help".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedHelpCircle,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.help_rounded, size: 18),
                   onPressed: () {
                     showDialog(
                       context: context,
@@ -1082,10 +1316,7 @@ class _WebdavSettingState extends State<_WebdavSetting> {
                                   alignment: Alignment.centerRight,
                                   child: IconButton(
                                     tooltip: "Open Link".tl,
-                                    icon: HugeIcon(
-                                      icon: HugeIcons.strokeRoundedShare01,
-                                      size: 18,
-                                    ),
+                                    icon: KcIcon(Symbols.share_rounded, size: 18),
                                     onPressed: () {
                                       launchUrlString(
                                         "https://github.com/venera-app/venera/blob/b08f11f6ac49bd07d34b4fcde233ed07e86efbc9/lib/foundation/appdata.dart#L138",
@@ -1109,7 +1340,7 @@ class _WebdavSettingState extends State<_WebdavSetting> {
             KcListTile(
               showDivider: false,
               contentPadding: EdgeInsets.zero,
-              leading: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+              leading: KcIcon(Symbols.refresh_rounded, size: 18),
               title: Text("Auto Sync Data".tl),
               trailing: KcSwitch(
                 value: autoSync,
@@ -1147,10 +1378,7 @@ class _WebdavSettingState extends State<_WebdavSetting> {
                       ),
                       child: Row(
                         children: [
-                          HugeIcon(
-                            icon: HugeIcons.strokeRoundedInformationCircle,
-                            size: 20,
-                          ),
+                          KcIcon(Symbols.info_rounded, size: 20),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -1303,22 +1531,46 @@ class _StorageConflictDialog extends StatelessWidget {
           ),
         ],
       ),
-      actions: [
-        Button.text(
-          onPressed: () => context.pop(_ConflictChoice.cancel),
-          child: Text("Cancel".tl),
-        ),
-        Button.text(
-          onPressed: () => context.pop(_ConflictChoice.merge),
-          child: Text("Merge".tl),
-        ),
-        Button.filled(
-          onPressed: () => context.pop(_ConflictChoice.overwrite),
-          child: Text("Overwrite".tl),
-        ),
-      ],
+      actions: _buildConflictActions(context),
     );
   }
+}
+
+List<Widget> _buildConflictActions(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  Widget pill(String label, _ConflictChoice choice, {bool primary = false}) {
+    return KcPressScale(
+      pressedScale: 0.96,
+      child: Material(
+        color: primary ? kcAccentColor(context) : cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).pop(choice),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceLg,
+              vertical: kcSpaceSm,
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: kcBody,
+                fontWeight: FontWeight.w600,
+                color: primary ? kcOnAccentColor : cs.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  return [
+    pill("Cancel".tl, _ConflictChoice.cancel),
+    pill("Merge".tl, _ConflictChoice.merge),
+    pill("Overwrite".tl, _ConflictChoice.overwrite, primary: true),
+  ];
 }
 
 /// 导入备份时，若检测到与本地数据重复，询问用户「覆盖」还是「合并」。
@@ -1367,20 +1619,271 @@ class _ImportConflictDialog extends StatelessWidget {
           ),
         ],
       ).paddingHorizontal(20).paddingVertical(4),
-      actions: [
-        Button.text(
-          onPressed: () => context.pop(_ConflictChoice.cancel),
-          child: Text("Cancel".tl),
+      actions: _buildConflictActions(context),
+    );
+  }
+}
+
+/// Clash 风格存储占用卡：明确拆分「可安全清理的图片缓存」与「只读展示的本地已下载漫画」，
+/// 并提供一键缓存上限预设（500 MB / 1 GB / 2 GB）。
+class _StorageOverviewCard extends StatefulWidget {
+  const _StorageOverviewCard({
+    required this.onClearCache,
+    required this.onLimitChanged,
+  });
+
+  final Future<void> Function() onClearCache;
+  final void Function(int mb) onLimitChanged;
+
+  @override
+  State<_StorageOverviewCard> createState() => _StorageOverviewCardState();
+}
+
+Future<int> _calcDirBytesInIsolate(String path) => Isolate.run(() {
+  final dir = Directory(path);
+  if (!dir.existsSync()) return 0;
+  var sum = 0;
+  for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+    if (entity is File) {
+      try {
+        sum += entity.lengthSync();
+      } catch (_) {}
+    }
+  }
+  return sum;
+});
+
+class _StorageOverviewCardState extends State<_StorageOverviewCard> {
+  int? _localBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _calcLocalSize();
+  }
+
+  Future<void> _calcLocalSize() async {
+    try {
+      final path = LocalManager().path;
+      final total = await _calcDirBytesInIsolate(path);
+      if (mounted) setState(() => _localBytes = total);
+    } catch (_) {
+      if (mounted) setState(() => _localBytes = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final cacheBytes = CacheManager().currentSize;
+    final localBytes = _localBytes ?? 0;
+    final totalBytes = (cacheBytes + localBytes).clamp(1, 1 << 60);
+    final cacheRatio = (cacheBytes / totalBytes).clamp(0.0, 1.0);
+    final localRatio = (localBytes / totalBytes).clamp(0.0, 1.0);
+    final currentLimit = (appdata.settings['cacheSize'] as num?)?.toInt() ?? 2048;
+
+    Widget limitChip(int mb, String label) {
+      final selected = currentLimit == mb;
+      return KcPressScale(
+        pressedScale: 0.96,
+        child: Material(
+          color: selected ? kcAccentColor(context) : cs.surface,
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.onLimitChanged(mb),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpace6,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
         ),
-        Button.text(
-          onPressed: () => context.pop(_ConflictChoice.merge),
-          child: Text("Merge".tl),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
+      child: _SettingHighlightBox(
+        matchText: "Clear Cache".tl,
+        borderRadius: kcRadius22,
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcRadius22),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(kcSpaceLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 分段空间占用条
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(kcPillRadius),
+                  child: Container(
+                    height: 8,
+                    color: cs.surface,
+                    child: Row(
+                      children: [
+                        if (cacheBytes > 0)
+                          Expanded(
+                            flex: (cacheRatio * 1000).round().clamp(1, 1000),
+                            child: Container(color: kcAccentColor(context)),
+                          ),
+                        if (localBytes > 0)
+                          Expanded(
+                            flex: (localRatio * 1000).round().clamp(1, 1000),
+                            child: Container(
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: kcSpaceMd),
+                // 可清理缓存行
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: kcAccentColor(context),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Image & reading cache".tl,
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          Text(
+                            bytesToReadableString(cacheBytes),
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    KcPressScale(
+                      pressedScale: 0.96,
+                      child: Material(
+                        color: kcAccentSurface(context, alpha: 0.14),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () async {
+                            await widget.onClearCache();
+                            if (mounted) setState(() {});
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceMd,
+                              vertical: kcSpace6,
+                            ),
+                            child: Text(
+                              "Clear".tl,
+                              style: TextStyle(
+                                fontSize: kcCaption,
+                                fontWeight: FontWeight.w600,
+                                color: kcBrandAdaptive(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: kcSpaceMd),
+                // 已下载漫画行（只读展示，防误删）
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Downloaded comics".tl,
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          Text(
+                            _localBytes == null
+                                ? "Calculating...".tl
+                                : bytesToReadableString(localBytes),
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      "Protected".tl,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: kcSpaceMd),
+                // 自动缓存上限快捷档位
+                Wrap(
+                  spacing: kcSpaceSm,
+                  runSpacing: kcSpaceSm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      "Auto limit".tl,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    limitChip(500, "500 MB"),
+                    limitChip(1024, "1 GB"),
+                    limitChip(2048, "2 GB"),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-        Button.filled(
-          onPressed: () => context.pop(_ConflictChoice.overwrite),
-          child: Text("Overwrite".tl),
-        ),
-      ],
+      ),
     );
   }
 }

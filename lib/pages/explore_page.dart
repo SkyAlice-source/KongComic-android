@@ -209,12 +209,18 @@ class _ExplorePageState extends State<ExplorePage>
   Widget buildBody(String i) {
     if (i == kRecommendTabKey) {
       return Material(
-        child: ExploreRecommendPage(
-          key: const PageStorageKey(kRecommendTabKey),
+        child: ThinProgressScope.enabledScope(
+          child: ExploreRecommendPage(
+            key: const PageStorageKey(kRecommendTabKey),
+          ),
         ),
       );
     }
-    return Material(child: _SingleExplorePage(i, key: PageStorageKey(i)));
+    return Material(
+      child: ThinProgressScope.enabledScope(
+        child: _SingleExplorePage(i, key: PageStorageKey(i)),
+      ),
+    );
   }
 
   Widget buildEmpty() {
@@ -252,7 +258,7 @@ class _ExplorePageState extends State<ExplorePage>
         tabs: tabKeys.map((e) => buildTab(e)).toList(),
         controller: controller,
         actionButton: TabActionButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
+          icon: KcIcon(Symbols.add_circle_rounded, size: 18),
           text: "Add".tl,
           onPressed: addComicSource,
         ),

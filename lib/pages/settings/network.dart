@@ -1,7 +1,9 @@
 part of 'settings_page.dart';
 
 class NetworkSettings extends StatefulWidget {
-  const NetworkSettings({super.key});
+  const NetworkSettings({super.key, this.embed = false});
+
+  final bool embed;
 
   @override
   State<NetworkSettings> createState() => _NetworkSettingsState();
@@ -107,116 +109,158 @@ class _NetworkSettingsState extends State<NetworkSettings> {
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Network".tl)),
+        if (!widget.embed) SliverAppbar(title: Text("Network".tl)),
         _SettingPartTitle(
           title: "Proxy".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedForward01, size: 18),
+          icon: KcIcon(Symbols.lan_rounded, size: 18),
         ),
-        RadioGroup<String>(
-          groupValue: proxyType,
-          onChanged: (v) {
-            setState(() => proxyType = v ?? proxyType);
-            if (proxyType != 'manual') _saveProxy();
-          },
-          child: Column(
-            children: [
-              RadioListTile<String>(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 0,
-                ),
-                title: Text("Direct".tl),
-                value: 'direct',
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: kcSpaceLg,
+            vertical: kcSpaceXs,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(kcRadius22),
+              border: Border.all(
+                color: kcTonalBorder(context),
+                width: kcHairline,
               ),
-              RadioListTile<String>(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 0,
-                ),
-                title: Text("System".tl),
-                value: 'system',
+              boxShadow: kcClashCardShadow(context),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: RadioGroup<String>(
+              groupValue: proxyType,
+              onChanged: (v) {
+                setState(() => proxyType = v ?? proxyType);
+                if (proxyType != 'manual') _saveProxy();
+              },
+              child: Column(
+                children: [
+                  RadioListTile<String>(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: kcSpaceLg,
+                      vertical: 0,
+                    ),
+                    title: Text("Direct".tl),
+                    value: 'direct',
+                  ),
+                  const KcRowDivider(),
+                  RadioListTile<String>(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: kcSpaceLg,
+                      vertical: 0,
+                    ),
+                    title: Text("System".tl),
+                    value: 'system',
+                  ),
+                  const KcRowDivider(),
+                  RadioListTile<String>(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: kcSpaceLg,
+                      vertical: 0,
+                    ),
+                    title: Text("Manual".tl),
+                    value: 'manual',
+                  ),
+                ],
               ),
-              RadioListTile<String>(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 0,
-                ),
-                title: Text("Manual".tl),
-                value: 'manual',
-              ),
-            ],
+            ),
           ),
         ).toSliver(),
         if (proxyType == 'manual')
           Form(
             key: _proxyFormKey,
-            child: Column(
-              children: [
-                KcListTile(
-                  title: TextField(
-                    decoration: InputDecoration(
-                      labelText: "Host".tl,
-                      // M3 TextField 默认带 InputBorder.underline，会和这一行的
-                      // KcRowDivider 发丝线叠成「深一条浅一条」的双线。去掉自带
-                      // 下划线，只保留列表的分隔线。
-                      border: InputBorder.none,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceSm,
+                kcSpaceLg,
+                kcSpaceLg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(kcRadius22),
+                      border: Border.all(
+                        color: kcTonalBorder(context),
+                        width: kcHairline,
+                      ),
+                      boxShadow: kcClashCardShadow(context),
                     ),
-                    controller: _hostController,
-                    onChanged: (v) => proxyHost = v,
-                  ),
-                ),
-                KcListTile(
-                  title: TextField(
-                    decoration: InputDecoration(
-                      labelText: "Port".tl,
-                      border: InputBorder.none,
-                    ),
-                    controller: _portController,
-                    onChanged: (v) => proxyPort = v,
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-                KcListTile(
-                  title: TextField(
-                    decoration: InputDecoration(
-                      labelText: "Username".tl,
-                      border: InputBorder.none,
-                    ),
-                    controller: _usernameController,
-                    onChanged: (v) => proxyUsername = v,
-                  ),
-                ),
-                KcListTile(
-                  title: TextField(
-                    decoration: InputDecoration(
-                      labelText: "Password".tl,
-                      border: InputBorder.none,
-                    ),
-                    controller: _passwordController,
-                    onChanged: (v) => proxyPassword = v,
-                    obscureText: true,
-                  ),
-                  // 下一项是「保存」按钮，不是又一行，末行不画线。
-                  showDivider: false,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
-                  child: Button.filled(
-                    onPressed: () {
-                      _saveProxy();
-                      context.showMessage(message: "Saved".tl);
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
                       children: [
-                        HugeIcon(icon: HugeIcons.strokeRoundedSave, size: 18),
-                        const SizedBox(width: 6),
-                        Text("Save".tl),
+                        KcListTile(
+                          title: TextField(
+                            decoration: InputDecoration(
+                              labelText: "Host".tl,
+                              border: InputBorder.none,
+                            ),
+                            controller: _hostController,
+                            onChanged: (v) => proxyHost = v,
+                          ),
+                        ),
+                        KcListTile(
+                          title: TextField(
+                            decoration: InputDecoration(
+                              labelText: "Port".tl,
+                              border: InputBorder.none,
+                            ),
+                            controller: _portController,
+                            onChanged: (v) => proxyPort = v,
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        KcListTile(
+                          title: TextField(
+                            decoration: InputDecoration(
+                              labelText: "Username".tl,
+                              border: InputBorder.none,
+                            ),
+                            controller: _usernameController,
+                            onChanged: (v) => proxyUsername = v,
+                          ),
+                        ),
+                        KcListTile(
+                          title: TextField(
+                            decoration: InputDecoration(
+                              labelText: "Password".tl,
+                              border: InputBorder.none,
+                            ),
+                            controller: _passwordController,
+                            onChanged: (v) => proxyPassword = v,
+                            obscureText: true,
+                          ),
+                          showDivider: false,
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: kcSpaceMd),
+                  SizedBox(
+                    height: kcMinTapTarget,
+                    child: Button.filled(
+                      onPressed: () {
+                        _saveProxy();
+                        context.showMessage(message: "Saved".tl);
+                      },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          KcIcon(Symbols.save_rounded, size: 18),
+                          const SizedBox(width: 6),
+                          Text("Save".tl),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ).toSliver(),
       ],

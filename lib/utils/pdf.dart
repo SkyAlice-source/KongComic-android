@@ -16,6 +16,7 @@ Future<void> _createPdfFromComic({
   required String localPath,
   required DecodeImage decodeImage,
   void Function(int current, int total)? onProgress,
+  List<String>? selectedChapters,
 }) async {
   var images = <String>[];
 
@@ -23,14 +24,17 @@ Future<void> _createPdfFromComic({
       ? comic.directory
       : FilePath.join(localPath, comic.directory);
 
-  // add cover
-  images.add(FilePath.join(baseDir, comic.cover));
+  // add cover if present
+  final coverPath = FilePath.join(baseDir, comic.cover);
+  if (File(coverPath).existsSync()) {
+    images.add(coverPath);
+  }
 
   bool multiChapters = comic.chapters != null;
 
   void reorderFiles(List<FileSystemEntity> files) {
     files.removeWhere(
-      (element) => element is! File || element.path.startsWith('cover'),
+      (element) => element is! File || element.name.startsWith('cover'),
     );
     files.sort((a, b) {
       var aName = (a as File).basenameWithoutExt;
@@ -45,20 +49,29 @@ Future<void> _createPdfFromComic({
   }
 
   if (!multiChapters) {
-    var files = Directory(baseDir).listSync();
-    reorderFiles(files);
-
-    for (var file in files) {
-      images.add(file.path);
-    }
-  } else {
-    for (var chapter in comic.downloadedChapters) {
-      var files = Directory(FilePath.join(baseDir, chapter)).listSync();
+    final dir = Directory(baseDir);
+    if (dir.existsSync()) {
+      var files = dir.listSync();
       reorderFiles(files);
       for (var file in files) {
         images.add(file.path);
       }
     }
+  } else {
+    final targetChapters = selectedChapters ?? comic.downloadedChapters;
+    for (var chapter in targetChapters) {
+      final dir = Directory(FilePath.join(baseDir, chapter));
+      if (!dir.existsSync()) continue;
+      var files = dir.listSync();
+      reorderFiles(files);
+      for (var file in files) {
+        images.add(file.path);
+      }
+    }
+  }
+
+  if (images.isEmpty) {
+    throw Exception('No local images found to export');
   }
 
   var generator = PdfGenerator(
@@ -74,49 +87,55 @@ Future<void> _createPdfFromComic({
 Future<Isolate> _runIsolate(
   LocalComic comic,
   String savePath,
-  SendPort sendPort,
-) {
+  SendPort sendPort, {
+  List<String>? selectedChapters,
+}) {
   var localPath = LocalManager().path;
   return Isolate.spawn<SendPort>(
     (sendPort) => overrideIO(() async {
-      if (App.isAndroid) {
-        await SAFTaskWorker().init();
-      }
-      var receivePort = ReceivePort();
-      sendPort.send(receivePort.sendPort);
-
-      Completer<Image>? completer;
-
-      Future<Image> decodeImage(Uint8List data) async {
-        if (completer != null) {
-          throw Exception('Another image is being decoded');
+      try {
+        if (App.isAndroid) {
+          await SAFTaskWorker().init();
         }
-        sendPort.send(data);
-        completer = Completer();
-        return completer!.future;
-      }
+        var receivePort = ReceivePort();
+        sendPort.send(receivePort.sendPort);
 
-      receivePort.listen((message) {
-        if (message is Image) {
-          if (completer == null) {
-            throw Exception('No image is being decoded');
+        Completer<Image>? completer;
+
+        Future<Image> decodeImage(Uint8List data) async {
+          if (completer != null) {
+            throw Exception('Another image is being decoded');
           }
-          completer!.complete(message);
-          completer = null;
+          sendPort.send(data);
+          completer = Completer();
+          return completer!.future;
         }
-      });
 
-      await _createPdfFromComic(
-        comic: comic,
-        savePath: savePath,
-        localPath: localPath,
-        decodeImage: decodeImage,
-        onProgress: (current, total) {
-          sendPort.send([current, total]);
-        },
-      );
+        receivePort.listen((message) {
+          if (message is Image) {
+            if (completer == null) {
+              throw Exception('No image is being decoded');
+            }
+            completer!.complete(message);
+            completer = null;
+          }
+        });
 
-      sendPort.send(null);
+        await _createPdfFromComic(
+          comic: comic,
+          savePath: savePath,
+          localPath: localPath,
+          decodeImage: decodeImage,
+          selectedChapters: selectedChapters,
+          onProgress: (current, total) {
+            sendPort.send([current, total]);
+          },
+        );
+
+        sendPort.send(null);
+      } catch (e) {
+        sendPort.send({'error': e.toString()});
+      }
     }),
     sendPort,
   );
@@ -126,6 +145,7 @@ Future<File> createPdfFromComicIsolate(
   LocalComic comic,
   String savePath, {
   void Function(int current, int total)? onProgress,
+  List<String>? selectedChapters,
 }) async {
   var receivePort = ReceivePort();
   SendPort? sendPort;
@@ -142,13 +162,26 @@ Future<File> createPdfFromComicIsolate(
       if (message.length == 2) {
         onProgress?.call(message[0], message[1]);
       }
+    } else if (message is Map && message.containsKey('error')) {
+      receivePort.close();
+      if (!completer.isCompleted) {
+        completer.completeError(Exception(message['error']));
+      }
+      isolate?.kill();
     } else if (message == null) {
       receivePort.close();
-      completer.complete();
-      isolate!.kill();
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+      isolate?.kill();
     }
   });
-  isolate = await _runIsolate(comic, savePath, receivePort.sendPort);
+  isolate = await _runIsolate(
+    comic,
+    savePath,
+    receivePort.sendPort,
+    selectedChapters: selectedChapters,
+  );
   await completer.future;
   return File(savePath);
 }

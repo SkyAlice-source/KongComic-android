@@ -56,9 +56,14 @@ class LocalPathFallback {
   static LocalPathFallback? fromJson(Object? raw) {
     if (raw is! Map) return null;
     try {
+      final originalPath = (raw['originalPath'] as String).trim();
+      final fallbackPath = (raw['fallbackPath'] as String).trim();
+      // 原路径为空的记录没有任何找回线索，直接视为无效残留丢弃，
+      // 避免设置页永久挂着一张清不掉的「存储路径不可用」僵尸提示。
+      if (originalPath.isEmpty || fallbackPath.isEmpty) return null;
       return LocalPathFallback(
-        originalPath: raw['originalPath'] as String,
-        fallbackPath: raw['fallbackPath'] as String,
+        originalPath: originalPath,
+        fallbackPath: fallbackPath,
         reason: (raw['reason'] as String?) ?? 'unknown',
         time: DateTime.fromMillisecondsSinceEpoch(raw['time'] as int),
       );
@@ -200,11 +205,11 @@ class LocalComic with HistoryMixin implements Comic {
   @override
   int? get maxPage => null;
 
-  void read() {
+  void read({int? ep, int? group, int? page}) {
     var history = HistoryManager().find(id, comicType);
     int? firstDownloadedChapter;
     int? firstDownloadedChapterGroup;
-    if (downloadedChapters.isNotEmpty && chapters != null) {
+    if (ep == null && downloadedChapters.isNotEmpty && chapters != null) {
       final chapters = this.chapters!;
       if (chapters.isGrouped) {
         // 需要跳出双层循环：只 break 内层会让后面任何一个含已下载章节的
@@ -238,9 +243,10 @@ class LocalComic with HistoryMixin implements Comic {
         cid: id,
         name: title,
         chapters: chapters,
-        initialChapter: history?.ep ?? firstDownloadedChapter,
-        initialPage: history?.page,
-        initialChapterGroup: history?.group ?? firstDownloadedChapterGroup,
+        initialChapter: ep ?? history?.ep ?? firstDownloadedChapter,
+        initialPage: ep != null ? (page ?? 1) : (page ?? history?.page),
+        initialChapterGroup:
+            group ?? history?.group ?? firstDownloadedChapterGroup,
         history: history ?? History.fromModel(model: this, ep: 0, page: 0),
         author: subtitle,
         tags: tags,

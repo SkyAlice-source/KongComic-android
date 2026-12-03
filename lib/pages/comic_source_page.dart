@@ -389,76 +389,120 @@ class _BodyState extends State<_Body> with AutoListenMixin {
     final sources = orderedComicSources();
     final filtered = _applyFilter(sources);
     final filtering = _filter != _SourceFilter.all;
+    // 多选批量操作原先挂在列表最末尾（SliverToBoxAdapter），装了几个源就要
+    // 一路滚到底才看得见 —— 用户反馈「操作看不到了」。改成贴底悬浮工具条，
+    // 与历史 / 收藏页多选同一套语言，在任何滚动位置都常驻可点。
+    return Stack(
+      children: [
+        _buildSourceList(context, sources, filtered, filtering),
+        if (_selecting)
+          Positioned(
+            left: 0,
+            right: 0,
+            // 本页是压在主页之上的二级页，底部**没有**浮岛 dock（截图可证），
+            // 用 [kcPageBottomInset] 会把 dock 的高度也预留出来，工具条会凭空
+            // 浮在半空、下面还压着一截列表。这里只让系统栏 + 一段呼吸空间。
+            bottom: context.padding.bottom + kcDockedToolbarLift,
+            child: _buildBatchBar(context),
+          ),
+      ],
+    );
+  }
+
+  /// 源列表本体（不含多选悬浮条）。悬浮条由 [build] 用 Stack 叠在上面，
+  /// 所以列表末尾只负责给工具条留出可滚动的通过空间。
+  Widget _buildSourceList(
+    BuildContext context,
+    List<ComicSource> sources,
+    List<ComicSource> filtered,
+    bool filtering,
+  ) {
     return SmoothCustomScrollView(
       slivers: [
         SliverAppbar(
           title: _selecting
+              // 多选态标题降一号：满屏大字号的「已选择 N 个源」比列表本身还抢
+              // 眼，而它只是一个状态读数。全选 / 退出都挪到底部工具条了。
               ? Text(
                   "Selected @n sources".tlParams({
                     "n": _selected.length.toString(),
                   }),
+                  style: const TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w600,
+                  ),
                 )
               : Text('Comic Source'.tl),
           style: AppbarStyle.shadow,
-          actions: [
-            if (_selecting) ...[
-              Button.text(
-                onPressed: () {
-                  setState(() {
-                    _selected.addAll(sources.map((s) => s.key));
-                  });
-                },
-                child: Text("Select all".tl),
-              ),
-              Button.text(
-                onPressed: _exitSelection,
-                child: Text("Cancel selection".tl),
-              ),
-            ] else ...[
-              Tooltip(
-                message: "Test all".tl,
-                child: IconButton(
-                  onPressed: _testingAll ? null : _testAll,
-                  icon: _testingAll
-                      ? const KcInlineSpinner(size: 16)
-                      : HugeIcon(icon: HugeIcons.strokeRoundedLink01, size: 18),
-                ),
-              ),
-              // 带文字的「全部更新」：原来只有一个刷新图标挂在工具栏里，
-              // 不看 tooltip 根本认不出是干什么的。
-              Button.text(
-                isLoading: _updatingAll,
-                onPressed: _updateAll,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
-                    const SizedBox(width: 6),
-                    Text("Update all".tl),
-                  ],
-                ),
-              ),
-              Tooltip(
-                message: "Select".tl,
-                child: IconButton(
-                  onPressed: _enterSelection,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                    size: 18,
-                  ),
-                ),
-              ),
-            ],
-          ],
         ),
         // 添加区回到「一张卡 + 卡内标题」的旧样式：卡里已经有「添加漫画源」
         // 这个标题，外面不再重复挂一个分区标题。
         buildCard(context),
         SliverToBoxAdapter(
-          child: KcSectionHeader(
-            title: "Installed sources".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedFolder01, size: 16),
-            trailing: _buildSourceCount(sources, filtered),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceMd,
+              kcSpaceLg,
+              kcSpaceXs,
+            ),
+            child: Row(
+              children: [
+                KcIcon(
+                  Symbols.folder_rounded,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: kcSpace6),
+                Text(
+                  "Installed sources".tl,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: kcSpace6),
+                _buildSourceCount(sources, filtered),
+                const Spacer(),
+                if (!_selecting) ...[
+                  _buildSourceActionPill(
+                    tooltip: "Test all".tl,
+                    onTap: _testingAll ? null : _testAll,
+                    child: _testingAll
+                        ? const KcInlineSpinner(size: 14)
+                        : KcIcon(
+                            Symbols.link_rounded,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                  ),
+                  const SizedBox(width: kcSpace6),
+                  _buildSourceActionPill(
+                    tooltip: "Update all".tl,
+                    onTap: _updatingAll ? null : _updateAll,
+                    label: "Update all".tl,
+                    child: _updatingAll
+                        ? const KcInlineSpinner(size: 14)
+                        : KcIcon(
+                            Symbols.refresh_rounded,
+                            size: 15,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                  ),
+                  const SizedBox(width: kcSpace6),
+                  _buildSourceActionPill(
+                    tooltip: "Select".tl,
+                    onTap: _enterSelection,
+                    child: KcIcon(
+                      Symbols.check_circle_rounded,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         if (!_selecting) _buildFilterChips(),
@@ -489,9 +533,63 @@ class _BodyState extends State<_Body> with AutoListenMixin {
             );
           },
         ),
-        if (_selecting) SliverToBoxAdapter(child: _buildBatchBar(context)),
-        SliverPadding(padding: EdgeInsets.only(bottom: context.padding.bottom)),
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom:
+                context.padding.bottom +
+                (_selecting ? kcMinTapTarget + kcDockedToolbarLift * 2 : 0),
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _buildSourceActionPill({
+    required String tooltip,
+    required VoidCallback? onTap,
+    required Widget child,
+    String? label,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          boxShadow: kcClashChipShadow(context),
+        ),
+        child: Material(
+          color: cs.surfaceContainerLow,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 30,
+              padding: EdgeInsets.symmetric(
+                horizontal: label == null ? kcSpaceSm : kcSpaceMd,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  child,
+                  if (label != null) ...[
+                    const SizedBox(width: kcSpaceXs),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -569,10 +667,7 @@ class _BodyState extends State<_Body> with AutoListenMixin {
     }
     if (_filter == _SourceFilter.update) {
       return EmptyState(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-          size: 52,
-        ),
+        icon: KcIcon(Symbols.check_circle_rounded, size: 52),
         title: "All sources up to date".tl,
         subtitle:
             "New versions show up here once a repository publishes them.".tl,
@@ -626,12 +721,44 @@ class _BodyState extends State<_Body> with AutoListenMixin {
   /// 一部分扁平」。这里统一成 32 高的扁平胶囊：选中用品牌强调色实心，
   /// 未选中只有一圈发丝描边。
   Widget _filterPill(_SourceFilter f) {
-    // 收口到公共 KcPillChip（选中 accent 实心 / 未选中发丝描边），
-    // 与全站胶囊共用同一套选中语言。
-    return KcPillChip(
-      label: _filterLabel(f),
-      selected: _filter == f,
-      onTap: () => _setFilter(f),
+    final cs = Theme.of(context).colorScheme;
+    final selected = _filter == f;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        boxShadow: selected
+            ? (kcIsAmoled()
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: kcBrandColor.withValues(alpha: 0.22),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ])
+            : kcClashChipShadow(context),
+      ),
+      child: Material(
+        color: selected ? kcAccentColor(context) : cs.surfaceContainerLow,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _setFilter(f),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd + 2),
+            alignment: Alignment.center,
+            child: Text(
+              _filterLabel(f),
+              style: TextStyle(
+                fontSize: kcCaption,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? kcOnAccentColor : cs.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -743,98 +870,44 @@ class _BodyState extends State<_Body> with AutoListenMixin {
     });
   }
 
+  /// 多选批量操作条：贴底悬浮胶囊，与历史 / 收藏页的 [KcDockedToolbar] 同一套
+  /// 语言（图标 + tooltip + 右侧退出）。原来是一整行 4 个文字按钮 + 右端
+  /// 「取消选择」，窄屏必然挤爆，而且它挂在列表末尾，装几个源就看不见了。
   Widget _buildBatchBar(BuildContext context) {
-    final disabledColor = context.colorScheme.onSurfaceVariant;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 8,
-      ).add(EdgeInsets.only(bottom: context.padding.bottom)),
-      child: Row(
-        children: [
-          Button.filled(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: _selected.isEmpty ? disabledColor : null,
-            onPressed: () {
-              if (_selected.isEmpty) return;
-              batchSetDisabled(false);
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                Text("Batch enable".tl),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Button.filled(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: _selected.isEmpty ? disabledColor : null,
-            onPressed: () {
-              if (_selected.isEmpty) return;
-              batchSetDisabled(true);
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedCancelCircle, size: 18),
-                const SizedBox(width: 6),
-                Text("Batch disable".tl),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Button.filled(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: _selected.isEmpty ? disabledColor : null,
-            onPressed: () {
-              if (_selected.isEmpty) return;
-              batchUpdate();
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
-                const SizedBox(width: 6),
-                Text("Batch update".tl),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Button.filled(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            color: _selected.isEmpty
-                ? disabledColor
-                : context.colorScheme.error,
-            onPressed: () {
-              if (_selected.isEmpty) return;
-              batchDelete();
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 18),
-                const SizedBox(width: 6),
-                Text("Batch delete".tl),
-              ],
-            ),
-          ),
-          const Spacer(),
-          Button.text(
-            onPressed: _exitSelection,
-            child: Text("Cancel selection".tl),
-          ),
-        ],
-      ),
+    final hasSelection = _selected.isNotEmpty;
+    void Function()? action(VoidCallback fn) => hasSelection ? fn : null;
+    return KcDockedToolbar(
+      actions: [
+        IconButton(
+          icon: KcIcon(Symbols.checklist_rounded, size: 22),
+          tooltip: "Select all".tl,
+          onPressed: () => setState(() {
+            _selected.addAll(orderedComicSources().map((s) => s.key));
+          }),
+        ),
+        IconButton(
+          icon: KcIcon(Symbols.check_circle_rounded, size: 22),
+          tooltip: "Batch enable".tl,
+          onPressed: action(() => batchSetDisabled(false)),
+        ),
+        IconButton(
+          icon: KcIcon(Symbols.cancel_rounded, size: 22),
+          tooltip: "Batch disable".tl,
+          onPressed: action(() => batchSetDisabled(true)),
+        ),
+        IconButton(
+          icon: KcIcon(Symbols.refresh_rounded, size: 22),
+          tooltip: "Batch update".tl,
+          onPressed: action(batchUpdate),
+        ),
+        IconButton(
+          icon: KcIcon(Symbols.delete_rounded, size: 22),
+          color: context.colorScheme.error,
+          tooltip: "Batch delete".tl,
+          onPressed: action(batchDelete),
+        ),
+      ],
+      onExit: _exitSelection,
     );
   }
 
@@ -1207,143 +1280,117 @@ class _BodyState extends State<_Body> with AutoListenMixin {
   /// 另外两个中性底，形状统一为 10dp 圆角矩形 —— 不是胶囊。
   Widget buildCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(kcSpaceMd, kcSpaceSm, kcSpaceMd, kcSpaceSm),
-        padding: const EdgeInsets.fromLTRB(kcSpaceMd, 10, kcSpaceMd, kcSpaceMd),
-        decoration: BoxDecoration(
-          // 浅色用纯白 + 描边（和源卡片同层，不靠灰底区分）；暗色用 Low 一档。
-          color: isDark ? cs.surfaceContainerLow : Colors.white,
-          borderRadius: BorderRadius.circular(kcCardRadius),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.7 : 0.9),
-            width: kcHairline,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedDashboardCircle,
-                  size: 18,
-                  color: cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  "Add comic source".tl,
-                  style: TextStyle(
-                    fontSize: kcBody,
-                    height: 1.35,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
+          child: Material(
+            color: kcTonalCard(context),
+            borderRadius: BorderRadius.circular(kcRadius22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "Add comic source".tl,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      height: 1.35,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              decoration: kcInputDecoration(
-                context,
-                hintText: "URL".tl,
-                suffixIconConstraints: const BoxConstraints(
-                  minWidth: 40,
-                  minHeight: 40,
-                ),
-                suffixIcon: IconButton(
-                  tooltip: "Add".tl,
-                  onPressed: () => handleAddSource(url),
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                    size: 18,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              style: TextStyle(fontSize: kcBody, color: cs.onSurface),
-              onChanged: (value) {
-                url = value;
-              },
-              onSubmitted: handleAddSource,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _formButton(
-                    "Repositories".tl,
-                    primary: true,
-                    onPressed: () {
-                      showPopUpWidget(
-                        App.rootContext,
-                        SourceRepositoriesPage(install: handleAddSource),
-                      );
+                  const SizedBox(height: 10),
+                  TextField(
+                    decoration: kcInputDecoration(
+                      context,
+                      hintText: "URL".tl,
+                      suffixIconConstraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                      suffixIcon: IconButton(
+                        tooltip: "Add".tl,
+                        onPressed: () => handleAddSource(url),
+                        icon: KcIcon(Symbols.check_circle_rounded, size: 18, color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    style: TextStyle(fontSize: kcBody, color: cs.onSurface),
+                    onChanged: (value) {
+                      url = value;
                     },
+                    onSubmitted: handleAddSource,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _formButton(
-                    "Use a config file".tl,
-                    onPressed: _selectFile,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _formButton(
+                          "Repositories".tl,
+                          primary: true,
+                          onPressed: () {
+                            showPopUpWidget(
+                              App.rootContext,
+                              SourceRepositoriesPage(install: handleAddSource),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: kcSpaceSm),
+                      Expanded(
+                        child: _formButton(
+                          "Use a config file".tl,
+                          onPressed: _selectFile,
+                        ),
+                      ),
+                      const SizedBox(width: kcSpaceSm),
+                      Expanded(child: _formButton("Help".tl, onPressed: help)),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: _formButton("Help".tl, onPressed: help)),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// 表单里的通用按钮：圆角矩形（不是胶囊），高 38，与输入框、卡片同语汇。
-  ///
-  /// 三个入口沿用同一尺寸与形状，仅用「淡红底 + 红字」标出主路径（源仓库），
-  /// 不再像此前那样被全局 filledButtonTheme 全部刷成实心高饱和红。
+  /// 添加源表单按钮：主路径（源仓库）用实心品牌红全圆胶囊，次路径用中性浅灰胶囊。
   Widget _formButton(
     String label, {
     required VoidCallback onPressed,
     bool primary = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final accent = kcBrandAdaptive(context);
-    final bg = primary
-        ? kcAccentSurface(context, alpha: 0.12)
-        : cs.surfaceContainerHigh;
-    final fg = primary ? accent : cs.onSurfaceVariant;
+    final bg = primary ? kcAccentColor(context) : cs.surface;
+    final fg = primary ? kcOnAccentColor : cs.onSurface;
     return Material(
-      color: Colors.transparent,
+      color: bg,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(kcRadius10),
         child: Container(
-          height: 38,
+          height: 36,
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: kcSpace6),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(kcRadius10),
-            border: Border.all(
-              color: primary
-                  ? accent.withValues(alpha: 0.28)
-                  : cs.outlineVariant,
-              width: kcHairline,
-            ),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               label,
               maxLines: 1,
               style: TextStyle(
-                fontSize: kcBody,
+                fontSize: kcCaption,
                 height: 1.2,
-                fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: primary ? FontWeight.w700 : FontWeight.w600,
                 color: fg,
               ),
             ),
@@ -1877,218 +1924,230 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
     final expanded = _expanded && !widget.selecting;
 
     return Opacity(
-      opacity: widget.disabled ? 0.55 : 1.0,
-      child: Container(
-        // 卡片外壳与设置页卡片同一套：12dp 圆角、发丝描边、浅色纯白 /
-        // 深色 surfaceContainerLow。卡片内部仍是「标题 / 信息 / 动作」三段：
-        // 信息是「读」的、动作是「点」的，各占一行，长文案（更新到 x.y.z）
-        // 不会把标签挤到换行。
-        margin: const EdgeInsets.symmetric(horizontal: kcSpaceMd, vertical: kcSpaceXs),
-        decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: isDark ? 0.10 : 0.055)
-              : (isDark ? cs.surfaceContainerLow : Colors.white),
-          borderRadius: BorderRadius.circular(kcCardRadius),
-          border: Border.all(
-            color: (selected || expanded)
-                ? accent.withValues(alpha: selected ? 0.55 : 0.40)
-                : kcHairlineColor(context),
-            // 与「添加漫画源」卡（kcHairline）统一：原来这里用裸 1 / 1.2，
-            // 3x 屏上两块相邻卡片的边线一眼就能看出粗细差，选中时还会突然变粗。
-            width: kcHairline,
+      opacity: widget.disabled ? 0.62 : 1.0,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpace6),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
           ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+          child: Container(
+            decoration: BoxDecoration(
+              color: selected
+                  ? accent.withValues(alpha: isDark ? 0.10 : 0.055)
+                  : cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(kcRadius22),
+              border: (selected || expanded)
+                  ? Border.all(
+                      color: accent.withValues(alpha: selected ? 0.55 : 0.35),
+                      width: kcHairline,
+                    )
+                  : null,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.selecting)
-                  Checkbox(
-                    value: widget.selected,
-                    onChanged: (_) => widget.onToggleSelect(source),
-                  )
-                else if (widget.reorderable)
-                  // Drag handle: long-press to reorder this module.
-                  ReorderableDragStartListener(
-                    index: widget.index,
-                    child: Tooltip(
-                      message: "Drag to reorder".tl,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, kcSpaceSm, 2, kcSpaceSm),
-                        child: HugeIcon(
-                          icon: HugeIcons.strokeRoundedDrag01,
-                          size: 18,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.45),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (widget.selecting)
+                      Checkbox(
+                        value: widget.selected,
+                        onChanged: (_) => widget.onToggleSelect(source),
+                      )
+                    else if (widget.reorderable)
+                      ReorderableDragStartListener(
+                        index: widget.index,
+                        child: Tooltip(
+                          message: "Drag to reorder".tl,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, kcSpaceSm, 2, kcSpaceSm),
+                            child: KcIcon(Symbols.drag_indicator_rounded, size: 16, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
+                          ),
                         ),
-                      ),
-                    ),
-                  )
-                else
-                  // 筛选状态下不显示手柄，但保留同样的左边距，卡片标题不会横跳。
-                  const SizedBox(width: 30),
-                Expanded(
-                  child: InkWell(
-                    onTap: widget.selecting
-                        ? () => widget.onToggleSelect(source)
-                        : () => setState(() => _expanded = !_expanded),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 4,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              source.name,
-                              style: TextStyle(
-                                fontSize: kcSectionTitle,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
+                      )
+                    else
+                      const SizedBox(width: kcSpaceLg),
+                    Expanded(
+                      child: InkWell(
+                        onTap: widget.selecting
+                            ? () => widget.onToggleSelect(source)
+                            : () => setState(() => _expanded = !_expanded),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 4,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  source.name,
+                                  style: TextStyle(
+                                    fontSize: kcSubtitle,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                if (widget.disabled)
-                                  AppBadge(
-                                    "Disabled".tl,
-                                    type: AppBadgeType.warning,
-                                    fontSize: kcFont13,
+                              const SizedBox(width: kcSpace6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.surface,
+                                  borderRadius: BorderRadius.circular(kcRadius6),
+                                ),
+                                child: Text(
+                                  "v${source.version}",
+                                  style: TextStyle(
+                                    fontSize: kcFont11,
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.onSurfaceVariant,
                                   ),
-                                if (source.account != null)
-                                  AppBadge(
-                                    source.isLogged
-                                        ? "Logged in".tl
-                                        : "Login required".tl,
-                                    type: source.isLogged
-                                        ? AppBadgeType.success
-                                        : AppBadgeType.warning,
-                                    fontSize: kcFont13,
-                                  ),
+                                ),
+                              ),
+                              if (source.account != null) ...[
+                                const SizedBox(width: kcSpace6),
+                                AppBadge(
+                                  source.isLogged
+                                      ? "Logged in".tl
+                                      : "Login required".tl,
+                                  type: source.isLogged
+                                      ? AppBadgeType.success
+                                      : AppBadgeType.warning,
+                                  fontSize: kcFont11,
+                                ),
                               ],
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (!widget.selecting && _hasDetailContent)
-                  IconButton(
-                    tooltip: "Settings".tl,
-                    onPressed: () => setState(() => _expanded = !_expanded),
-                    icon: AnimatedRotation(
-                      turns: _expanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowDown01,
-                        size: 18,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-                      ),
-                    ),
-                  ),
-                if (!widget.selecting)
-                  PopupMenuButton<String>(
-                    tooltip: "More".tl,
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedMoreHorizontal,
-                      size: 18,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-                    ),
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'edit':
-                          widget.edit(source);
-                        case 'update':
-                          widget.update(source);
-                        case 'test':
-                          widget.onTest(source);
-                        case 'toggle':
-                          widget.onToggleDisabled(source);
-                        case 'delete':
-                          widget.delete(source);
-                        case 'pin':
-                          widget.pinToTop(source);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      _menuItem(
-                        'edit',
-                        HugeIcons.strokeRoundedEdit01,
-                        "Edit".tl,
-                      ),
-                      _menuItem(
-                        'update',
-                        HugeIcons.strokeRoundedRefresh,
-                        "Update".tl,
-                      ),
-                      _menuItem(
-                        'test',
-                        HugeIcons.strokeRoundedLink01,
-                        "Test".tl,
-                      ),
-                      _menuItem(
-                        'toggle',
-                        widget.disabled
-                            ? HugeIcons.strokeRoundedCheckmarkCircle01
-                            : HugeIcons.strokeRoundedCancelCircle,
-                        widget.disabled ? "Enable".tl : "Disable".tl,
-                      ),
-                      _menuItem(
-                        'delete',
-                        HugeIcons.strokeRoundedDelete01,
-                        "Delete".tl,
-                      ),
-                      PopupMenuItem(
-                        value: 'pin',
-                        enabled: widget.index != 0,
-                        child: _menuRow(
-                          HugeIcons.strokeRoundedAlignTop,
-                          "Pin to top".tl,
                         ),
                       ),
-                    ],
+                    ),
+                    if (!widget.selecting)
+                      Padding(
+                        padding: const EdgeInsets.only(right: kcSpaceXs),
+                        child: KcSwitch(
+                          value: !widget.disabled,
+                          semanticLabel: source.name,
+                          onChanged: (_) => widget.onToggleDisabled(source),
+                        ),
+                      ),
+                    if (!widget.selecting)
+                      Tooltip(
+                        message: "More".tl,
+                        child: IconButton(
+                          icon: KcIcon(
+                            Symbols.more_horiz_rounded,
+                            size: 18,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+                          ),
+                          onPressed: () {
+                            showMenuX(
+                              context,
+                              Offset.zero,
+                              [
+                                MenuEntry(
+                                  icon: const KcIcon(
+                                    Symbols.edit_rounded,
+                                    size: 18,
+                                  ),
+                                  text: "Edit".tl,
+                                  onClick: () => widget.edit(source),
+                                ),
+                                MenuEntry(
+                                  icon: const KcIcon(
+                                    Symbols.refresh_rounded,
+                                    size: 18,
+                                  ),
+                                  text: "Update".tl,
+                                  onClick: () => widget.update(source),
+                                ),
+                                MenuEntry(
+                                  icon: const KcIcon(
+                                    Symbols.link_rounded,
+                                    size: 18,
+                                  ),
+                                  text: "Test".tl,
+                                  onClick: () => widget.onTest(source),
+                                ),
+                                MenuEntry(
+                                  icon: KcIcon(
+                                    widget.disabled
+                                        ? Symbols.check_circle_rounded
+                                        : Symbols.cancel_rounded,
+                                    size: 18,
+                                  ),
+                                  text: widget.disabled
+                                      ? "Enable".tl
+                                      : "Disable".tl,
+                                  onClick: () =>
+                                      widget.onToggleDisabled(source),
+                                ),
+                                if (widget.index != 0)
+                                  MenuEntry(
+                                    icon: const KcIcon(
+                                      Symbols.vertical_align_top_rounded,
+                                      size: 18,
+                                    ),
+                                    text: "Pin to top".tl,
+                                    onClick: () => widget.pinToTop(source),
+                                  ),
+                                MenuEntry.divider(),
+                                MenuEntry(
+                                  icon: KcIcon(
+                                    Symbols.delete_rounded,
+                                    size: 18,
+                                    color: cs.error,
+                                  ),
+                                  text: "Delete".tl,
+                                  color: cs.error,
+                                  onClick: () => widget.delete(source),
+                                ),
+                              ],
+                              title: source.name,
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+                _buildStatusRow(),
+                if (_expanded && _hasDetailContent)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.only(left: kcSpaceSm),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: accent.withValues(alpha: 0.35),
+                          width: 2,
+                        ),
+                        top: BorderSide(
+                          color: cs.outlineVariant,
+                          width: kcHairline,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        ..._buildPageToggles(),
+                        ...buildSourceSettings(),
+                        ..._buildAccount(),
+                      ],
+                    ),
                   ),
               ],
             ),
-            _buildStatusRow(),
-            if (_expanded && _hasDetailContent)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.only(left: kcSpaceSm),
-                decoration: BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: accent.withValues(alpha: 0.35),
-                      width: 2,
-                    ),
-                    top: BorderSide(
-                      color: cs.outlineVariant,
-                      width: kcHairline,
-                    ),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    ..._buildPageToggles(),
-                    ...buildSourceSettings(),
-                    ..._buildAccount(),
-                  ],
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -2209,7 +2268,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
       return statusChip("Unreachable".tl, cs.error);
     }
 
-    final infoChips = <Widget>[
+    final capabilityChips = <Widget>[
       if (expTotal > 0)
         toggleBadge("${"Explore".tl} $expOn/$expTotal", expOn > 0, _expandCard),
       if (catTotal > 0)
@@ -2218,23 +2277,24 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
           catOn > 0,
           _expandCard,
         ),
-      healthBadge(),
-      metaBadge(source.version),
-      // Which repository this script was installed from.
-      metaBadge(SourceRepositories.instance.originLabel(source.key)),
+      if (source.searchPageData != null)
+        metaBadge("Search".tl),
+      metaBadge(SourceRepositories.instance.originLabel(source.key), dim: true),
     ];
 
     final actions = <Widget>[];
     if (!widget.selecting) {
-      // 每个源都能直接点「更新」——之前只能长按卡片去 ⋮ 菜单里找，等于藏起来了。
-      // 有可用更新时才用强调色，并带上目标版本号；没更新时保留中性胶囊，
-      // 仍可用来重装 / 修复脚本。
       final newVersion = ComicSourceManager().availableUpdates[source.key];
       final hasUpdate =
           newVersion != null && compareSemVer(newVersion, source.version);
       actions.addAll([
         _actionChip(
-          icon: HugeIcons.strokeRoundedRefresh,
+          icon: Symbols.link_rounded,
+          label: "Test".tl,
+          onTap: () => widget.onTest(source),
+        ),
+        _actionChip(
+          icon: Symbols.refresh_rounded,
           label: _updating
               ? "Updating…".tl
               : (hasUpdate
@@ -2243,47 +2303,37 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
           onTap: () => _updateSource(),
           primary: hasUpdate,
         ),
-        _actionChip(
-          icon: HugeIcons.strokeRoundedLink01,
-          label: "Test".tl,
-          onTap: () => widget.onTest(source),
-        ),
-        _actionChip(
-          icon: widget.disabled
-              ? HugeIcons.strokeRoundedCancelCircle
-              : HugeIcons.strokeRoundedCheckmarkCircle01,
-          label: widget.disabled ? "Disabled".tl : "Enabled".tl,
-          onTap: () => widget.onToggleDisabled(source),
-        ),
       ]);
     }
 
     return Padding(
-      // 信息行与动作行分开排：信息是「读」的，动作是「点」的，
-      // 混在同一行会让长文案（更新到 x.y.z）把标签挤到换行。
-      padding: const EdgeInsets.fromLTRB(kcSpaceMd, 0, kcSpaceMd, 10),
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // A Wrap instead of a horizontal scroller: with several chips the old
-          // row silently clipped them ("No repository lin…"), hiding exactly the
-          // information it existed to show.
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: kcSpace6,
+            runSpacing: kcSpace6,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: infoChips,
+            children: capabilityChips,
           ),
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: actions,
-            ),
-          ],
+          const SizedBox(height: 10),
+          Divider(
+            height: 1,
+            thickness: kcHairline,
+            color: kcTonalBorder(context),
+          ),
+          const SizedBox(height: kcSpaceSm),
+          Row(
+            children: [
+              healthBadge(),
+              const Spacer(),
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(width: kcSpaceSm),
+                actions[i],
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -2296,7 +2346,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
   /// 只有 primary（有更新时的「更新」）用强调色薄染 + 强调色文字，
   /// 其余走中性薄底，三颗并排也不会互相打架。
   Widget _actionChip({
-    required List<List<dynamic>> icon,
+    required IconData icon,
     required String label,
     required VoidCallback onTap,
     bool primary = false,
@@ -2327,7 +2377,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              HugeIcon(icon: icon, size: 14, color: foreground),
+              KcIcon(icon, size: 14, color: foreground),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -2347,24 +2397,6 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
 
   void _expandCard() => setState(() => _expanded = true);
 
-  Widget _menuRow(List<List<dynamic>> icon, String label) {
-    return Row(
-      children: [
-        HugeIcon(icon: icon, size: 16),
-        const SizedBox(width: 8),
-        Text(label),
-      ],
-    );
-  }
-
-  PopupMenuItem<String> _menuItem(
-    String value,
-    List<List<dynamic>> icon,
-    String label,
-  ) {
-    return PopupMenuItem<String>(value: value, child: _menuRow(icon, label));
-  }
-
   /// Per-entry switches for everything this source can contribute to the app:
   /// its explore (discover) tabs, its category tab, its network favorites and
   /// its search. Each row maps 1:1 onto an entry of the corresponding global
@@ -2373,7 +2405,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
     yield* _pageGroup(
       "Explore Pages",
       "explore_pages",
-      HugeIcons.strokeRoundedCompass,
+      Symbols.explore_rounded,
       [
         for (final p in source.explorePages)
           (value: p.title, label: p.title.ts(source.key)),
@@ -2383,7 +2415,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
       yield* _pageGroup(
         "Category Pages",
         "categories",
-        HugeIcons.strokeRoundedGridView,
+        Symbols.grid_view_rounded,
         [(value: source.categoryData!.key, label: source.categoryData!.title)],
       );
     }
@@ -2391,7 +2423,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
       yield* _pageGroup(
         "Network Favorite Pages",
         "favorites",
-        HugeIcons.strokeRoundedHeartCheck,
+        Symbols.favorite_rounded,
         [(value: source.favoriteData!.key, label: source.favoriteData!.title)],
       );
     }
@@ -2399,7 +2431,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
       yield* _pageGroup(
         "Search Sources",
         "searchSources",
-        HugeIcons.strokeRoundedSearch01,
+        Symbols.search_rounded,
         [(value: source.key, label: source.name)],
       );
     }
@@ -2409,7 +2441,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
   Iterable<Widget> _pageGroup(
     String title,
     String settingKey,
-    List<List<dynamic>> icon,
+    IconData icon,
     List<({String value, String label})> entries,
   ) sync* {
     // 没有条目就整组不渲染：否则会画出一个「Explore Pages 0/0」标题加一颗
@@ -2432,7 +2464,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
       padding: const EdgeInsets.only(left: kcSpaceLg, right: kcSpaceSm, top: kcSpaceXs),
       child: Row(
         children: [
-          HugeIcon(icon: icon, size: 15, color: scheme.onSurfaceVariant),
+          KcIcon(icon, size: 15, color: scheme.onSurfaceVariant),
           const SizedBox(width: 6),
           Text(
             "${title.tl} $onCount/${entries.length}",
@@ -2573,7 +2605,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
             ),
             trailing: IconButton(
               tooltip: "Edit".tl,
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedEdit01, size: 18),
+              icon: KcIcon(Symbols.edit_rounded, size: 18),
               onPressed: () {
                 showInputDialog(
                   context: context,
@@ -2609,7 +2641,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
     if (!logged) {
       yield KcListTile(
         title: Text("Log in".tl),
-        trailing: HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 18),
+        trailing: KcIcon(Symbols.chevron_right_rounded, size: 18),
         onTap: () async {
           await context.to(
             () => _LoginPage(config: source.account!, source: source),
@@ -2685,7 +2717,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
           },
           trailing: loading
               ? const KcInlineSpinner(size: 20)
-              : HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+              : KcIcon(Symbols.refresh_rounded, size: 18),
         );
       }
       yield KcListTile(
@@ -2698,7 +2730,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
           ComicSourceManager().notifyStateChange();
           setState(() {});
         },
-        trailing: HugeIcon(icon: HugeIcons.strokeRoundedLogout01, size: 18),
+        trailing: KcIcon(Symbols.logout_rounded, size: 18),
       );
     }
   }
@@ -2742,10 +2774,11 @@ class _LoginPageState extends State<_LoginPage> {
     return Scaffold(
       appBar: const Appbar(title: Text('')),
       body: Center(
-        child: Container(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(kcSpaceLg),
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: AutofillGroup(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: AutofillGroup(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2791,10 +2824,7 @@ class _LoginPageState extends State<_LoginPage> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedAlertCircle,
-                        size: 18,
-                      ),
+                      KcIcon(Symbols.error_rounded, size: 18),
                       const SizedBox(width: 8),
                       Text("Login with password is disabled".tl),
                     ],
@@ -2825,7 +2855,7 @@ class _LoginPageState extends State<_LoginPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        HugeIcon(icon: HugeIcons.strokeRoundedLink01, size: 18),
+                        KcIcon(Symbols.link_rounded, size: 18),
                         const SizedBox(width: 8),
                         Text("Create Account".tl),
                       ],
@@ -2833,6 +2863,7 @@ class _LoginPageState extends State<_LoginPage> {
                   ),
               ],
             ),
+          ),
           ),
         ),
       ),
@@ -2844,7 +2875,7 @@ class _LoginPageState extends State<_LoginPage> {
       if (username.isEmpty || password.isEmpty) {
         showToast(
           message: "Cannot be empty".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, size: 18),
+          icon: KcIcon(Symbols.error_rounded, size: 18),
           context: context,
         );
         return;

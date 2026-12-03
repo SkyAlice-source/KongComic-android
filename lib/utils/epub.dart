@@ -200,6 +200,7 @@ Future<File> createEpubWithLocalComic(
   LocalComic comic,
   String outFilePath, {
   void Function(int current, int total)? onProgress,
+  List<String>? selectedChapters,
 }) async {
   var chapters = <String, List<File>>{};
   if (comic.chapters == null) {
@@ -207,15 +208,27 @@ Future<File> createEpubWithLocalComic(
       comic.id,
       comic.comicType,
       0,
-    )).map((e) => File(e)).toList();
+    )).map((e) => File(e.replaceFirst('file://', ''))).toList();
   } else {
-    for (var chapter in comic.downloadedChapters) {
-      chapters[comic.chapters![chapter]!] = (await LocalManager().getImages(
-        comic.id,
-        comic.comicType,
-        chapter,
-      )).map((e) => File(e)).toList();
+    final targetChapters = selectedChapters ?? comic.downloadedChapters;
+    for (var chapter in targetChapters) {
+      final chapterName = comic.chapters![chapter] ?? chapter;
+      try {
+        final imgs = (await LocalManager().getImages(
+          comic.id,
+          comic.comicType,
+          chapter,
+        )).map((e) => File(e.replaceFirst('file://', ''))).toList();
+        if (imgs.isNotEmpty) {
+          chapters[chapterName] = imgs;
+        }
+      } catch (_) {
+        // 缺失章节目录直接跳过
+      }
     }
+  }
+  if (chapters.isEmpty) {
+    throw Exception('No local images found to export');
   }
   var data = EpubData(
     title: comic.title,
@@ -231,38 +244,51 @@ Future<File> createEpubWithLocalComic(
   Isolate? isolate;
 
   receivePort.listen((message) {
-    if (message is SendPort) {
-      // Isolate ready
-    } else if (message is List<int>) {
+    if (message is List<int>) {
       if (message.length == 2) {
         onProgress?.call(message[0], message[1]);
       }
     } else if (message is String) {
       receivePort.close();
-      completer.complete(File(message));
+      if (!completer.isCompleted) {
+        completer.complete(File(message));
+      }
+      isolate?.kill();
+    } else if (message is Map && message.containsKey('error')) {
+      receivePort.close();
+      if (!completer.isCompleted) {
+        completer.completeError(Exception(message['error']));
+      }
       isolate?.kill();
     }
   });
 
-  isolate = await Isolate.spawn<SendPort>(
-    (sendPort) => overrideIO(() async {
-      var isolateReceivePort = ReceivePort();
-      sendPort.send(isolateReceivePort.sendPort);
+  // 必须使用顶层函数作为 Isolate 入口：内联闭包会捕获外层的 completer /
+  // onProgress（进而连带 State/BuildContext），在 Isolate.spawn 时触发
+  // "Illegal argument in isolate message: _AsyncCompleter is unsendable"。
+  isolate = await Isolate.spawn<(SendPort, EpubData, String, String)>(
+    _epubIsolateEntry,
+    (receivePort.sendPort, data, cacheDir, outFilePath),
+  );
 
-      void progressCallback(int current, int total) {
-        sendPort.send([current, total]);
-      }
+  return completer.future;
+}
 
+void _epubIsolateEntry((SendPort, EpubData, String, String) args) {
+  final (sendPort, data, cacheDir, outFilePath) = args;
+  overrideIO(() async {
+    try {
       await createEpubComic(
         data,
         cacheDir,
         outFilePath,
-        onProgress: progressCallback,
+        onProgress: (current, total) {
+          sendPort.send(<int>[current, total]);
+        },
       );
       sendPort.send(outFilePath);
-    }),
-    receivePort.sendPort,
-  );
-
-  return completer.future;
+    } catch (e) {
+      sendPort.send({'error': e.toString()});
+    }
+  });
 }

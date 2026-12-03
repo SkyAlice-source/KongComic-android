@@ -300,11 +300,7 @@ class _CommentsPageState extends State<CommentsPage> {
                     });
                   }
                 },
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSent02,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
+                icon: KcIcon(Symbols.send_rounded, size: 18, color: Theme.of(context).colorScheme.secondary),
               ),
           ],
         ).paddingLeft(16).paddingRight(4),
@@ -347,8 +343,18 @@ class _CommentTileState extends State<_CommentTile> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: kcSpaceSm, horizontal: kcSpaceLg),
+      margin: const EdgeInsets.symmetric(
+        horizontal: kcSpaceLg,
+        vertical: kcSpaceXs,
+      ),
+      padding: const EdgeInsets.all(kcSpaceMd),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(kcRadius16),
+        boxShadow: kcClashChipShadow(context),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -443,7 +449,7 @@ class _CommentTileState extends State<_CommentTile> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(icon: HugeIcons.strokeRoundedComment01, size: 16),
+            KcIcon(Symbols.chat_bubble_rounded, size: 16),
             const SizedBox(width: 8),
             Text(widget.comment.replyCount.toString()),
           ],
@@ -500,13 +506,9 @@ class _CommentTileState extends State<_CommentTile> {
             if (isLiking)
               const KcInlineSpinner(size: 16)
             else if (isLiked)
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedFavourite,
-                size: 16,
-                color: kcBrandAdaptive(context),
-              )
+              KcIcon(Symbols.favorite_rounded, size: 16, color: kcBrandAdaptive(context))
             else
-              HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 16),
+              KcIcon(Symbols.favorite_rounded, size: 16),
             const SizedBox(width: 8),
             Text(likes.toString()),
           ],
@@ -586,7 +588,7 @@ class _CommentTileState extends State<_CommentTile> {
         children: [
           Button.icon(
             isLoading: isVotingUp,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowUp01, size: 18),
+            icon: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
             size: 18,
             color: upColor,
             onPressed: () => vote(true),
@@ -596,7 +598,7 @@ class _CommentTileState extends State<_CommentTile> {
           const SizedBox(width: 4),
           Button.icon(
             isLoading: isVotingDown,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowDown01, size: 18),
+            icon: KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
             size: 18,
             color: downColor,
             onPressed: () => vote(false),

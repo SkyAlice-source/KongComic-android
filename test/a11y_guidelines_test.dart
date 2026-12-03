@@ -192,7 +192,7 @@ void main() {
     // 里的 `tapTargetSize: shrinkWrap`，本用例会红。
     testWidgets('翻页胶囊箭头：34dp 紧凑命中区，标签仍可读', (tester) async {
       await tester.pumpWidget(host(ToolsPillButton(
-        icon: HugeIcons.strokeRoundedArrowLeft01,
+        icon: Symbols.chevron_left_rounded,
         tooltip: 'Previous page',
         minSize: kcPagerArrowSize,
         onPressed: () {},

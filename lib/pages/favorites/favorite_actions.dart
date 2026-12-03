@@ -2,79 +2,91 @@ part of 'favorites_page.dart';
 
 /// Open a dialog to create a new favorite folder.
 Future<void> newFolder() async {
-  return showDialog(
-    context: App.rootContext,
-    builder: (context) {
-      var controller = TextEditingController();
-      String? error;
+  final controller = TextEditingController();
+  try {
+    return await showDialog(
+      context: App.rootContext,
+      builder: (context) {
+        String? error;
 
-      return StatefulBuilder(
-        builder: (context, setState) {
-          return ContentDialog(
-            title: "New Folder".tl,
-            content: Column(
-              children: [
-                TextField(
-                  controller: controller,
-                  decoration: kcInputDecoration(
-                    context,
-                    hintText: "Folder Name".tl,
-                    errorText: error,
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return ContentDialog(
+              title: "New Folder".tl,
+              content: Column(
+                children: [
+                  TextField(
+                    controller: controller,
+                    decoration: kcInputDecoration(
+                      context,
+                      hintText: "Folder Name".tl,
+                      errorText: error,
+                    ),
+                    onChanged: (s) {
+                      if (error != null) {
+                        setState(() {
+                          error = null;
+                        });
+                      }
+                    },
                   ),
-                  onChanged: (s) {
-                    if (error != null) {
-                      setState(() {
-                        error = null;
-                      });
+                ],
+              ).paddingHorizontal(16),
+              actions: [
+                Button.text(
+                  child: Text("Import from file".tl),
+                  onPressed: () async {
+                    var file = await selectFile(ext: ['json']);
+                    if (file == null) return;
+                    var data = await file.readAsBytes();
+                    try {
+                      LocalFavoritesManager().fromJson(utf8.decode(data));
+                    } catch (e) {
+                      if (context.mounted) {
+                        context.showMessage(message: "Failed to import".tl);
+                      }
+                      return;
+                    }
+                    if (context.mounted) {
+                      Navigator.of(context).pop();
                     }
                   },
+                ).paddingRight(4),
+                Button.filled(
+                  onPressed: () {
+                    var e = validateFolderName(controller.text);
+                    if (e != null) {
+                      setState(() {
+                        error = e;
+                      });
+                    } else {
+                      try {
+                        LocalFavoritesManager().createFolder(controller.text);
+                        Navigator.of(context).pop();
+                        App.rootContext.showMessage(
+                          message: "Created successfully".tl,
+                        );
+                      } catch (e, s) {
+                        Log.error("Create folder", e, s);
+                        if (context.mounted) {
+                          context.showMessage(
+                            message: "Failed to create folder".tl,
+                          );
+                        }
+                      }
+                    }
+                  },
+                  child: Text("Create".tl),
                 ),
               ],
-            ).paddingHorizontal(16),
-            actions: [
-              Button.text(
-                child: Text("Import from file".tl),
-                onPressed: () async {
-                  var file = await selectFile(ext: ['json']);
-                  if (file == null) return;
-                  var data = await file.readAsBytes();
-                  try {
-                    LocalFavoritesManager().fromJson(utf8.decode(data));
-                  } catch (e) {
-                    context.showMessage(message: "Failed to import".tl);
-                    return;
-                  }
-                  context.pop();
-                },
-              ).paddingRight(4),
-              Button.filled(
-                onPressed: () {
-                  var e = validateFolderName(controller.text);
-                  if (e != null) {
-                    setState(() {
-                      error = e;
-                    });
-                  } else {
-                    try {
-                      LocalFavoritesManager().createFolder(controller.text);
-                      context.pop();
-                      context.showMessage(message: "Created successfully".tl);
-                    } catch (e, s) {
-                      Log.error("Create folder", e, s);
-                      context.showMessage(
-                        message: "Failed to create folder".tl,
-                      );
-                    }
-                  }
-                },
-                child: Text("Create".tl),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
+            );
+          },
+        );
+      },
+    );
+  } finally {
+    Future<void>.delayed(const Duration(milliseconds: 350), controller.dispose);
+  }
 }
 
 String? validateFolderName(String newFolderName) {
@@ -301,10 +313,7 @@ Future<void> sortFolders() async {
             Tooltip(
               message: "Help".tl,
               child: IconButton(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedHelpCircle,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.help_rounded, size: 18),
                 onPressed: () {
                   showInfoDialog(
                     context: context,

@@ -1,5 +1,13 @@
 part of 'reader.dart';
 
+/// 章节面板「高度跟着内容走」的章节数上限。
+///
+/// 收缩依赖 `CustomScrollView(shrinkWrap: true)`，而 shrinkWrap 为了算出
+/// 总高度会**一次性布局全部子项**（SliverList 的懒加载在这里失效）。十几章
+/// 察觉不到，几百章的长篇（`境界觸發者` 这类）打开面板会明显掉帧。超过这个
+/// 数量就让面板撑满可用高度、恢复懒加载 —— 反正那时候内容本来也一定超出。
+const _kChapterPanelShrinkLimit = 12;
+
 class _ChaptersView extends StatefulWidget {
   const _ChaptersView(this.reader);
 
@@ -28,12 +36,40 @@ class _ChaptersViewState extends State<_ChaptersView> {
     super.initState();
     int epIndex = widget.reader.chapter - 2;
     _scrollController = ScrollController(
-      initialScrollOffset: (epIndex * 48.0 + 52).clamp(0, double.infinity),
+      initialScrollOffset: (epIndex * 48.0).clamp(0, double.infinity),
     );
     var local = LocalManager().find(widget.reader.cid, widget.reader.type);
     if (local != null) {
       downloaded = local.downloadedChapters;
     }
+  }
+
+  void _locateCurrent(List<int> indices, int current) {
+    var pos = indices.indexOf(current);
+    if (pos < 0) {
+      setState(() {
+        _query = '';
+        _searching = false;
+        _searchController.clear();
+        _dlFilter = _ChapterDlFilter.all;
+      });
+      final total = widget.reader.widget.chapters!.allChapters.length;
+      pos = desc ? (total - 1 - current) : current;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      final target = ((pos - 1) * 48.0).clamp(
+        0.0,
+        _scrollController.position.maxScrollExtent,
+      );
+      _scrollController.animateTo(
+        target,
+        duration: kcReduceMotion(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   void _setQuery(String v) {
@@ -88,144 +124,241 @@ class _ChaptersViewState extends State<_ChaptersView> {
 
     final hasFilterRow = downloaded.isNotEmpty;
 
-    return Scaffold(
-      // 居中浮层卡片已经铺了 surfaceContainerHigh，Scaffold 再刷默认底色会把
-      // 卡片色调盖掉。
-      backgroundColor: Colors.transparent,
-      body: SmoothCustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          SliverAppbar(
-            style: AppbarStyle.shadow,
-            backgroundColor: cs.surfaceContainerHigh,
-            leading: IconButton(
-              tooltip: _searching ? "Close Search".tl : "Back".tl,
-              icon: HugeIcon(
-                icon: _searching
-                    ? HugeIcons.strokeRoundedArrowLeft01
-                    : HugeIcons.strokeRoundedCancel01,
-                size: 18,
+    Widget filterPill(String label, _ChapterDlFilter value) {
+      final selected = _dlFilter == value;
+      return KcPressScale(
+        pressedScale: 0.96,
+        child: Material(
+          color: selected
+              ? kcAccentColor(context)
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _setDlFilter(value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpace6,
               ),
-              onPressed: _searching
-                  ? _exitSearch
-                  : () => Navigator.maybePop(context),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  fontWeight: FontWeight.w600,
+                  color: selected
+                      ? kcOnAccentColor
+                      : Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
             ),
-            title: _searching
-                ? TextField(
-                    controller: _searchController,
-                    autofocus: true,
-                    style: TextStyle(fontSize: kcSubtitle),
-                    decoration: InputDecoration.collapsed(
-                      hintText: "Search chapters".tl,
-                      hintStyle: TextStyle(
-                        fontSize: kcSubtitle,
-                      ).withColor(cs.onSurfaceVariant),
-                    ),
-                    onChanged: _setQuery,
-                  )
-                : Text("Chapters".tl),
-            actions: [
-              if (!_searching)
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: Column(
+        // 面板高度跟着章节数走：外层只给了 maxHeight（居中弹窗在 contentSized
+        // 时不再固定高度），这里必须 min，否则 Column 会把最大高度吃满，
+        // 6 章的列表下面留出一大片空白。
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceSm,
+              kcSpaceXs,
+              kcSpaceSm,
+              kcSpaceXs,
+            ),
+            child: Row(
+              children: [
                 IconButton(
-                  tooltip: "Search".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedSearch02,
-                    size: 18,
+                  tooltip: _searching ? "Close Search".tl : "Back".tl,
+                  icon: KcIcon(
+                    _searching
+                        ? Symbols.chevron_left_rounded
+                        : Symbols.close_rounded,
+                    size: 20,
+                    color: Colors.white,
                   ),
-                  onPressed: () => setState(() => _searching = true),
+                  onPressed: _searching
+                      ? _exitSearch
+                      : () => Navigator.of(context).pop(),
                 ),
-              Tooltip(
-                message: "Click to change the order".tl,
-                child: Button.text(
-                  onPressed: () {
-                    setState(() {
-                      desc = !desc;
-                    });
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      !desc
-                          ? HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowUp01,
-                              size: 18,
-                            )
-                          : HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowDown01,
-                              size: 18,
+                const SizedBox(width: kcSpaceXs),
+                Expanded(
+                  child: _searching
+                      ? TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          style: const TextStyle(
+                            fontSize: kcSubtitle,
+                            color: Colors.white,
+                          ),
+                          decoration: InputDecoration.collapsed(
+                            hintText: "Search chapters".tl,
+                            hintStyle: TextStyle(
+                              fontSize: kcSubtitle,
+                              color: Colors.white.withValues(alpha: 0.55),
                             ),
-                      const SizedBox(width: 6),
-                      Text(!desc ? "Ascending".tl : "Descending".tl),
-                    ],
+                          ),
+                          onChanged: _setQuery,
+                        )
+                      : Text(
+                          "${"Chapters".tl} (${all.length})",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: kcSectionTitle,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+                if (!_searching) ...[
+                  IconButton(
+                    tooltip: "Locate".tl,
+                    icon: KcIcon(
+                      Symbols.my_location_rounded,
+                      size: 18,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                    onPressed: () => _locateCurrent(indices, current),
+                  ),
+                  IconButton(
+                    tooltip: "Search".tl,
+                    icon: const KcIcon(
+                      Symbols.search_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                    onPressed: () => setState(() => _searching = true),
+                  ),
+                ],
+                Tooltip(
+                  message: "Click to change the order".tl,
+                  child: KcPressScale(
+                    pressedScale: 0.96,
+                    child: Material(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(kcPillRadius),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => setState(() => desc = !desc),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kcSpaceMd,
+                            vertical: kcSpace6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AnimatedRotation(
+                                turns: desc ? 0.5 : 0.0,
+                                duration: kcReduceMotion(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                                curve: kcSpring,
+                                child: const KcIcon(
+                                  Symbols.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: kcSpaceXs),
+                              Text(
+                                !desc ? "Ascending".tl : "Descending".tl,
+                                style: const TextStyle(
+                                  fontSize: kcCaption,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (hasFilterRow)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(kcSpaceMd, kcSpaceXs, kcSpaceMd, kcSpaceSm),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                0,
+                kcSpaceLg,
+                kcSpaceSm,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
                 child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: kcSpaceSm,
+                  runSpacing: kcSpaceSm,
                   children: [
-                    ChoiceChip(
-                      label: Text("All".tl),
-                      selectedColor: kcAccentSurface(context),
-                      showCheckmark: false,
-                      selected: _dlFilter == _ChapterDlFilter.all,
-                      onSelected: (_) => _setDlFilter(_ChapterDlFilter.all),
-                    ),
-                    ChoiceChip(
-                      label: Text("Downloaded".tl),
-                      selectedColor: kcAccentSurface(context),
-                      showCheckmark: false,
-                      selected: _dlFilter == _ChapterDlFilter.downloaded,
-                      onSelected: (_) =>
-                          _setDlFilter(_ChapterDlFilter.downloaded),
-                    ),
-                    ChoiceChip(
-                      label: Text("Not downloaded".tl),
-                      selectedColor: kcAccentSurface(context),
-                      showCheckmark: false,
-                      selected: _dlFilter == _ChapterDlFilter.notDownloaded,
-                      onSelected: (_) =>
-                          _setDlFilter(_ChapterDlFilter.notDownloaded),
+                    filterPill("All".tl, _ChapterDlFilter.all),
+                    filterPill("Downloaded".tl, _ChapterDlFilter.downloaded),
+                    filterPill(
+                      "Not downloaded".tl,
+                      _ChapterDlFilter.notDownloaded,
                     ),
                   ],
                 ),
               ),
             ),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final real = indices[index];
-              final entry = all[real];
-              return _ChapterListTile(
-                onTap: () {
-                  widget.reader.toChapter(real + 1);
-                  Navigator.of(context).pop();
-                },
-                title: entry.value,
-                isActive: current == real,
-                isDownloaded: downloaded.contains(entry.key),
-              );
-            }, childCount: indices.length),
-          ),
-          if (indices.isEmpty)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 200,
-                child: Center(
-                  child: Text(
-                    "No results".tl,
-                    style: TextStyle(
-                      fontSize: kcBody,
-                    ).withColor(cs.onSurfaceVariant),
-                  ),
+          // loose + shrinkWrap：章节少时卡片收到内容高度，多时由外层
+          // maxHeight 截住、列表内部滚动。不能用 Expanded —— 那要求父级
+          // 给确定高度，会把「跟内容走」的意图吃掉。
+          //
+          // shrinkWrap 只在短章节表开启：它要求一次性布局所有子项，长列表
+          // 会丢掉 SliverList 的懒加载（见 [_kChapterPanelShrinkLimit]）。
+          Flexible(
+            fit: FlexFit.loose,
+            child: SmoothCustomScrollView(
+              // 浮层里的列表：鼠标态也必须能划，否则手势会落到「下拉关闭」。
+              forceDragable: true,
+              shrinkWrap: all.length <= _kChapterPanelShrinkLimit,
+              controller: _scrollController,
+              slivers: [
+                SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final real = indices[index];
+                    final entry = all[real];
+                    return _ChapterListTile(
+                      onTap: () {
+                        widget.reader.toChapter(real + 1);
+                        Navigator.of(context).pop();
+                      },
+                      title: entry.value,
+                      isActive: current == real,
+                      isDownloaded: downloaded.contains(entry.key),
+                    );
+                  }, childCount: indices.length),
                 ),
-              ),
+                if (indices.isEmpty)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: Text(
+                          "No results".tl,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                          ).withColor(cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SliverPadding(
+                  padding: EdgeInsets.only(bottom: kcSpaceLg),
+                ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -302,66 +435,97 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colorScheme;
-    return Column(
-      children: [
-        Appbar(
-          title: _searching
-              ? TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  style: TextStyle(fontSize: kcSubtitle),
-                  decoration: InputDecoration.collapsed(
-                    hintText: "Search chapters".tl,
-                    hintStyle: TextStyle(
-                      fontSize: kcSubtitle,
-                    ).withColor(cs.onSurfaceVariant),
+    return Material(
+      color: Colors.transparent,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceSm,
+              kcSpaceXs,
+              kcSpaceSm,
+              kcSpaceXs,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: _searching ? "Close Search".tl : "Back".tl,
+                  icon: KcIcon(
+                    _searching
+                        ? Symbols.chevron_left_rounded
+                        : Symbols.close_rounded,
+                    size: 20,
+                    color: Colors.white,
                   ),
-                  onChanged: (v) => setState(() => _query = v),
-                )
-              : Text("Chapters".tl),
-          backgroundColor: Colors.transparent,
-          leading: IconButton(
-            icon: HugeIcon(
-              icon: _searching
-                  ? HugeIcons.strokeRoundedArrowLeft01
-                  : HugeIcons.strokeRoundedCancel01,
-              size: 18,
+                  onPressed: _searching
+                      ? () {
+                          _searchController.clear();
+                          setState(() {
+                            _query = '';
+                            _searching = false;
+                          });
+                        }
+                      : () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: kcSpaceXs),
+                Expanded(
+                  child: _searching
+                      ? TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          style: const TextStyle(
+                            fontSize: kcSubtitle,
+                            color: Colors.white,
+                          ),
+                          decoration: InputDecoration.collapsed(
+                            hintText: "Search chapters".tl,
+                            hintStyle: TextStyle(
+                              fontSize: kcSubtitle,
+                              color: Colors.white.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          onChanged: (v) => setState(() => _query = v),
+                        )
+                      : Text(
+                          "Chapters".tl,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: kcSectionTitle,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+                if (!_searching)
+                  IconButton(
+                    tooltip: "Search".tl,
+                    icon: const KcIcon(
+                      Symbols.search_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                    onPressed: () => setState(() => _searching = true),
+                  ),
+              ],
             ),
-            onPressed: _searching
-                ? () {
-                    _searchController.clear();
-                    setState(() {
-                      _query = '';
-                      _searching = false;
-                    });
-                  }
-                : () => Navigator.maybePop(context),
           ),
-          actions: [
-            if (!_searching)
-              IconButton(
-                tooltip: "Search".tl,
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedSearch02, size: 18),
-                onPressed: () => setState(() => _searching = true),
-              ),
-          ],
-        ),
-        if (_searching)
-          Expanded(child: _buildSearchResults())
-        else
-          AppTabBar(
-            controller: tabController,
-            tabs: chapters.groups.map((e) => Tab(text: e)).toList(),
-          ),
-        if (!_searching)
-          Expanded(
-            child: TabViewBody(
+          if (_searching)
+            Expanded(child: _buildSearchResults())
+          else
+            AppTabBar(
               controller: tabController,
-              children: chapters.groups.map(buildGroup).toList(),
+              tabs: chapters.groups.map((e) => Tab(text: e)).toList(),
             ),
-          ),
-      ],
+          if (!_searching)
+            Expanded(
+              child: TabViewBody(
+                controller: tabController,
+                children: chapters.groups.map(buildGroup).toList(),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -378,6 +542,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
       }
     }
     return SmoothCustomScrollView(
+      forceDragable: true,
       slivers: [
         SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
@@ -386,7 +551,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
             return _ChapterListTile(
               onTap: () {
                 widget.reader.toChapter(real + 1);
-                context.pop();
+                Navigator.of(context).pop();
               },
               title: entry.value,
               isActive: widget.reader.chapter - 1 == real,
@@ -423,6 +588,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
   Widget buildGroup(String groupName) {
     var group = chapters.getGroup(groupName);
     return SmoothCustomScrollView(
+      forceDragable: true,
       controller: initialGroupName == groupName ? _scrollController : null,
       slivers: [
         SliverList(
@@ -439,7 +605,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
             return _ChapterListTile(
               onTap: () {
                 widget.reader.toChapter(i);
-                context.pop();
+                Navigator.of(context).pop();
               },
               title: name,
               isActive: widget.reader.chapter == i,
@@ -525,14 +691,22 @@ class _ChapterListTile extends StatelessWidget {
                         : TextStyle(fontSize: kcSubtitle),
                   ),
                 ),
+                // 已下载的**状态**标记，不是下载按钮：原来用 download 箭头（动作
+                // 符号）只画在已下载的行上，没下载的行什么都没有 —— 看上去像
+                // 「只有前两章能下载，后面的下载按钮丢了」。换成 download_done
+                // （勾），语义与「已下载」一致，也解释了为什么只有部分行有图标。
                 if (isDownloaded)
                   Padding(
                     padding: const EdgeInsets.only(left: kcSpaceSm),
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedDownload04,
-                      // 已下载只是辅助信息，不该用 secondary 抢当前章的主色。
-                      size: 16,
-                      color: cs.onSurfaceVariant,
+                    child: Tooltip(
+                      message: "Downloaded".tl,
+                      child: KcIcon(
+                        // 16dp 下 download_done 的勾尾几乎看不见，整体像「⌄」
+                        // 展开箭头；纯勾才是小尺寸里唯一不会被读错的完成标记。
+                        Symbols.check_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ),
               ],

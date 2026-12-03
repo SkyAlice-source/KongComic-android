@@ -1,6 +1,9 @@
-import 'dart:async' show Future;
+import 'dart:async' show Future, unawaited;
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/comic_type.dart';
 import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/network/images.dart';
@@ -46,6 +49,30 @@ class CachedImageProvider
 
   static const _kMaxLoadingCount = 8;
 
+  static String get _persistentCoverDir => '${App.dataPath}/cover_cache';
+
+  static File _persistentCoverFile(String url) {
+    final hash = md5.convert(utf8.encode(url)).toString();
+    return File('$_persistentCoverDir/$hash.img');
+  }
+
+  static Future<void> _savePersistentCover(String url, Uint8List bytes) async {
+    try {
+      // AVIF/HEIC 存了也没用：Skia 解不了，下次读回来只会再失败一次。
+      if (ImageDownloader.isUndecodableImageContainer(bytes)) return;
+      final dir = Directory(_persistentCoverDir);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      final file = _persistentCoverFile(url);
+      if (!await file.exists()) {
+        await file.writeAsBytes(bytes, flush: false);
+      }
+    } catch (_) {
+      // 持久化封面缓存写入失败不影响正常展示
+    }
+  }
+
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
     while (loadingCount > _kMaxLoadingCount) {
@@ -57,6 +84,28 @@ class CachedImageProvider
       if (url.startsWith("file://")) {
         var file = File(url.substring(7));
         return file.readAsBytes();
+      }
+      // 第一层离线兜底：优先读独立持久化封面缓存（清空阅读缓存时不删除）
+      if (url.isNotEmpty) {
+        try {
+          final persisted = _persistentCoverFile(url);
+          if (await persisted.exists()) {
+            final bytes = await persisted.readAsBytes();
+            if (bytes.isNotEmpty) {
+              // 旧版本可能存下 AVIF/HEIC：本机解不了。协商出来的才值得删掉
+              // 重新下载，URL 本身就是 .avif 的删了也还是同一份字节。
+              if (ImageDownloader.shouldPurgeUndecodableCache(bytes, url)) {
+                try {
+                  await persisted.delete();
+                } catch (_) {}
+              } else {
+                return bytes;
+              }
+            }
+          }
+        } catch (_) {
+          // 路径不可用或测试环境静默回落网络
+        }
       }
       await for (var progress in ImageDownloader.loadThumbnail(
         url,
@@ -71,7 +120,11 @@ class CachedImageProvider
           ),
         );
         if (progress.imageBytes != null) {
-          return progress.imageBytes!;
+          final bytes = progress.imageBytes!;
+          if (bytes.isNotEmpty && url.isNotEmpty) {
+            unawaited(_savePersistentCover(url, bytes));
+          }
+          return bytes;
         }
       }
       throw "Error: Empty response body.";

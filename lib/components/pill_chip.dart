@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'kc_icon.dart';
+import 'kc_motion.dart';
 
 import 'package:kong_comic/design_tokens.dart';
 
@@ -20,6 +21,7 @@ class KcPillChip extends StatelessWidget {
     this.horizontalPadding = 14,
     this.count,
     this.showArrow = false,
+    this.soft = false,
   });
 
   final String label;
@@ -28,8 +30,8 @@ class KcPillChip extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  /// HugeIcons 路径数据（`List<List<dynamic>>`，不是 IconData），可选。
-  final List<List<dynamic>>? icon;
+  /// HugeIcons 路径数据（`IconData`，不是 IconData），可选。
+  final IconData? icon;
 
   final double height;
 
@@ -42,14 +44,28 @@ class KcPillChip extends StatelessWidget {
   /// 排序 chip 的「可展开」提示；排序与筛选同处一行但语义独立。
   final bool showArrow;
 
+  /// 分类页同款柔光样式（方案 B）：未选 = 中性灰底（无描边），
+  /// 选中 = 柔光红底（[kcAccentSurface]）+ 品牌色粗体字（[kcBrandAdaptive]）。
+  final bool soft;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // 视觉仍是 32dp 的窄胶囊，但外层 48dp 命中区补齐触控下限：过去
+    final bgColor = soft
+        ? (selected
+              ? kcAccentSurface(context, alpha: 0.14)
+              : cs.surfaceContainerHigh)
+        : (selected ? kcAccentColor(context) : Colors.transparent);
+    final fgColor = soft
+        ? (selected ? kcBrandAdaptive(context) : cs.onSurfaceVariant)
+        : (selected ? kcOnAccentColor : cs.onSurfaceVariant);
+    // 视觉仍是 30/32dp 的窄胶囊，但外层 48dp 命中区补齐触控下限：过去
     // InkWell 只有 32dp 高，相邻胶囊靠得很近时极易点空。
-    return SizedBox(
-      height: kcMinTapTarget,
-      child: Material(
+    return KcPressScale(
+      pressedScale: 0.96,
+      child: SizedBox(
+        height: kcMinTapTarget,
+        child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
@@ -62,25 +78,23 @@ class KcPillChip extends StatelessWidget {
               height: height,
               padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               decoration: BoxDecoration(
-                color: selected ? kcAccentColor(context) : Colors.transparent,
+                color: bgColor,
                 borderRadius: BorderRadius.circular(kcPillRadius),
-                border: Border.all(
-                  color: selected
-                      ? Colors.transparent
-                      : kcHairlineColor(context),
-                  width: kcHairline,
-                ),
+                border: soft
+                    ? null
+                    : Border.all(
+                        color: selected
+                            ? Colors.transparent
+                            : kcHairlineColor(context),
+                        width: kcHairline,
+                      ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    HugeIcon(
-                      icon: icon!,
-                      size: 15,
-                      color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
+                    KcIcon(icon!, size: 15, color: fgColor),
+                    const SizedBox(width: kcSpaceXs),
                   ],
                   // 长源名 / 长译文不能把胶囊撑到压住相邻控件：给一个
                   // 明确上限并省略，比 Flexible 依赖父级约束更稳。
@@ -91,12 +105,12 @@ class KcPillChip extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: kcBody,
+                        fontSize: soft ? kcCaption : kcBody,
                         height: 1.2,
                         fontWeight: selected
-                            ? FontWeight.w600
+                            ? (soft ? FontWeight.w700 : FontWeight.w600)
                             : FontWeight.w500,
-                        color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
+                        color: fgColor,
                       ),
                     ),
                   ),
@@ -107,17 +121,13 @@ class KcPillChip extends StatelessWidget {
                       style: TextStyle(
                         fontSize: kcCaption,
                         fontWeight: FontWeight.w600,
-                        color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
+                        color: fgColor,
                       ),
                     ),
                   ],
                   if (showArrow) ...[
                     const SizedBox(width: kcSpaceXs),
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowDown01,
-                      size: 13,
-                      color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
-                    ),
+                    KcIcon(Symbols.keyboard_arrow_down_rounded, size: 13, color: fgColor),
                   ],
                 ],
               ),
@@ -125,6 +135,7 @@ class KcPillChip extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

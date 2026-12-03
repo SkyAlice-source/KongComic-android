@@ -23,7 +23,7 @@ class _CoverViewerState extends State<_CoverViewer> {
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: context.colorScheme.surface,
+        backgroundColor: Colors.black,
         body: Stack(
           children: [
             Positioned.fill(
@@ -31,13 +31,10 @@ class _CoverViewerState extends State<_CoverViewer> {
                 imageProvider: widget.imageProvider,
                 minScale: PhotoViewComputedScale.contained * 1.0,
                 maxScale: PhotoViewComputedScale.covered * 3.0,
-                backgroundDecoration: BoxDecoration(
-                  color: context.colorScheme.surface,
+                backgroundDecoration: const BoxDecoration(
+                  color: Colors.black,
                 ),
                 loadingBuilder: (context, event) => Center(
-                  // 和阅读器里爬行小人脚下那条横条同款：能拿到总字节就显示
-                  // 真实百分比，拿不到（服务器没给 Content-Length）就退化成
-                  // 流光条，不编一个假的数字。
                   child: KcTrackProgress(
                     value: event == null || event.expectedTotalBytes == null
                         ? null
@@ -54,10 +51,12 @@ class _CoverViewerState extends State<_CoverViewer> {
               ),
             ),
             AnimatedPositioned(
-              top: isAppBarShow ? 0 : -(context.padding.top + 52),
+              top: isAppBarShow ? 0 : -(context.padding.top + 68),
               left: 0,
               right: 0,
-              duration: const Duration(milliseconds: 180),
+              duration: kcReduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
               child: _buildAppBar(),
             ),
           ],
@@ -67,16 +66,65 @@ class _CoverViewerState extends State<_CoverViewer> {
   }
 
   Widget _buildAppBar() {
-    // 复用标准 Appbar：返回键 ArrowLeft01(←)、标题 kcAppbarTitle、玻璃模糊，
-    // 与全站顶栏一致；默认 leading 即返回箭头，无需手写。
-    return Appbar(
-      title: Text(widget.title),
-      actions: [
-        Button.icon(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
-          onPressed: _saveCover,
+    return ClipRect(
+      child: BlurEffect(
+        blurSigma: 18,
+        child: Container(
+          padding: EdgeInsets.only(
+            top: context.padding.top + kcSpaceXs,
+            left: kcSpaceSm,
+            right: kcSpaceSm,
+            bottom: kcSpaceXs,
+          ),
+          decoration: BoxDecoration(
+            color: kcReaderHudBg.withValues(alpha: 0.80),
+            border: Border(
+              bottom: BorderSide(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: kcHairline,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Tooltip(
+                message: "Back".tl,
+                child: IconButton(
+                  icon: const KcIcon(
+                    Symbols.arrow_back_rounded,
+                    size: kcBackIconSize,
+                    color: Colors.white,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: kcAppbarTitle,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: "Save Image".tl,
+                child: IconButton(
+                  icon: const KcIcon(
+                    Symbols.download_rounded,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                  onPressed: _saveCover,
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 

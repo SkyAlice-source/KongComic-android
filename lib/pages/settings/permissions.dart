@@ -26,6 +26,14 @@ Future<bool> setStoragePathWithPrompt(BuildContext context, String path) async {
   if (path.isEmpty) return false;
   if (!context.mounted) return false;
   final manager = LocalManager();
+  // 先做同路径检查（支持 SAF 与普通路径别名折算），避免重选当前目录时
+  // 误弹「目标目录不为空，覆盖还是合并」的冲突确认框。
+  if (await manager.isSameAsCurrentPath(path)) {
+    if (context.mounted) {
+      context.showMessage(message: "Already in current storage path".tl);
+    }
+    return false;
+  }
   final existingCount = await manager.countConflicts(path);
   bool overwrite = true;
   if (existingCount > 0) {
@@ -123,7 +131,9 @@ Future<bool> useDownloadComicFolder(BuildContext context) async {
 /// 通知收不到、后台任务被系统掐掉、更新装不上。以前它们散在 APP 的「数据」分组
 /// 里，夹在存储路径和缓存大小之间 —— 用户既找不到，也没法一处看全。
 class PermissionsSettings extends StatefulWidget {
-  const PermissionsSettings({super.key});
+  const PermissionsSettings({super.key, this.embed = false});
+
+  final bool embed;
 
   @override
   State<PermissionsSettings> createState() => _PermissionsSettingsState();
@@ -157,6 +167,21 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
     if (state == AppLifecycleState.resumed) _loadAll();
   }
 
+  /// 把「查询失败」折算成「未授予」。
+  ///
+  /// 这四项全部走 MethodChannel / 系统服务，个别 ROM（定制厂商的
+  /// BiometricManager、没有通知服务的分身环境）会直接抛异常。以前这里用
+  /// `Future.wait` 裸等，任意一项抛出就会让 `_loadAll` 整体失败、`setState`
+  /// 不执行 —— 页面永远停在四个 null（看起来像一直在加载），用户连点都点不了。
+  Future<bool> _safeQuery(Future<bool> future) async {
+    try {
+      return await future;
+    } catch (e) {
+      Log.warning("Permissions", "Permission query failed: $e");
+      return false;
+    }
+  }
+
   Future<void> _loadAll() async {
     if (!App.isAndroid) {
       if (!mounted) return;
@@ -169,10 +194,10 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
       return;
     }
     final results = await Future.wait<bool>([
-      LocalManager.hasAllFilesAccess(),
-      AppNotifications.isAllowed,
-      AppPower.isIgnoringBatteryOptimizations,
-      App.canRequestPackageInstalls,
+      _safeQuery(LocalManager.hasAllFilesAccess()),
+      _safeQuery(AppNotifications.isAllowed),
+      _safeQuery(AppPower.isIgnoringBatteryOptimizations),
+      _safeQuery(App.canRequestPackageInstalls),
     ]);
     if (!mounted) return;
     setState(() {
@@ -188,7 +213,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
     final cs = Theme.of(context).colorScheme;
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Permissions".tl)),
+        if (!widget.embed) SliverAppbar(title: Text("Permissions".tl)),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kcRowInsetH, kcSpaceMd, kcRowInsetH, kcSpace6),
@@ -224,7 +249,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
         if (App.isAndroid) ...[
           _SettingPartTitle(
             title: "Storage access".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedFolder01, size: 18),
+            icon: KcIcon(Symbols.folder_rounded, size: 18),
           ),
           _CallbackSetting(
             title: "All files access".tl,
@@ -258,7 +283,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
             ).toSliver(),
           _SettingPartTitle(
             title: "System permissions".tl,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedShieldKey, size: 18),
+            icon: KcIcon(Symbols.shield_rounded, size: 18),
           ),
           _CallbackSetting(
             title: "Notifications".tl,

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>KongComic 全局 UI 设计稿</title>
+<style>
+:root{--bg:#FFFFFF;--surface:#F7F3F1;--ink:#3E2F2C;--sub:#8A7D79;--label:#A89E9B;--line:#EFE8E5;--pri:#C8402E;--priSoft:#FBE9E5;}
+*{box-sizing:border-box;margin:0}
+body{background:#E9E4E1;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;color:var(--ink);padding:40px}
+h1{font-size:26px;margin-bottom:6px}.lead{color:var(--sub);margin-bottom:28px;font-size:14px}
+.grid{display:flex;flex-wrap:wrap;gap:36px}
+.cap{text-align:center;margin-top:10px;font-size:13px;color:var(--sub)}
+.phone{width:360px;height:760px;background:var(--bg);border-radius:34px;box-shadow:0 10px 40px #0002;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:30px;padding:8px 22px 0;font-size:12px;font-weight:600;display:flex;justify-content:space-between}
+.top{display:flex;align-items:center;padding:14px 18px 10px;gap:10px}
+.top h2{font-size:26px;font-weight:700;flex:1;letter-spacing:.5px}
+.top.back h2{font-size:24px}
+svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.body{flex:1;overflow:hidden;padding-bottom:8px}
+.sec{font-size:12.5px;color:var(--label);padding:18px 20px 6px}
+.row{display:flex;align-items:center;gap:16px;padding:13px 20px}
+.row .t{flex:1}.row b{display:block;font-size:16px;font-weight:600}.row small{font-size:12.5px;color:var(--sub)}
+.row .chev{width:16px;stroke:#C4BAB7}
+.row .val{font-size:13px;color:var(--sub)}
+.tog{width:44px;height:26px;border-radius:13px;background:#DDD3D0;position:relative}
+.tog:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.tog.on{background:var(--pri)}.tog.on:after{left:21px}
+.chips{display:flex;gap:8px;padding:6px 20px;flex-wrap:wrap}
+.chip{padding:7px 14px;border-radius:18px;font-size:13px;background:var(--surface);color:var(--ink)}
+.chip.on{background:var(--priSoft);color:var(--pri);font-weight:600}
+.nav{height:68px;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--sub)}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav .on{color:var(--pri);font-weight:600}.nav .on svg{stroke:var(--pri)}
+.nav svg{width:22px;height:22px;stroke:var(--sub)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:6px 20px}
+.cover{aspect-ratio:3/4;border-radius:12px;background:linear-gradient(160deg,#F2D9D3,#E7C3BB);display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff8}
+.cards b{font-size:14px;display:block;margin-top:7px;font-weight:600}.cards small{font-size:12px;color:var(--sub)}
+.tabs{display:flex;gap:22px;padding:4px 20px 8px;font-size:15px;color:var(--sub)}
+.tabs .on{color:var(--ink);font-weight:700;border-bottom:2.5px solid var(--pri);padding-bottom:4px}
+.search{margin:4px 20px 10px;background:var(--surface);border-radius:14px;padding:12px 16px;font-size:14px;color:var(--label);display:flex;gap:10px;align-items:center}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--sub);font-size:13px}
+.btn{background:var(--pri);color:#fff;border-radius:22px;padding:11px 26px;font-size:14px;font-weight:600;margin-top:8px}
+.hero{display:flex;gap:16px;padding:8px 20px 16px}.hero .cover{width:110px;font-size:34px}
+.hero h3{font-size:19px;line-height:1.35}
+.actions{display:flex;justify-content:space-around;padding:6px 20px 12px;font-size:12.5px}
+.actions div{display:flex;flex-direction:column;align-items:center;gap:5px}
+.cont{margin:4px 20px 12px;background:var(--priSoft);border-radius:16px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.swatch{display:flex;gap:14px;padding:8px 20px}.swatch i{width:36px;height:36px;border-radius:50%}
+.theme{display:flex;gap:10px;padding:6px 20px}.theme div{flex:1;height:84px;border-radius:14px;border:1.5px solid var(--line);font-size:12px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px}
+.theme .on{border-color:var(--pri);color:var(--pri)}
+.spec{background:#fff;border-radius:20px;padding:26px 30px;margin-top:40px;max-width:1220px;font-size:14px;line-height:1.8}
+.spec h3{margin:12px 0 4px}.spec table{border-collapse:collapse}.spec td{padding:3px 22px 3px 0;vertical-align:top}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px}
+</style></head><body>
+<h1>KongComic 全局 UI 设计稿</h1>
+<p class="lead">以「设置」页为基准:大号加粗标题 · 无卡片扁平列表 · 细线图标 · 灰色分组标签 · 暖棕文字 · 单一红色强调色</p>
+
+<svg style="display:none"><defs>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.600-7 10-7 10z"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></symbol>
+<symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M15 9l-2 5-4 1 2-5z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M3 6c3-1.500 6-1.500 9 1 3-2.500 6-2.500 9-1v12c-3-1.500-6-1.500-9 1-3-2.500-6-2.500-9-1z M12 7v12"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+<style>.nav use,svg use{}</style>
+
+<div class="grid">
+
+<!-- HOME -->
+<div><div class="phone"><div class="status"><span>20:37</span><span>▾◢▮</span></div>
+<div class="top"><h2>主页</h2><svg><use href="#search"/></svg><svg><use href="#gear"/></svg></div>
+<div class="body">
+<div class="sec">快捷入口</div>
+<div class="row"><svg><use href="#clock"/></svg><div class="t"><b>追更</b><small>已追 0 部 · 暂无更新</small></div><svg class="chev"><use href="#chev"/></svg></div>
+<div class="row"><svg><use href="#folder"/></svg><div class="t"><b>本地</b><small>本地漫画与导入</small></div><svg class="chev"><use href="#chev"/></svg></div>
+<div class="row"><svg><use href="#book"/></svg><div class="t"><b>图片收藏</b><small>收藏的单张图片</small></div><svg class="chev"><use href="#chev"/></svg></div>
+<div class="row"><svg><use href="#globe"/></svg><div class="t"><b>漫画源</b><small>2 个已启用</small></div><svg class="chev"><use href="#chev"/></svg></div>
+<div class="sec">继续阅读</div>
+<div class="cont"><span>青丘女帝:夫君要造反<br><small style="color:var(--sub)">第 1 话 · 13%</small></span><b style="color:var(--pri)">继续 ›</b></div>
+</div>
+<div class="nav"><div><svg><use href="#grid"/></svg>分类</div><div><svg><use href="#heart"/></svg>收藏</div><div class="on"><svg><use href="#home"/></svg>主页</div><div><svg><use href="#compass"/></svg>发现</div><div><svg><use href="#clock"/></svg>历史</div></div></div>
+<div class="cap">主页 · 设置式列表入口</div></div>
+
+<!-- CATEGORIES -->
+<div><div class="phone"><div class="status"><span>20:38</span><span>▾◢▮</span></div>
+<div class="top"><h2>分类</h2><svg><use href="#search"/></svg><svg><use href="#plus"/></svg></div>
+<div class="tabs"><span class="on">51漫画</span><span>18漫画</span></div>
+<div class="body">
+<div class="sec">地区</div><div class="chips"><span class="chip on">全部</span><span class="chip">国产漫画</span><span class="chip">日本漫画</span><span class="chip">韩国漫画</span><span class="chip">欧美漫画</span></div>
+<div class="sec">题材</div><div class="chips"><span class="chip on">全部</span><span class="chip">科幻</span><span class="chip">后宫</span><span class="chip">机甲</span><span class="chip">都市</span><span class="chip">恋爱生活</span><span class="chip">恋爱</span><span class="chip">魔法</span><span class="chip">推理悬疑</span></div>
+<div class="sec">进度</div><div class="chips"><span class="chip on">全部</span><span class="chip">连载中</span><span class="chip">已完结</span></div>
+</div>
+<div class="nav"><div class="on"><svg><use href="#grid"/></svg>分类</div><div><svg><use href="#heart"/></svg>收藏</div><div><svg><use href="#home"/></svg>主页</div><div><svg><use href="#compass"/></svg>发现</div><div><svg><use href="#clock"/></svg>历史</div></div></div>
+<div class="cap">分类 · 去掉彩色标签,统一浅色 chip</div></div>
+
+<!-- FAVORITES -->
+<div><div class="phone"><div class="status"><span>20:38</span><span>▾◢▮</span></div>
+<div class="top"><h2>收藏</h2><svg><use href="#folder"/></svg><svg><use href="#search"/></svg></div>
+<div class="body"><div class="empty"><svg style="width:48px;height:48px;stroke:#CFC4C0;stroke-width:1.2"><use href="#heart"/></svg><b style="font-size:16px;color:var(--ink)">还没有收藏</b>在漫画详情页点击收藏后会出现在这里<div class="btn">去发现页看看</div></div></div>
+<div class="nav"><div><svg><use href="#grid"/></svg>分类</div><div class="on"><svg><use href="#heart"/></svg>收藏</div><div><svg><use href="#home"/></svg>主页</div><div><svg><use href="#compass"/></svg>发现</div><div><svg><use href="#clock"/></svg>历史</div></div></div>
+<div class="cap">收藏 · 线条插画空状态</div></div>
+
+<!-- EXPLORE -->
+<div><div class="phone"><div class="status"><span>20:38</span><span>▾◢▮</span></div>
+<div class="top"><h2>发现</h2><svg><use href="#grid"/></svg><svg><use href="#search"/></svg><svg><use href="#gear"/></svg></div>
+<div class="tabs"><span class="on">51漫画</span><span>最近更新</span><span>18漫画</span></div>
+<div class="body">
+<div class="row" style="padding-bottom:4px"><div class="t"><b style="font-size:18px">国产漫画</b></div><span class="val">查看更多 ›</span></div>
+<div class="cards"><div><div class="cover">青</div><b>青丘女帝:夫君要造反</b><small>第124话</small></div><div><div class="cover">龙</div><b>如果主角是一个过度沉迷于…</b><small>第38话</small></div><div><div class="cover">叫</div><b>叫我森先生</b><small>第422话</small></div><div><div class="cover">龙</div><b>龙女回归了</b><small>第12话</small></div></div>
+</div>
+<div class="nav"><div><svg><use href="#grid"/></svg>分类</div><div><svg><use href="#heart"/></svg>收藏</div><div><svg><use href="#home"/></svg>主页</div><div class="on"><svg><use href="#compass"/></svg>发现</div><div><svg><use href="#clock"/></svg>历史</div></div></div>
+<div class="cap">发现 · 角标移出封面,标题下方显示更新</div></div>
+
+<!-- DETAIL -->
+<div><div class="phone"><div class="status"><span>20:41</span><span>▾◢▮</span></div>
+<div class="top back"><svg><use href="#back"/></svg><h2></h2><svg><use href="#gear"/></svg></div>
+<div class="body">
+<div class="hero"><div class="cover">青</div><div><h3>青丘女帝:夫君要造反</h3><small style="color:var(--sub)">天绘神画 · 51漫画</small><div class="chips" style="padding:10px 0"><span class="chip">连载中</span><span class="chip">更新 11-09</span></div></div></div>
+<div class="actions"><div><svg><use href="#dl"/></svg>下载</div><div><svg><use href="#heart"/></svg>收藏</div><div><svg><use href="#globe"/></svg>分享</div></div>
+<div class="cont"><span>上次阅读:预告<br><small style="color:var(--sub)">13% · P2/16</small></span><b style="color:var(--pri)">继续 ›</b></div>
+<div class="sec">简介</div><div style="padding:0 20px;font-size:13.5px;line-height:1.7;color:var(--sub)">爱奇艺漫画独家作品,每周一、周四更新!青椿竹马,彼此相悦,本以为我们能够携手一生……</div>
+<div class="sec">章节 · 升序</div>
+<div class="row" style="padding:10px 20px"><div class="t"><b style="font-size:15px">预告</b></div><svg class="chev"><use href="#chev"/></svg></div>
+<div class="row" style="padding:10px 20px"><div class="t"><b style="font-size:15px">第1话 妖狐觉醒</b></div><svg class="chev"><use href="#chev"/></svg></div>
+</div></div>
+<div class="cap">详情 · 章节改为列表行</div></div>
+
+<!-- APPEARANCE -->
+<div><div class="phone"><div class="status"><span>20:39</span><span>▾◢▮</span></div>
+<div class="top back"><svg><use href="#back"/></svg><h2>外观</h2></div>
+<div class="body">
+<div class="sec">主题模式</div>
+<div class="theme"><div class="on">跟随系统</div><div>浅色</div><div style="background:#2a2220;color:#ddd">深色</div><div style="background:#000;color:#ddd">AMOLED</div></div>
+<div class="sec">主题色</div>
+<div class="swatch"><i style="background:#C8402E;box-shadow:0 0 0 3px #fff,0 0 0 5px #C8402E"></i><i style="background:#F2552C"></i><i style="background:#E91E63"></i><i style="background:#9C5BD6"></i><i style="background:#3DB36B"></i><i style="background:#2E7DE0"></i></div>
+<div class="sec">界面</div>
+<div class="row"><div class="t"><b>动态取色</b><small>使用系统壁纸颜色</small></div><div class="tog"></div></div>
+<div class="row"><div class="t"><b>页面动画</b></div><div class="tog on"></div></div>
+</div></div>
+<div class="cap">外观 / 二级设置页 · 保持原样的标准</div></div>
+
+</div>
+
+<div class="spec">
+<h2>设计规范 (Design Tokens)</h2>
+<h3>色彩</h3>
+<table><tr><td><span class="dot" style="background:#FFFFFF;border:1px solid #ddd"></span>背景</td><td>#FFFFFF</td><td><span class="dot" style="background:#3E2F2C"></span>主文字</td><td>#3E2F2C</td></tr>
+<tr><td><span class="dot" style="background:#8A7D79"></span>次文字</td><td>#8A7D79</td><td><span class="dot" style="background:#A89E9B"></span>分组标签</td><td>#A89E9B</td></tr>
+<tr><td><span class="dot" style="background:#C8402E"></span>强调色</td><td>#C8402E</td><td><span class="dot" style="background:#FBE9E5"></span>强调浅底</td><td>#FBE9E5</td></tr>
+<tr><td><span class="dot" style="background:#F7F3F1"></span>chip 底</td><td>#F7F3F1</td><td><span class="dot" style="background:#EFE8E5"></span>分割线</td><td>#EFE8E5</td></tr></table>
+<h3>排版</h3>页面标题 26sp Bold · 条目标题 16sp SemiBold · 副标题 12.5sp 次文字色 · 分组标签 12.5sp 淡灰
+<h3>组件</h3>
+<ul style="margin-left:20px"><li>顶栏:左对齐大标题,右侧最多 2~3 个 1.5px 细线图标,无底色/阴影</li>
+<li>列表行:扁平、无卡片、左 22dp 线性图标 + 双行文字 + 右侧箭头/开关/当前值,行高 ≥ 64dp,水平边距 20dp</li>
+<li>分组:灰色小标题分隔,不用分割线</li>
+<li>Chip / 标签:统一浅暖灰底,选中为强调浅底 + 强调色文字,圆角 18dp;取消彩色标签</li>
+<li>主按钮:强调色实心胶囊;次操作使用文字按钮</li>
+<li>封面卡:圆角 12dp,无叠加角标,标题/更新信息放卡片下方</li>
+<li>底部导航:细线图标,选中仅变强调色(去掉胶囊背景),顶部 1px 分割线</li>
+<li>开关:选中强调色,统一 44×26</li></ul>
+<h3>阅读器</h3>阅读画面保持沉浸;菜单面板(顶/底栏)套用同一套细线图标、暖棕文字与 20dp 边距,背景用半透明白/深色。
+</div>
+</body></html>

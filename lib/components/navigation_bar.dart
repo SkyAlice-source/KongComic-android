@@ -920,7 +920,12 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
           onExit: (details) => setState(() => isHovering = false),
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onTap: widget.onTap,
+            onTap: () {
+              if (!widget.enabled) {
+                HapticFeedback.selectionClick();
+              }
+              widget.onTap();
+            },
             child: buildContent(),
           ),
         );
@@ -931,7 +936,15 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
   Widget buildContent() {
     final colorScheme = Theme.of(context).colorScheme;
     final isActive = widget.enabled;
-    final icon = isActive ? widget.entry.activeIcon : widget.entry.icon;
+    final baseIcon = widget.entry.icon;
+    final icon = baseIcon is KcIcon
+        ? KcIcon(
+            baseIcon.icon,
+            size: baseIcon.size ?? 22,
+            filled: isActive,
+            animateFill: true,
+          )
+        : (isActive ? widget.entry.activeIcon : baseIcon);
     final activeClr = colorScheme.primary;
     // 贴吧里未选中是接近纯黑/纯白的高对比色（alpha 0.80），而不是发灰的 secondary，
     // 这样「选中=蓝色药丸」和「未选中=实色图标」的对比才够干脆。

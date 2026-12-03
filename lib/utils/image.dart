@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
+import 'package:kong_comic/foundation/image_provider/base_image_provider.dart';
 import 'package:lodepng_flutter/lodepng_flutter.dart' as lodepng;
 
 class Image {
@@ -24,22 +25,41 @@ class Image {
   Image.empty(this.width, this.height) : _data = Uint32List(width * height);
 
   static Future<Image> decodeImage(Uint8List data) async {
-    var codec = await ui.instantiateImageCodec(data);
-    var frame = await codec.getNextFrame();
-    codec.dispose();
-    var info = await frame.image.toByteData(
-      format: ui.ImageByteFormat.rawStraightRgba,
-    );
-    if (info == null) {
-      throw Exception('Failed to decode image');
+    ui.FrameInfo frame;
+    try {
+      var codec = await ui.instantiateImageCodec(data);
+      try {
+        frame = await codec.getNextFrame();
+      } finally {
+        codec.dispose();
+      }
+    } catch (_) {
+      // 混淆切图源若返回 AVIF/HEIF/容错 JPEG 等 Skia 解压失败的格式，
+      // 复用 Android 原生 ImageDecoder/BitmapFactory 转码后再解码。
+      final converted = await BaseImageProvider.tryPlatformDecodeFallback(data);
+      if (converted == null) rethrow;
+      var codec = await ui.instantiateImageCodec(converted);
+      try {
+        frame = await codec.getNextFrame();
+      } finally {
+        codec.dispose();
+      }
     }
-    var image = Image(
-      info.buffer.asUint32List(),
-      frame.image.width,
-      frame.image.height,
-    );
-    frame.image.dispose();
-    return image;
+    try {
+      var info = await frame.image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      if (info == null) {
+        throw Exception('Failed to decode image');
+      }
+      return Image(
+        info.buffer.asUint32List(),
+        frame.image.width,
+        frame.image.height,
+      );
+    } finally {
+      frame.image.dispose();
+    }
   }
 
   Color getPixelAtIndex(int index) {

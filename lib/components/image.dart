@@ -344,7 +344,7 @@ class _AnimatedImageState extends State<AnimatedImage>
       result =
           widget.errorWidget ??
           const Center(
-            child: HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, size: 18),
+            child: KcIcon(Symbols.error_rounded, size: 18),
           );
     } else {
       result = widget.placeholder ?? const Center();

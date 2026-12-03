@@ -169,53 +169,73 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
   Future<void> _edit([SourceRepository? repository]) async {
     final nameController = TextEditingController(text: repository?.name ?? '');
     final urlController = TextEditingController(text: repository?.url ?? '');
-    final result = await showDialog<(String, String)?>(
-      context: context,
-      builder: (dialogContext) => ContentDialog(
-        title: repository == null ? "Add repository".tl : "Edit repository".tl,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, 0),
-              child: TextField(
-                controller: nameController,
-                autofocus: true,
-                decoration: kcInputDecoration(
-                  dialogContext,
-                  labelText: "Name".tl,
+    final (String, String)? result;
+    try {
+      result = await showDialog<(String, String)?>(
+        context: context,
+        builder: (dialogContext) => ContentDialog(
+          title: repository == null
+              ? "Add repository".tl
+              : "Edit repository".tl,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kcSpaceLg,
+                  kcSpaceSm,
+                  kcSpaceLg,
+                  0,
+                ),
+                child: TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  decoration: kcInputDecoration(
+                    dialogContext,
+                    labelText: "Name".tl,
+                  ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kcSpaceLg,
+                  kcSpaceMd,
+                  kcSpaceLg,
+                  0,
+                ),
+                child: TextField(
+                  controller: urlController,
+                  decoration: kcInputDecoration(
+                    dialogContext,
+                    labelText: "URL".tl,
+                    hintText: "https://.../index.json",
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            Button.text(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text("Cancel".tl),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, 0),
-              child: TextField(
-                controller: urlController,
-                decoration: kcInputDecoration(
-                  dialogContext,
-                  labelText: "URL".tl,
-                  hintText: "https://.../index.json",
-                ),
-              ),
+            Button.filled(
+              onPressed: () => Navigator.of(
+                dialogContext,
+              ).pop((nameController.text, urlController.text)),
+              child: Text("Save".tl),
             ),
           ],
         ),
-        actions: [
-          Button.text(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text("Cancel".tl),
-          ),
-          Button.filled(
-            onPressed: () => Navigator.of(
-              dialogContext,
-            ).pop((nameController.text, urlController.text)),
-            child: Text("Save".tl),
-          ),
-        ],
-      ),
-    );
-    if (result == null) return;
+      );
+    } finally {
+      Future<void>.delayed(const Duration(milliseconds: 350), () {
+        nameController.dispose();
+        urlController.dispose();
+      });
+    }
+    if (result == null || !mounted) return;
     try {
       await repositories.save(
         id: repository?.id,
@@ -441,10 +461,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
           Tooltip(
             message: "Back".tl,
             child: IconButton(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowLeft01,
-                size: 18,
-              ),
+              icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
               onPressed: _goBack,
             ),
           ),
@@ -464,7 +481,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
             Tooltip(
               message: "Refresh".tl,
               child: IconButton(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+                icon: KcIcon(Symbols.refresh_rounded, size: 18),
                 onPressed: _selecting ? null : _load,
               ),
             ),
@@ -472,24 +489,18 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
             Tooltip(
               message: _selecting ? "Cancel selection".tl : "Select".tl,
               child: IconButton(
-                icon: HugeIcon(
-                  icon: _selecting
-                      ? HugeIcons.strokeRoundedCancelCircle
-                      : HugeIcons.strokeRoundedCheckList,
-                  size: 18,
-                ),
+                icon: KcIcon(_selecting
+                      ? Symbols.cancel_rounded
+                      : Symbols.checklist_rounded, size: 18),
                 onPressed: _selecting ? _exitSelect : _enterSelect,
               ),
             ),
           Tooltip(
             message: _opened == null ? "Add repository".tl : "Edit".tl,
             child: IconButton(
-              icon: HugeIcon(
-                icon: _opened == null
-                    ? HugeIcons.strokeRoundedAdd01
-                    : HugeIcons.strokeRoundedEdit02,
-                size: 18,
-              ),
+              icon: KcIcon(_opened == null
+                    ? Symbols.add_rounded
+                    : Symbols.edit_note_rounded, size: 18),
               // 安装 / 整仓更新进行中不能改仓库：`_install` 与 `_updateRepository`
               // 都持有 `_opened` 和它的 catalog，中途把 URL 改掉会让后半段装到
               // 另一个仓库的脚本上。
@@ -499,7 +510,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
           Tooltip(
             message: "Help".tl,
             child: IconButton(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedHelpCircle, size: 18),
+              icon: KcIcon(Symbols.help_rounded, size: 18),
               onPressed: () => launchUrlString(
                 "https://github.com/venera-app/venera/blob/master/doc/comic_source.md",
               ),
@@ -517,7 +528,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
   }
 
   /// 圆角方底的图标徽章，与源卡片同一套视觉。
-  Widget _iconBadge(List<List<dynamic>> icon) {
+  Widget _iconBadge(IconData icon) {
     return Container(
       width: 38,
       height: 38,
@@ -526,34 +537,31 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
         borderRadius: BorderRadius.circular(kcRadius10),
       ),
       child: Center(
-        child: HugeIcon(icon: icon, size: 18, color: kcBrandAdaptive(context)),
+        child: KcIcon(icon, size: 18, color: kcBrandAdaptive(context)),
       ),
     );
   }
 
   Widget _card({required Widget child, VoidCallback? onTap}) {
-    final scheme = context.colorScheme;
-    final radius = BorderRadius.circular(kcCardRadius);
+    final radius = BorderRadius.circular(kcRadius22);
     return Padding(
       padding: const EdgeInsets.only(bottom: kcSpaceSm),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: kcHairlineColor(context), width: kcHairline),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: kcTonalCard(context),
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.all(kcSpaceMd),
+              child: child,
             ),
-            padding: const EdgeInsets.fromLTRB(
-              kcSpaceMd,
-              kcSpaceMd,
-              kcSpaceMd,
-              kcSpaceMd,
-            ),
-            child: child,
           ),
         ),
       ),
@@ -677,7 +685,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
       onTap: repoBusy ? null : () => _open(repository),
       child: Row(
         children: [
-          _iconBadge(HugeIcons.strokeRoundedFolder01),
+          _iconBadge(Symbols.folder_rounded),
           const SizedBox(width: kcSpaceMd),
           Expanded(
             child: Column(
@@ -712,22 +720,18 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
             onPressed: repoBusy ? null : () => _updateRepository(repository),
             icon: progress != null
                 ? const KcInlineSpinner(size: 16)
-                : HugeIcon(
-                    icon: HugeIcons.strokeRoundedRefresh,
-                    size: 18,
-                    color: hasUpdate ? kcBrandAdaptive(context) : null,
-                  ),
+                : KcIcon(Symbols.refresh_rounded, size: 18, color: hasUpdate ? kcBrandAdaptive(context) : null),
           ),
           IconButton(
             tooltip: "Edit".tl,
             visualDensity: VisualDensity.compact,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedEdit02, size: 18),
+            icon: KcIcon(Symbols.edit_note_rounded, size: 18),
             onPressed: repoBusy ? null : () => _edit(repository),
           ),
           IconButton(
             tooltip: "Delete".tl,
             visualDensity: VisualDensity.compact,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete02, size: 18),
+            icon: KcIcon(Symbols.delete_sweep_rounded, size: 18),
             // 整仓更新期间删掉仓库，正在跑的循环会对着已移除的仓库继续装脚本。
             onPressed: repoBusy ? null : () => _remove(repository),
           ),
@@ -744,11 +748,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedFolder01,
-              size: 44,
-              color: scheme.onSurfaceVariant,
-            ),
+            KcIcon(Symbols.folder_rounded, size: 44, color: scheme.onSurfaceVariant),
             const SizedBox(height: kcSpaceLg),
             Text(
               "No source repositories yet.".tl,
@@ -1218,11 +1218,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedAlertCircle,
-              size: 40,
-              color: scheme.error,
-            ),
+            KcIcon(Symbols.error_rounded, size: 40, color: scheme.error),
             const SizedBox(height: kcSpaceMd),
             Text(
               _error!,
@@ -1254,7 +1250,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
         onTap: () => _toggleSelect(entry.key),
         child: Row(
           children: [
-            _iconBadge(HugeIcons.strokeRoundedSourceCode),
+            _iconBadge(Symbols.code_rounded),
             const SizedBox(width: kcSpaceMd),
             Expanded(
               child: Column(
@@ -1298,7 +1294,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
             ),
             const SizedBox(width: kcSpaceSm),
             Icon(
-              selected ? Icons.check : Icons.circle_outlined,
+              selected ? Symbols.check_rounded : Symbols.circle_rounded,
               color: selected ? kcAccentColor(context) : scheme.outline,
               size: 22,
             ),
@@ -1342,11 +1338,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
           IconButton(
             tooltip: "Uninstall".tl,
             visualDensity: VisualDensity.compact,
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedDelete02,
-              size: 18,
-              color: scheme.error,
-            ),
+            icon: KcIcon(Symbols.delete_sweep_rounded, size: 18, color: scheme.error),
             onPressed: () => _confirmUninstall(entry),
           ),
         ],
@@ -1355,7 +1347,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
     return _card(
       child: Row(
         children: [
-          _iconBadge(HugeIcons.strokeRoundedSourceCode),
+          _iconBadge(Symbols.code_rounded),
           const SizedBox(width: kcSpaceMd),
           Expanded(
             child: Column(

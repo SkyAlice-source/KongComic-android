@@ -76,7 +76,9 @@ class KcChoiceDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.all(kcDialogInset),
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      backgroundColor: cs.surfaceContainerHigh,
+      backgroundColor: isDark
+          ? cs.surfaceContainerHigh
+          : cs.surfaceContainerLow,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: SingleChildScrollView(
@@ -109,13 +111,38 @@ class KcChoiceDialog extends StatelessWidget {
               if (onConfirm != null || onCancel != null) ...[
                 const SizedBox(height: kcSpace18),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     if (onCancel != null)
-                      Button.text(
-                        onPressed: onCancel!,
-                        child: Text("Cancel".tl),
+                      Semantics(
+                        button: true,
+                        label: "Cancel".tl,
+                        child: Material(
+                          color: cs.surfaceContainer,
+                          borderRadius: BorderRadius.circular(kcPillRadius),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: onCancel,
+                            child: Container(
+                              height: kcDialogConfirmHeight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kcDialogConfirmPadding,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                "Cancel".tl,
+                                style: TextStyle(
+                                  fontSize: kcFont15,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    const Spacer(),
+                    if (onCancel != null && onConfirm != null)
+                      const SizedBox(width: kcSpaceSm),
                     if (onConfirm != null)
                       Semantics(
                         button: true,
@@ -181,13 +208,17 @@ class KcChoiceTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final accent = kcAccentColor(context);
+    // 统一使用墨黑反色选中胶囊（浅色墨黑白字、深色/AMOLED 暖白黑字），
+    // 既保证高对比度，又避免在阅读器设置等页面与下方品牌红模式按钮红撞红。
+    final activeBg = cs.onSurface;
+    final activeFg = cs.surface;
     return Container(
       height: kcDialogTabHeight,
       padding: const EdgeInsets.all(kcSpaceXs),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kcPillRadius),
+        boxShadow: kcClashChipShadow(context),
       ),
       child: Row(
         children: [
@@ -206,18 +237,18 @@ class KcChoiceTabBar extends StatelessWidget {
                         : const Duration(milliseconds: 160),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: index == i ? accent : Colors.transparent,
+                      color: index == i ? activeBg : Colors.transparent,
                       borderRadius: BorderRadius.circular(kcPillRadius),
                     ),
                     child: Text(
                       labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: kcBody,
+                        fontSize: kcCaption,
                         fontWeight:
-                            index == i ? FontWeight.w600 : FontWeight.w500,
-                        color: index == i
-                            ? kcOnAccentColor
-                            : cs.onSurfaceVariant,
+                            index == i ? FontWeight.w700 : FontWeight.w500,
+                        color: index == i ? activeFg : cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -274,7 +305,9 @@ class KcRadioOption<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
           decoration: BoxDecoration(
             color: selected
-                ? accent.withValues(alpha: 0.09)
+                ? (cs.brightness == Brightness.dark
+                    ? cs.surfaceContainerHighest.withValues(alpha: 0.65)
+                    : cs.surface)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(kcCardRadius),
           ),
@@ -366,6 +399,7 @@ Future<T?> showKcRadioDialog<T>({
         ),
         confirmEnabled: selected != null,
         confirmText: confirmText,
+        onCancel: () => Navigator.pop(context),
         onConfirm: () => Navigator.pop(context, selected),
       ),
     ),

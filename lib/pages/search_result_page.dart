@@ -153,24 +153,26 @@ class _SearchResultPageState extends State<SearchResultPage> {
       );
     }
     final searchPage = source.searchPageData!;
-    return ComicList(
-      key: Key(text + options.toString() + sourceKey),
-      errorLeading: AppSearchBar(controller: controller, action: buildAction()),
-      leadingSliver: SliverSearchBar(
-        controller: controller,
-        onChanged: onChanged,
-        action: buildAction(),
+    return ThinProgressScope.enabledScope(
+      child: ComicList(
+        key: Key(text + options.toString() + sourceKey),
+        errorLeading: AppSearchBar(controller: controller, action: buildAction()),
+        leadingSliver: SliverSearchBar(
+          controller: controller,
+          onChanged: onChanged,
+          action: buildAction(),
+        ),
+        loadPage: searchPage.loadPage == null
+            ? null
+            : (i) {
+                return searchPage.loadPage!(text, i, options);
+              },
+        loadNext: searchPage.loadNext == null
+            ? null
+            : (i) {
+                return searchPage.loadNext!(text, i, options);
+              },
       ),
-      loadPage: searchPage.loadPage == null
-          ? null
-          : (i) {
-              return searchPage.loadPage!(text, i, options);
-            },
-      loadNext: searchPage.loadNext == null
-          ? null
-          : (i) {
-              return searchPage.loadNext!(text, i, options);
-            },
     );
   }
 
@@ -178,7 +180,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
     return Tooltip(
       message: "Settings".tl,
       child: IconButton(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01, size: 18),
+        icon: KcIcon(Symbols.settings_rounded, size: 18),
         onPressed: () async {
           if (suggestionOverlay != null) {
             suggestionsController.remove();
@@ -186,9 +188,12 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
           var previousOptions = List<String>.from(options);
           var previousSourceKey = sourceKey;
-          await showDialog(
+          await showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            barrierColor: Colors.black54,
             builder: (context) {
               return _SearchSettingsDialog(state: this);
             },
@@ -344,12 +349,12 @@ class _SuggestionsState extends State<_Suggestions> {
     return Column(
       children: [
         KcListTile(
-          leading: HugeIcon(icon: HugeIcons.strokeRoundedAiNetwork, size: 18),
+          leading: KcIcon(Symbols.lan_rounded, size: 18),
           title: Text("Suggestions".tl),
           trailing: Tooltip(
             message: "Clear".tl,
             child: IconButton(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+              icon: KcIcon(Symbols.close_rounded, size: 18),
               onPressed: () {
                 widget.controller.suggestions.clear();
                 widget.controller.remove();
@@ -449,54 +454,159 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final sheetBg = isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
     var sources = ComicSource.all();
     var enabled = appdata.settings['searchSources'] as List;
     sources.removeWhere((e) {
       return !enabled.contains(e.key);
     });
-    return ContentDialog(
-      title: "Settings".tl,
-      content: Column(
-        children: [
-          KcListTile(title: Text("Search in".tl)),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: sources.map((e) {
-              return OptionChip(
-                text: e.name.tl,
-                isSelected: searchTarget == e.key,
-                onTap: () {
-                  setState(() {
-                    searchTarget = e.key;
-                    final searchOptions =
-                        ComicSource.find(
-                          searchTarget,
-                        )!.searchPageData!.searchOptions ??
-                        <SearchOptions>[];
-                    options = searchOptions.map((e) => e.uiDefaultValue).toList();
-                  });
-                },
-              );
-            }).toList(),
-          ).fixWidth(double.infinity).paddingHorizontal(16),
-          buildSearchOptions(),
-        ],
-      ).fixWidth(double.infinity),
-      // 确认按钮原来浮在正文底部、居中，和所有其它弹窗「右下角动作区」的
-      // 约定不一致。移到 actions 里右对齐，并补一个 Cancel 文案按钮，
-      // 与退出确认等弹窗的按钮排布保持一致。
-      actions: [
-        Button.text(onPressed: () => context.pop(), child: Text("Cancel".tl)),
-        const SizedBox(width: 8),
-        Button.filled(
-          onPressed: () {
-            commit();
-            context.pop();
-          },
-          child: Text("Confirm".tl),
+    return Container(
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kcSurfaceRadius),
         ),
-      ],
+        border: Border(
+          top: BorderSide(color: kcTonalBorder(context), width: kcHairline),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: kcSpaceSm,
+                    bottom: kcSpaceXs,
+                  ),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(kcPillRadius),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kcSpaceLg,
+                  kcSpaceXs,
+                  kcSpaceLg,
+                  kcSpaceSm,
+                ),
+                child: Text(
+                  "Settings".tl,
+                  style: const TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: kcSpaceSm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          kcSpaceLg,
+                          kcSpaceXs,
+                          kcSpaceLg,
+                          kcSpaceSm,
+                        ),
+                        child: Text(
+                          "Search in".tl,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                        ),
+                        child: Wrap(
+                          spacing: kcSpaceSm,
+                          runSpacing: kcSpaceSm,
+                          children: sources.map((e) {
+                            return OptionChip(
+                              text: e.name.tl,
+                              isSelected: searchTarget == e.key,
+                              onTap: () {
+                                setState(() {
+                                  searchTarget = e.key;
+                                  final searchOptions =
+                                      ComicSource.find(
+                                        searchTarget,
+                                      )!.searchPageData!.searchOptions ??
+                                      <SearchOptions>[];
+                                  options = searchOptions
+                                      .map((e) => e.uiDefaultValue)
+                                      .toList();
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      const SizedBox(height: kcSpaceSm),
+                      buildSearchOptions(),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  kcSpaceLg,
+                  kcSpaceSm,
+                  kcSpaceLg,
+                  kcSpaceLg,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: kcMinTapTarget,
+                        child: Button.outlined(
+                          onPressed: () => context.pop(),
+                          child: Text("Cancel".tl),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceMd),
+                    Expanded(
+                      child: SizedBox(
+                        height: kcMinTapTarget,
+                        child: Button.filled(
+                          onPressed: () {
+                            commit();
+                            context.pop();
+                          },
+                          child: Text("Confirm".tl),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

@@ -84,9 +84,9 @@ class _QuickHit {
 
   /// 封面 provider，走 App 自己的缩略图缓存（[CachedImageProvider]）。
   ///
-  /// 不能用 `kcCoverImage` 那种裸 `CachedNetworkImage`：列表卡片用的是
-  /// `CachedImageProvider` / `HistoryImageProvider`（带自有磁盘缩略图缓存和
-  /// 本地封面兜底），换成另一套加载器后同一个 URL 在浮层里会当成新图重下，
+  /// 不能用裸 `CachedNetworkImage`：列表卡片用的是 `CachedImageProvider` /
+  /// `HistoryImageProvider`（带自有磁盘缩略图缓存、源 Referer/Cookie 和本地
+  /// 封面兜底），换成另一套加载器后同一个 URL 在浮层里会当成新图重下，
   /// 实测网络稍差就整列变成空白/占位图。
   final ImageProvider? image;
 
@@ -468,11 +468,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
       padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceSm, kcSpaceXs),
       child: Row(
         children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedSearch02,
-            size: 18,
-            color: cs.onSurfaceVariant,
-          ),
+          KcIcon(Symbols.search_rounded, size: 18, color: cs.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -510,7 +506,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
           ),
           if (_query.isNotEmpty)
             IconButton(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 16),
+              icon: KcIcon(Symbols.close_rounded, size: 16),
               color: cs.onSurfaceVariant,
               visualDensity: VisualDensity.compact,
               tooltip: "Cancel".tl,
@@ -594,11 +590,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
                   fit: StackFit.expand,
                   children: [
                     Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedImage01,
-                        size: 15,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.45),
-                      ),
+                      child: KcIcon(Symbols.image_rounded, size: 15, color: cs.onSurfaceVariant.withValues(alpha: 0.45)),
                     ),
                     // 38×50 的小缩略图按屏宽解码，别把整张封面原样读进内存。
                     if (hit.image != null)
@@ -661,11 +653,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedSearch01,
-              size: 28,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-            ),
+            KcIcon(Symbols.search_rounded, size: 28, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
             const SizedBox(height: 10),
             Text(
               "No results".tl,
@@ -700,11 +688,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
             padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: 13),
             child: Row(
               children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedGlobe02,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
+                KcIcon(Symbols.language_rounded, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -714,11 +698,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
                     style: TextStyle(fontSize: kcBody, color: cs.onSurface),
                   ),
                 ),
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowRight01,
-                  size: 14,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
+                KcIcon(Symbols.chevron_right_rounded, size: 14, color: cs.onSurfaceVariant.withValues(alpha: 0.6)),
               ],
             ),
           ),

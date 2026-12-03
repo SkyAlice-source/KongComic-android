@@ -134,6 +134,71 @@ Color kcAccentSurface(BuildContext context, {double alpha = 0.10}) {
   );
 }
 
+// ── Clash 风格 M3 色阶令牌（浅色冷净灰画布 + 纯白卡片 / 深色暖近黑 + 抬升卡层）──
+const Color kcLightCanvas = Color(0xFFF3F5F8);
+const Color kcLightContainer = Color(0xFFECEFF4);
+const Color kcLightContainerHigh = Color(0xFFE6EAF0);
+const Color kcLightContainerHighest = Color(0xFFDCE2EB);
+const Color kcLightOutline = Color(0xFFC5CCD6);
+const Color kcLightOutlineVariant = Color(0xFFDDE2EA);
+const Color kcShadowInk = Color(0xFF0F172A);
+const Color kcReaderHudBg = Color(0xFF141214);
+
+/// Clash 质感页面画布底色：浅色为冷净灰 `#F3F5F8`（与 `main.dart` 对齐），让 22dp
+/// 纯白卡片靠色阶与轻弥散投影自然浮起；深色/AMOLED 直接沿用主题底色（`#100D0F` / `#0A0A0A`）。
+Color kcTonalCanvas(BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return isDark
+      ? Theme.of(context).scaffoldBackgroundColor
+      : kcLightCanvas;
+}
+
+/// Clash 质感卡片表面色：浅色为纯白（`surfaceContainerLow`），深色为暖深灰 `#181415`
+/// （AMOLED 自动为 `#141414`）。
+Color kcTonalCard(BuildContext context) {
+  return Theme.of(context).colorScheme.surfaceContainerLow;
+}
+
+/// Clash 质感卡片内胶囊/图标块底色：浅色冷浅灰 `#E8ECF2`，深色 `surfaceContainerHigh`。
+Color kcTonalChip(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  return cs.brightness == Brightness.dark
+      ? cs.surfaceContainerHigh
+      : const Color(0xFFE8ECF2);
+}
+
+/// FlClash 质感极细分隔线 / 卡片描边色（6% / 8% 透明度，不抢眼）。
+Color kcTonalBorder(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  return cs.onSurface.withValues(
+    alpha: cs.brightness == Brightness.dark ? 0.08 : 0.06,
+  );
+}
+
+/// Clash 风格 22dp 纯白卡片的轻弥散投影（浅色启用，深色/AMOLED 无阴影）。
+List<BoxShadow>? kcClashCardShadow(BuildContext context) {
+  if (Theme.of(context).brightness == Brightness.dark) return null;
+  return [
+    BoxShadow(
+      color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+      blurRadius: 22,
+      offset: const Offset(0, 6),
+    ),
+  ];
+}
+
+/// Clash 风格纯白胶囊 / 顶栏圆钮的极轻投影（浅色启用，深色/AMOLED 无阴影）。
+List<BoxShadow>? kcClashChipShadow(BuildContext context) {
+  if (Theme.of(context).brightness == Brightness.dark) return null;
+  return [
+    BoxShadow(
+      color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+      blurRadius: 6,
+      offset: const Offset(0, 2),
+    ),
+  ];
+}
+
 // ── 圆角 ───────────────────────────────────────────────
 const double kcCardRadius = 12; // 漫画卡 / 英雄卡 外圆角
 const double kcCardInnerRadius = 10; // 卡内裁剪圆角
@@ -368,7 +433,9 @@ double kcPageContentWidth(double availableWidth) =>
 /// `SliverGrid` 的 crossAxisExtent 拿的是整列 411dp（左右留白由卡片自己
 /// 内缩），192 / 200 都会算出 ceil(411/200)=3 列。216dp 才是真机上稳定
 /// 2 列的门槛：封面 137 → 205dp，标题同步拿到 16sp 两行。
-const double kcGridExtentPhone = 216;
+/// 竖屏手机档的列宽基准：148dp 在 411dp 屏上稳出 3 列（单张封面约 115dp），
+/// 低清缩略图像素密度提升 1.6× 更锐利，一屏多看 50% 作品。
+const double kcGridExtentPhone = 148;
 
 /// 平板 / 横屏档：内容列已被 [kcContentMaxWidth] 收在 900dp 内，按 180dp
 /// 基准自然排到 4～6 列，不再跟着手机一起变疏。

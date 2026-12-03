@@ -134,7 +134,7 @@ class _ErrorStyle {
     required this.suggestion,
   });
 
-  final List<List<dynamic>> icon;
+  final IconData icon;
   final String title;
   final String suggestion;
 }
@@ -149,52 +149,52 @@ Color _errorIconColor(BuildContext context) {
 _ErrorStyle _errorStyle(KcErrorKind kind) {
   return switch (kind) {
     KcErrorKind.network => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedGlobe,
+      icon: Symbols.public_rounded,
       title: "Can't connect to the network".tl,
       suggestion:
           "Check Wi-Fi or mobile data, or try another line, then retry.".tl,
     ),
     KcErrorKind.auth => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedSecurityLock,
+      icon: Symbols.lock_rounded,
       title: "Sign-in needed".tl,
       suggestion:
           "Log in to this source, then try again. If you're already logged in, sign in once more."
               .tl,
     ),
     KcErrorKind.blocked => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedCancelCircle,
+      icon: Symbols.cancel_rounded,
       title: "Access blocked by the source".tl,
       suggestion:
           "Switch networks or lines, or wait a while before retrying.".tl,
     ),
     KcErrorKind.verification => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedShieldKey,
+      icon: Symbols.shield_rounded,
       title: "Verification needed".tl,
       suggestion:
           "Tap Verify to complete the check in the browser, then come back and retry."
               .tl,
     ),
     KcErrorKind.source => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedSourceCode,
+      icon: Symbols.code_rounded,
       title: "This source needs an update".tl,
       suggestion:
           "Update this source in Comic Sources; if the site has changed, remove it."
               .tl,
     ),
     KcErrorKind.server => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedCloud,
+      icon: Symbols.cloud_rounded,
       title: "Source server is busy".tl,
       suggestion:
           "Wait a moment and retry. You don't need to report this issue.".tl,
     ),
     KcErrorKind.notFound => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedSearch01,
+      icon: Symbols.search_rounded,
       title: "Content not found".tl,
       suggestion:
           "It may have been removed. Go back and try another entry.".tl,
     ),
     KcErrorKind.unknown => _ErrorStyle(
-      icon: HugeIcons.strokeRoundedAlertCircle,
+      icon: Symbols.error_rounded,
       title: "Something went wrong".tl,
       suggestion:
           "Try again. If it keeps happening, view details and export the logs."
@@ -255,18 +255,26 @@ class _NetworkErrorState extends State<NetworkError> {
     final displayMessage = cfe == null
         ? friendlyErrorMessage(widget.message)
         : "Cloudflare verification required".tl;
-    final style = _errorStyle(
-      classifyErrorMessage(widget.message, displayMessage),
-    );
+    final errorKind = classifyErrorMessage(widget.message, displayMessage);
+    final style = _errorStyle(errorKind);
     final rawText = widget.message.trim().isEmpty
         ? '—'
         : widget.message.trim();
 
-    // 内容列单独构造，LayoutBuilder 只负责「居中 + 限宽 + 可滚动」三件事，
-    // 避免把 200 行的 Column 塞进四层括号里（缩进一旦错位很难读）。
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+    // Clash 22dp 纯白离线/报错卡片：居中收口，无满屏杂乱报错块。
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(kcRadius22),
+        boxShadow: kcClashCardShadow(context),
+      ),
+      child: Material(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(kcRadius22),
+        child: Padding(
+          padding: const EdgeInsets.all(kcSpaceLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
         // 低饱和圆形徽章：沿用全站强调色（AMOLED 自动退成灰阶），
         // 比一整颗高饱和红感叹号温和，又不丢失「这里出错了」的语义。
         Container(
@@ -277,11 +285,7 @@ class _NetworkErrorState extends State<NetworkError> {
             color: kcAccentSurface(context, alpha: 0.12),
           ),
           child: Center(
-            child: HugeIcon(
-              icon: style.icon,
-              size: 30,
-              color: _errorIconColor(context),
-            ),
+            child: KcIcon(style.icon, size: 30, color: _errorIconColor(context)),
           ),
         ),
         const SizedBox(height: kcSpace18),
@@ -322,11 +326,7 @@ class _NetworkErrorState extends State<NetworkError> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: kcSpaceXs / 2),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedInformationCircle,
-                  size: 16,
-                  color: _errorIconColor(context),
-                ),
+                child: KcIcon(Symbols.info_rounded, size: 16, color: _errorIconColor(context)),
               ),
               const SizedBox(width: kcSpaceSm),
               Expanded(
@@ -353,11 +353,37 @@ class _NetworkErrorState extends State<NetworkError> {
               child: Text('Verify'.tl),
             )
           else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: kcSpaceSm,
+              runSpacing: kcSpaceSm,
               children: [
-                if (widget.action != null)
-                  widget.action!.paddingRight(kcSpaceSm),
+                if (widget.action != null) widget.action!,
+                if (errorKind == KcErrorKind.network && widget.action == null)
+                  Material(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => App.mainNavigatorKey?.currentContext?.to(
+                        () => const LocalComicsPage(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                          vertical: kcSpaceSm,
+                        ),
+                        child: Text(
+                          "Go to local comics".tl,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 Button.filled(
                   onPressed: () => widget.retry?.call(),
                   child: Text(widget.buttonText ?? 'Retry'.tl),
@@ -428,6 +454,9 @@ class _NetworkErrorState extends State<NetworkError> {
               : const SizedBox(width: double.infinity, height: 0),
         ),
       ],
+    ),
+        ),
+      ),
     );
 
     Widget body = LayoutBuilder(

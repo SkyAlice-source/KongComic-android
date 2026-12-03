@@ -176,22 +176,25 @@ abstract class CBZ {
       for (var chapter in metaData.chapters!) {
         chapters[chapter.title] = files.sublist(chapter.start - 1, chapter.end);
       }
-      int i = 0;
+      int chapterIdx = 0;
       cpMap = <String, String>{};
       for (var chapter in chapters.entries) {
-        cpMap[i.toString()] = chapter.key;
-        var chapterDir = Directory(FilePath.join(dest.path, i.toString()));
+        cpMap[chapterIdx.toString()] = chapter.key;
+        var chapterDir = Directory(
+          FilePath.join(dest.path, chapterIdx.toString()),
+        );
         chapterDir.createSync();
-        for (var i = 0; i < chapter.value.length; i++) {
-          var src = chapter.value[i];
+        for (var j = 0; j < chapter.value.length; j++) {
+          var src = chapter.value[j];
           var dst = File(
             FilePath.join(
               chapterDir.path,
-              '${i + 1}.${src.path.split('.').last}',
+              '${j + 1}.${src.path.split('.').last}',
             ),
           );
           await src.copyMem(dst.path);
         }
+        chapterIdx++;
       }
     }
     var comic = LocalComic(
@@ -214,10 +217,11 @@ abstract class CBZ {
     LocalComic comic,
     String outFilePath, {
     void Function(int current, int total)? onProgress,
+    List<String>? selectedChapters,
   }) async {
     var cache = Directory(FilePath.join(App.cachePath, 'cbz_export'));
     if (cache.existsSync()) cache.deleteSync(recursive: true);
-    cache.createSync();
+    cache.createSync(recursive: true);
     List<ComicChapter>? chapters;
     int pageCount = 0;
     if (comic.chapters == null) {
@@ -226,9 +230,10 @@ abstract class CBZ {
       int i = 1;
       for (var image in images) {
         var src = File(image.replaceFirst('file://', ''));
+        if (!src.existsSync()) continue;
         var width = images.length.toString().length;
         var dstName =
-            '${i.toString().padLeft(width, '0')}.${image.split('.').last}';
+            '${i.toString().padLeft(width, '0')}.${src.path.split('.').last}';
         var dst = File(FilePath.join(cache.path, dstName));
         await src.copyMem(dst.path);
         onProgress?.call(i, pageCount);
@@ -237,28 +242,43 @@ abstract class CBZ {
     } else {
       chapters = [];
       var allImages = <String>[];
-      for (var c in comic.downloadedChapters) {
-        var chapterName = comic.chapters![c];
-        var images = await LocalManager().getImages(
-          comic.id,
-          comic.comicType,
-          c,
-        );
+      final targetChapters = selectedChapters ?? comic.downloadedChapters;
+      for (var c in targetChapters) {
+        final chapterName = comic.chapters![c] ?? c;
+        List<String> images;
+        try {
+          images = await LocalManager().getImages(
+            comic.id,
+            comic.comicType,
+            c,
+          );
+        } catch (_) {
+          // 部分章节目录在磁盘上缺失时跳过，不让整本导出中断。
+          continue;
+        }
+        if (images.isEmpty) continue;
+        final startPage = allImages.length + 1;
         allImages.addAll(images);
-        var chapter = ComicChapter(
-          title: chapterName!,
-          start: chapters.length + 1,
-          end: chapters.length + images.length,
+        chapters.add(
+          ComicChapter(
+            title: chapterName,
+            start: startPage,
+            end: allImages.length,
+          ),
         );
-        chapters.add(chapter);
+      }
+      if (allImages.isEmpty) {
+        cache.deleteIgnoreError(recursive: true);
+        throw Exception('No local images found to export');
       }
       pageCount = allImages.length;
       int i = 1;
       for (var image in allImages) {
-        var src = File(image);
+        var src = File(image.replaceFirst('file://', ''));
+        if (!src.existsSync()) continue;
         var width = allImages.length.toString().length;
         var dstName =
-            '${i.toString().padLeft(width, '0')}.${image.split('.').last}';
+            '${i.toString().padLeft(width, '0')}.${src.path.split('.').last}';
         var dst = File(FilePath.join(cache.path, dstName));
         await src.copyMem(dst.path);
         onProgress?.call(i, pageCount);

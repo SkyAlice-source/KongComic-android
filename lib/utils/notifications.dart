@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:kong_comic/design_tokens.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/appdata.dart';
 import 'package:kong_comic/foundation/local.dart';
@@ -162,7 +163,11 @@ class AppNotifications {
 
   static Future<void> init() async {
     if (_initialized) return;
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // Android 通知栏小图标必须用透明底纯白单色轮廓，使用彩色不透明的
+    // ic_launcher 会被系统涂成纯白方块。
+    const android = AndroidInitializationSettings(
+      '@drawable/ic_launcher_monochrome',
+    );
     const darwin = DarwinInitializationSettings();
     const settings = InitializationSettings(android: android, iOS: darwin);
     await _plugin.initialize(
@@ -171,15 +176,12 @@ class AppNotifications {
     );
     await _migrateDownloadChannel();
     _initialized = true;
-    // 本进程刚刚初始化，不可能有检查在跑：如果通知栏里还留着一条
-    // 「Checking comic updates」，那是上次进程被杀时留下的僵尸 —— ongoing
-    // 通知不会随进程消失，而且用户划不掉，只能靠这里清。只按 id 撤，不动
-    // 会话状态（调用方可能紧接着就要 show 一条新的）。
+    // 本进程刚刚初始化，不可能有检查或下载在跑：如果通知栏里还留着上次进程被杀
+    // 时遗留的 ongoing 僵尸通知，用户划不掉，只能在这里按 id 清理。
     try {
       await _plugin.cancel(id: _comicUpdateNotificationId);
-      // 「Checking for updates」也是 ongoing 常驻，进程被杀后同样划不掉，
-      // 这里一并兜底（与上面 comic 僵尸通知同类）。
       await _plugin.cancel(id: _appUpdateNotificationId);
+      await _plugin.cancel(id: _downloadNotificationId);
     } catch (e) {
       Log.warning("Notification", "Failed to clear stale update: $e");
     }
@@ -287,6 +289,7 @@ class AppNotifications {
       channelId,
       channelNameKey.tl,
       channelDescription: channelDescKey.tl,
+      color: kcBrandColor,
       importance: importance,
       priority: priority,
       showProgress: progress != null && maxProgress != null && maxProgress > 0,
@@ -603,6 +606,7 @@ class AppNotifications {
           _downloadChannelId,
           _downloadChannelNameKey.tl,
           channelDescription: _downloadChannelDescKey.tl,
+          color: kcBrandColor,
           // IMPORTANCE_LOW lands in the "silent notifications" section, which
           // Android collapses — the progress bar and action buttons were
           // effectively invisible. Use default importance (no sound) instead.
@@ -646,6 +650,7 @@ class AppNotifications {
           _downloadChannelId,
           _downloadChannelNameKey.tl,
           channelDescription: _downloadChannelDescKey.tl,
+          color: kcBrandColor,
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           ongoing: false,

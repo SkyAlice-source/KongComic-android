@@ -153,9 +153,20 @@ Future<void> runHeadlessMode(List<String> args) async {
           var id = args[updateIndex + 1];
           var type = args[updateIndex + 2];
           var comics = LocalFavoritesManager().getComicsWithUpdatesInfo(folder);
-          var comic = comics.firstWhere(
+          // 裸 firstWhere 会在「收藏已被删掉 / 通知带回的 id 过期」时抛
+          // StateError，把整轮追更检查打断（同一循环里后面的文件夹也一并跳过）。
+          // 这类情况属于正常的并发变更，跳过即可。
+          final matches = comics.where(
             (c) => c.id == id && c.type.sourceKey == type,
           );
+          if (matches.isEmpty) {
+            Log.warning(
+              "Headless",
+              "Comic $id@$type not found in folder $folder, skip",
+            );
+            continue;
+          }
+          var comic = matches.first;
 
           var result = await updateComic(comic, folder);
 

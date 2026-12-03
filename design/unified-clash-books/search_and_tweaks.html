@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 搜索页 + 收藏方向2 + 主页5卡堆叠 最终定稿</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+    --canvas: #F3F5F8;
+    --card: #FFFFFF;
+    --chip-idle: #E8ECF2;
+    --ink: #16181D;
+    --ink-2: #666E7A;
+    --ink-3: #959DA8;
+    --brand: #D4381B;
+    --brand-soft: rgba(212, 56, 27, 0.11);
+    --on-brand: #FFFFFF;
+    --hairline: rgba(22, 24, 29, 0.06);
+    --card-shadow: 0 6px 22px rgba(15, 23, 42, 0.045);
+    --chip-shadow: 0 2px 6px rgba(15, 23, 42, 0.035);
+    --dock-bg: rgba(255, 255, 255, 0.78);
+    --dock-shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+    --ok: #22A05B;
+  }
+
+  body {
+    font-family: var(--font);
+    background: #101216;
+    color: #F4F6F9;
+    padding: 26px 28px 34px;
+    width: 1320px;
+  }
+
+  .header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 22px; padding: 0 6px;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #FFFFFF; }
+  .header p { font-size: 13px; color: #9BA3B0; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; align-items: start; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 11px; }
+  .col-head { width: 390px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .col-title { font-size: 15px; font-weight: 700; color: #FFFFFF; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(212, 56, 27, 0.22); color: #FF9C8A; }
+  .badge.cool { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+  .col-note { width: 390px; font-size: 12px; color: #98A1AE; line-height: 1.5; padding: 0 4px; }
+
+  .phone {
+    width: 390px; height: 792px; background: var(--canvas); color: var(--ink);
+    border-radius: 40px; overflow: hidden; position: relative; display: flex; flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 5px #262A32;
+  }
+
+  .status {
+    height: 36px; padding: 10px 22px 0; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 600; color: var(--ink); flex-shrink: 0;
+  }
+  .status-r { display: flex; align-items: center; gap: 5px; }
+
+  .topbar {
+    height: 50px; padding: 0 16px 0 18px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .topbar-l { display: flex; align-items: center; gap: 6px; }
+  .topbar h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.3px; color: var(--ink); }
+  .topbar-icons { display: flex; align-items: center; gap: 9px; }
+  .top-circle {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--card);
+    box-shadow: var(--chip-shadow); display: grid; place-items: center; color: var(--ink);
+  }
+
+  .body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* Search Input */
+  .search-bar {
+    margin: 4px 16px 10px;
+    height: 46px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--card-shadow);
+    padding: 0 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-3);
+    font-size: 13.5px;
+  }
+
+  .pill-row { display: flex; align-items: center; gap: 8px; padding: 2px 16px 10px; }
+  .pill {
+    height: 33px; padding: 0 15px; border-radius: 999px;
+    background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600;
+    box-shadow: var(--chip-shadow); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--brand); color: var(--on-brand); font-weight: 700;
+    box-shadow: 0 5px 14px rgba(212, 56, 27, 0.25);
+  }
+  .pill .cnt { font-size: 11.5px; opacity: 0.82; }
+
+  .fc-card {
+    margin: 4px 16px 12px;
+    background: var(--card);
+    border-radius: 22px;
+    padding: 15px 16px;
+    box-shadow: var(--card-shadow);
+  }
+  .cc-icon {
+    width: 36px; height: 36px; border-radius: 12px; background: var(--canvas); color: var(--ink);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .cc-icon.brand { background: var(--brand-soft); color: var(--brand); }
+
+  .tag-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .h-tag {
+    height: 31px; padding: 0 13px; border-radius: 999px;
+    background: var(--canvas); color: var(--ink); font-size: 12.5px; font-weight: 500;
+    display: inline-flex; align-items: center;
+  }
+
+  /* Favorites Direction 2: Dual Dropdown Bar */
+  .dual-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 16px 12px;
+  }
+  .drop-pill {
+    height: 31px; padding: 0 12px; border-radius: 999px;
+    background: var(--card); box-shadow: var(--chip-shadow);
+    font-size: 12px; font-weight: 600; color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .drop-pill strong { color: var(--ink); }
+
+  .grid-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding: 2px 16px; }
+  .book { display: flex; flex-direction: column; min-width: 0; }
+  .cover {
+    width: 100%; height: 150px; border-radius: 13px; overflow: hidden; position: relative;
+    background: var(--chip-idle); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .upd {
+    position: absolute; top: 6px; right: 6px; background: var(--brand); color: #fff;
+    font-size: 9.5px; font-weight: 700; padding: 1.5px 6px; border-radius: 99px;
+  }
+  .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, 0.25); }
+  .prog > i { display: block; height: 100%; background: var(--brand); }
+  .b-title {
+    font-size: 12.5px; font-weight: 600; color: var(--ink); margin-top: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .b-sub { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+
+  /* Home 5-Card Fan Stack */
+  .hero-wrap { padding: 2px 16px 14px; display: flex; flex-direction: column; align-items: center; }
+  .hero-stack-5 {
+    position: relative; width: 100%; height: 214px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .s-card {
+    position: absolute; width: 146px; height: 200px; border-radius: 15px; overflow: hidden;
+    border: 2.2px solid var(--canvas); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14); background: var(--chip-idle);
+  }
+  .s-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .s-card.c0 { z-index: 5; }
+  .s-card.l1 { z-index: 4; transform: translateX(-70px) scale(0.86) rotate(-4deg); filter: brightness(0.90); }
+  .s-card.r1 { z-index: 4; transform: translateX(70px) scale(0.86) rotate(4deg); filter: brightness(0.90); }
+  .s-card.l2 { z-index: 3; transform: translateX(-124px) scale(0.74) rotate(-8deg); filter: brightness(0.80); opacity: 0.92; }
+  .s-card.r2 { z-index: 3; transform: translateX(124px) scale(0.74) rotate(8deg); filter: brightness(0.80); opacity: 0.92; }
+
+  .hero-title { font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 9px; }
+  .hero-sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .hero-cta-row { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+  .btn-brand {
+    height: 36px; padding: 0 18px; border-radius: 999px; background: var(--brand); color: #fff;
+    font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 16px rgba(212, 56, 27, 0.24);
+  }
+  .btn-white {
+    height: 36px; padding: 0 15px; border-radius: 999px; background: var(--card); color: var(--ink);
+    font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; box-shadow: var(--chip-shadow);
+  }
+
+  .bento-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; padding: 6px 16px; }
+  .clash-card {
+    background: var(--card); border-radius: 22px; padding: 14px 15px; box-shadow: var(--card-shadow);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  }
+  .cc-top { display: flex; align-items: center; justify-content: space-between; }
+  .cc-num { font-size: 19px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cc-num.brand { color: var(--brand); }
+  .cc-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .cc-sub { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+  .ok-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--ok); display: inline-block; }
+
+  .dock {
+    position: absolute; left: 14px; right: 14px; bottom: 14px; height: 60px;
+    background: var(--dock-bg); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border: 0.8px solid rgba(255, 255, 255, 0.85); border-radius: 999px; box-shadow: var(--dock-shadow);
+    display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; align-items: center; z-index: 20;
+  }
+  .dock-item {
+    height: 50px; border-radius: 999px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 600; color: var(--ink-2);
+  }
+  .dock-item.active { background: var(--brand-soft); color: var(--brand); }
+  .gesture-pill {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 4px; border-radius: 99px; background: rgba(22, 24, 29, 0.22);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic 细节定稿预览 · 搜索页 / 收藏方向 2 / 主页 5 卡满框堆叠</h1>
+    <p>全站冷净灰 #F3F5F8 + 纯白 22dp 卡片 + 实心品牌红 #D4381B</p>
+  </div>
+
+  <div class="grid-3">
+    <!-- ==================== 1. SEARCH PAGE ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">01 搜索页 <span class="badge">去空心大框</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:39</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>搜索</h2>
+          </div>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="search-bar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span>搜索漫画、作者或粘贴作品链接…</span>
+          </div>
+
+          <div class="pill-row">
+            <span class="pill active">全选</span>
+            <span class="pill">51漫画</span>
+            <span class="pill">18漫画</span>
+          </div>
+
+          <div class="fc-card" style="display:flex;align-items:center;gap:12px;">
+            <div class="cc-icon brand">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:14.5px;font-weight:700;">搜索收藏与历史</div>
+              <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">支持无网离线秒搜本地书架</div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:13.5px;font-weight:700;">最近搜索</span>
+              <span style="font-size:12px;font-weight:600;color:var(--ink-3);">清空</span>
+            </div>
+            <div class="tag-wrap">
+              <span class="h-tag">青丘女帝</span>
+              <span class="h-tag">无限细菌死灵法师</span>
+              <span class="h-tag">天绘神画</span>
+              <span class="h-tag">星渊机甲</span>
+              <span class="h-tag">叫我森先生</span>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">去掉旧版笨重的空心大方框；纯白搜索框 + 实心红源胶囊直接落在冷灰底上，下面「离线快搜 + 最近搜索」两张 22dp 白卡自然填满层级。</div>
+    </div>
+
+    <!-- ==================== 2. FAVORITES (Direction 2 Locked) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">02 收藏页 <span class="badge cool">方向 2 定稿</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:39</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <h2>收藏</h2>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="pill-row">
+            <span class="pill active">全部 <span class="cnt">6</span></span>
+            <span class="pill">222 <span class="cnt">4</span></span>
+            <span class="pill">完结 <span class="cnt">2</span></span>
+          </div>
+
+          <div class="dual-bar">
+            <span class="drop-pill">状态：<strong>全部</strong> ▾</span>
+            <span class="drop-pill">排序：<strong>最近更新</strong> ▾</span>
+          </div>
+
+          <div class="grid-covers">
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:64%"></i></div></div>
+              <div class="b-title">无限细菌死灵法师</div>
+              <div class="b-sub">读至 64%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /><div class="prog"><i style="width:32%"></i></div></div>
+              <div class="b-title">描绘地下城的画家</div>
+              <div class="b-sub">读至 32%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /><span class="upd">更新</span><div class="prog"><i style="width:12%"></i></div></div>
+              <div class="b-title">青丘女帝：夫君要造反</div>
+              <div class="b-sub">第1话 · 12%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /><div class="prog"><i style="width:82%"></i></div></div>
+              <div class="b-title">叫我森先生</div>
+              <div class="b-sub">读至 82%</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /></div>
+              <div class="b-title">白夜行歌</div>
+              <div class="b-sub">未读</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /><div class="prog"><i style="width:26%"></i></div></div>
+              <div class="b-title">龙女回归了</div>
+              <div class="b-sub">读至 26%</div>
+            </div>
+          </div>
+        </div>
+        <div class="dock">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">右上角只留 2 个圆钮，第 1 行文件夹胶囊，第 2 行左右双下拉（永不挤爆截断），底栏选中态已示意「实心图标」。</div>
+    </div>
+
+    <!-- ==================== 3. HOME (5-Card Full Stack) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">03 主页 <span class="badge">5 卡满框堆叠</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:39</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <h2>主页</h2>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="hero-wrap">
+            <div class="hero-stack-5">
+              <div class="s-card l2"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /></div>
+              <div class="s-card r2"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /></div>
+              <div class="s-card l1"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+              <div class="s-card r1"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+              <div class="s-card c0"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /><div class="prog"><i style="width:18%"></i></div></div>
+            </div>
+            <div class="hero-title">青丘女帝：夫君要造反</div>
+            <div class="hero-sub">天绘神画 · 读至第1话 12%</div>
+            <div class="hero-cta-row">
+              <span class="btn-brand"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg> 继续阅读</span>
+              <span class="btn-white">详情</span>
+            </div>
+          </div>
+
+          <div class="bento-grid">
+            <div class="clash-card">
+              <div class="cc-top"><div class="cc-icon brand"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div><span class="cc-num brand">3</span></div>
+              <div><div class="cc-title">追更</div><div class="cc-sub">今日新章</div></div>
+            </div>
+            <div class="clash-card">
+              <div class="cc-top"><div class="cc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div><span class="cc-num">12</span></div>
+              <div><div class="cc-title">本地</div><div class="cc-sub">CBZ / 缓存</div></div>
+            </div>
+            <div class="clash-card">
+              <div class="cc-top"><div class="cc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div><span class="cc-num">28</span></div>
+              <div><div class="cc-title">图片收藏</div><div class="cc-sub">单页分镜</div></div>
+            </div>
+            <div class="clash-card">
+              <div class="cc-top"><div class="cc-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></svg></div><span class="cc-num">2</span></div>
+              <div><div class="cc-title">漫画源</div><div class="cc-sub"><i class="ok-dot"></i>全部连通</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="dock">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">保留原版 5 张阶梯堆叠封面，去掉底部多余横卡，2×2 Clash Bento 卡与半透明底栏之间留白舒展饱满。</div>
+    </div>
+  </div>
+</body>
+</html>

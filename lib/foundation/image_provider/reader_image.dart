@@ -38,7 +38,7 @@ class ReaderImageProvider
   Future<Uint8List> load(chunkEvents, checkStop) async {
     Uint8List? imageBytes;
     if (imageKey.startsWith('file://')) {
-      var file = File(imageKey);
+      var file = File(imageKey.substring(7));
       if (await file.exists()) {
         imageBytes = await file.readAsBytes();
       } else {

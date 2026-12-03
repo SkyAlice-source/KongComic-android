@@ -6,7 +6,9 @@ class SmoothCustomScrollView extends StatelessWidget {
     required this.slivers,
     this.controller,
     this.alwaysScrollable = false,
+    this.forceDragable = false,
     this.bottomPadding,
+    this.shrinkWrap = false,
   });
 
   final ScrollController? controller;
@@ -22,28 +24,55 @@ class SmoothCustomScrollView extends StatelessWidget {
   /// 桌面鼠标态保持不可滚，别把拖拽选中的行为改坏。
   final bool alwaysScrollable;
 
+  /// 强制「可拖拽滚动」，不看当前输入设备。
+  ///
+  /// [SmoothScrollProvider] 在鼠标态会给 [NeverScrollableScrollPhysics]
+  /// （桌面端刻意不让鼠标拖拽滚动，只认滚轮）。但弹层里的列表没有别的
+  /// 滚动途径：物理不可滚 → 手势直接落到浮层的「下拉关闭」上，表现就是
+  /// 「列表划不动、一划就把面板拖走了」。这类必须能划的列表传 true。
+  final bool forceDragable;
+
   /// 列表末尾留白。默认仍是系统导航栏高度；书库页传入
   /// `kcPageBottomInset(context)`（浮岛 dock 之上），多选时再加上贴底工具条
   /// 的高度，保证最后一行能完整滚到可见区。
   final double? bottomPadding;
+
+  /// 内容不足一屏时收缩到内容高度。
+  ///
+  /// 给「浮层里只有几条，但浮层本身按 maxHeight 给了宽松约束」的场景用
+  /// （章节面板 6 话却撑满 72% 屏高、下方一片空白）。调用方必须同时把
+  /// 外层 Column 改成 `mainAxisSize.min`、把 `Expanded` 改成
+  /// `Flexible(fit: loose)`，否则父级仍是 max 约束，这里收缩起来会被
+  /// 强行拉满。
+  ///
+  /// 注意末尾那个 `SliverPadding(bottom: 导航栏高度)` 也参与 size 计算，
+  /// shrinkWrap 下会凭空多出一段底部空白 —— 所以这里显式传 bottomPadding
+  /// 时才补，否则为零。
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
     return SmoothScrollProvider(
       controller: controller,
       builder: (context, controller, physics) {
-        final effectivePhysics =
-            alwaysScrollable && physics is! NeverScrollableScrollPhysics
+        final effectivePhysics = forceDragable
+            ? const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              )
+            : alwaysScrollable && physics is! NeverScrollableScrollPhysics
             ? AlwaysScrollableScrollPhysics(parent: physics)
             : physics;
         return CustomScrollView(
           controller: controller,
           physics: effectivePhysics,
+          shrinkWrap: shrinkWrap,
           slivers: [
             ...slivers,
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: bottomPadding ?? context.padding.bottom,
+                // shrinkWrap 时不再补一整条导航栏高度：浮层本身四周已有留白，
+                // 再补一段会让「内容高度」凭空变高一截，收不紧。
+                bottom: bottomPadding ?? (shrinkWrap ? 0 : context.padding.bottom),
               ),
             ),
           ],
@@ -397,14 +426,8 @@ class _AppScrollBarState extends State<AppScrollBar> with AutoListenMixin {
                         child: Column(
                           children: [
                             const Spacer(),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowUp01,
-                              size: 18,
-                            ),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowDown01,
-                              size: 18,
-                            ),
+                            KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
+                            KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
                             const Spacer(),
                           ],
                         ).paddingLeft(4),

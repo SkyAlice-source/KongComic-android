@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:kong_comic/foundation/appdata.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/comic_source/comic_source.dart';
@@ -15,6 +16,7 @@ import 'package:kong_comic/pages/comic_source_page.dart';
 import 'package:kong_comic/foundation/follow_updates.dart';
 import 'package:kong_comic/pages/follow_updates_page.dart';
 import 'package:kong_comic/pages/image_favorites_page/image_favorites_page.dart';
+import 'package:kong_comic/pages/reader/reader.dart';
 import 'package:kong_comic/utils/translations.dart';
 
 import 'local_comics_page.dart';
@@ -35,9 +37,17 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with AutoListenMixin {
   final _currentComic = ValueNotifier<FavoriteItem?>(null);
   Key _bannerKey = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    listen(appdata.settings, () {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
@@ -53,6 +63,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isBento = (appdata.settings['homeStyle'] as String? ?? 'bento') == 'bento';
     final content = LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.maxHeight;
@@ -68,21 +79,20 @@ class _HomePageState extends State<HomePage> {
           0.0,
           availableHeight - context.padding.top - dockHeight,
         );
-        // 原版 v1.5.18 用 0.42：卡片 + 标题 + CTA + 两行胶囊刚好铺满首屏。
-        // 之前为修「720x1280 @320dpi」这台模拟小屏的入口遮挡把它压到 0.32，
-        // 结果真实 1.5K/2K 手机首屏底部空出约 160dp；实拍 103 又发现按
-        // contentArea 阈值分档会误判高屏手机（扣掉共享顶栏 + 浮岛 dock +
-        // 手势区后只剩 630~690dp），主卡被压到约 135dp（34% 屏宽）。
-        //   2026-11-08 拍板：720p 小屏档也一并放大，**全档统一 0.42**。
-        //   入口遮挡不再靠压 banner 解决 —— cardW 由 banner 高度反算并受
-        //   sw*0.60 / 420 上限约束，整叠封面一定落在 banner 内；页面本身是
-        //   可滚动的 Sliver 列表，矮屏多出来的内容往下滚即可，不会被裁掉。
-        //   cardW 同样受 sw*0.60 约束，堆叠卡不会溢出压住标题。
-        final bannerHeight = contentArea * 0.42;
-        // 堆叠封面是主页的固定视觉，保留。旧问题不是「有堆叠」而是
-        // cardW 只按屏宽算、cardW*1.4 常大于 bannerHeight，加上 Clip.none，
-        // 整叠会溢出压住标题和底部入口（实拍 42/46/50）。现在由 banner 高度
-        // 反算 cardW，让主卡和 4 张装饰卡都完整落在 banner 内，视觉不变。
+        // Bento 仪表盘模式留出 0.37 高度给 5 张微倾堆叠封面，兼顾首屏 2×2 仪表盘卡。
+        //
+        // 再扣掉 dock 上方那圈呼吸位：主卡占可用高度的 0.37/0.42，若只扣
+        // contentArea，末行实际只升高约 13dp，机型上仍会「差一点、被胶囊挡住」
+        // （用户实拍）。这里直接从主卡高度里减，末行上方就稳定留出 bottomGap。
+        // 底部滚动留白同样是 dock + bottomGap，两者对齐后首屏内容刚好收在
+        // 胶囊上方，不依赖机型的内容高度差。
+        final bottomGap = kcPageBottomGap + kcSpaceLg;
+        // 保底 160dp：极矮屏/超大字号下扣完别把主卡压成一条线。
+        const minBannerHeight = 160.0;
+        final bannerHeight = math.max(
+          minBannerHeight,
+          contentArea * (isBento ? 0.37 : 0.42) - bottomGap,
+        );
         final cardW = math.min(
           math.min(sw * 0.60, _maxHeroCardWidth),
           math.max(0.0, (bannerHeight - kcSpaceMd) / 1.4),
@@ -92,6 +102,9 @@ class _HomePageState extends State<HomePage> {
           child: RefreshIndicator(
             onRefresh: _onRefresh,
             child: SmoothCustomScrollView(
+              // 首屏内容现在按「胶囊上方收尾」算，可能刚好一屏放得下；
+              // 关掉可滚动会让下拉刷新一起失效（Bouncing 不产生 overscroll）。
+              alwaysScrollable: true,
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.only(top: context.padding.top),
@@ -101,12 +114,19 @@ class _HomePageState extends State<HomePage> {
                   height: bannerHeight,
                   width: sw,
                   cardWidth: cardW,
+                  fanTilt: false,
                   currentComicNotifier: _currentComic,
                 ),
-                _ComicInfoSection(currentComicNotifier: _currentComic),
-                const _HomeHints(),
-                const _HomeCapsules(),
-                const _BottomModules(),
+                if (isBento) ...[
+                  _BentoHeroInfo(currentComicNotifier: _currentComic),
+                  const _HomeHints(),
+                  const _BentoDashboard(),
+                ] else ...[
+                  _ComicInfoSection(currentComicNotifier: _currentComic),
+                  const _HomeHints(),
+                  const _HomeCapsules(),
+                  const _BottomModules(),
+                ],
                 SliverPadding(
                   padding: EdgeInsets.only(
                     bottom: dockHeight + kcPageBottomGap + kcSpaceLg,
@@ -150,12 +170,14 @@ class _Banner extends StatefulWidget {
   /// 由主页 LayoutBuilder 统一算好的主卡宽度（受 banner 高度上限约束）。
   /// _Banner 不再自己按屏宽算，避免父子两套 cardW 不一致导致溢出。
   final double cardWidth;
+  final bool fanTilt;
   final ValueNotifier<FavoriteItem?> currentComicNotifier;
   const _Banner({
     super.key,
     this.height = 360,
     required this.width,
     required this.cardWidth,
+    this.fanTilt = false,
     required this.currentComicNotifier,
   });
   @override
@@ -164,6 +186,7 @@ class _Banner extends StatefulWidget {
 
 class _BannerState extends State<_Banner> with AutoListenMixin {
   int _currentIndex = 0;
+  double _fanDragOffset = 0;
   Timer? _timer;
 
   /// 手动滑动切换后暂停自动轮播
@@ -327,6 +350,9 @@ class _BannerState extends State<_Banner> with AutoListenMixin {
     }
 
     final cardW = widget.cardWidth;
+    if (widget.fanTilt) {
+      return _buildFanBanner(context, cardW);
+    }
     return SliverToBoxAdapter(
       child: SizedBox(
         height: widget.height,
@@ -375,79 +401,307 @@ class _BannerState extends State<_Banner> with AutoListenMixin {
               Positioned(
                 top: _stackTopInset - kcStackSeamWidth,
                 child: GestureDetector(
-                  onHorizontalDragEnd: (details) {
-                  if (details.velocity.pixelsPerSecond.dx > 80) {
-                    final prev =
-                        (_currentIndex - 1 + _comics.length) % _comics.length;
-                    _pauseAutoPlay = true;
+                  onHorizontalDragUpdate: (details) {
+                    if (kcReduceMotion(context)) return;
                     setState(() {
-                      _currentIndex = prev;
-                      widget.currentComicNotifier.value =
-                          _comics[_currentIndex];
+                      _fanDragOffset = (_fanDragOffset + details.delta.dx)
+                          .clamp(-100.0, 100.0);
                     });
-                  } else if (details.velocity.pixelsPerSecond.dx < -80) {
-                    final next = (_currentIndex + 1) % _comics.length;
-                    _pauseAutoPlay = true;
-                    setState(() {
-                      _currentIndex = next;
-                      widget.currentComicNotifier.value =
-                          _comics[_currentIndex];
-                    });
-                  }
-                },
-                child: AnimatedSwitcher(
-                  duration: kcReduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 300),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(scale: animation, child: child),
-                    );
                   },
-                  child: SizedBox(
-                    key: ValueKey(_currentIndex),
-                    // 外框比卡片大一圈缝宽，缝本身也在这个 child 里：切卡时
-                    // 两者一起缩放/淡出，不会有一块静止的白底从牌面下露出来。
-                    width: cardW + 2 * kcStackSeamWidth,
-                    height: cardW * 1.4 + 2 * kcStackSeamWidth,
-                    child: Stack(
-                      children: [
-                        // 层间缝：实体色垫片，主卡四周露出一圈背景色间隙。
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: Container(
-                              decoration: _stackSeamDecoration(
-                                context,
-                                shadow: false,
-                                fadeBottom: true,
+                  onHorizontalDragCancel: () {
+                    if (_fanDragOffset != 0) {
+                      setState(() => _fanDragOffset = 0);
+                    }
+                  },
+                  onHorizontalDragEnd: (details) {
+                    final vx = details.velocity.pixelsPerSecond.dx;
+                    final dx = _fanDragOffset;
+                    if (vx > 80 || dx > 44) {
+                      HapticFeedback.selectionClick();
+                      final prev =
+                          (_currentIndex - 1 + _comics.length) % _comics.length;
+                      _pauseAutoPlay = true;
+                      setState(() {
+                        _fanDragOffset = 0;
+                        _currentIndex = prev;
+                        widget.currentComicNotifier.value =
+                            _comics[_currentIndex];
+                      });
+                    } else if (vx < -80 || dx < -44) {
+                      HapticFeedback.selectionClick();
+                      final next = (_currentIndex + 1) % _comics.length;
+                      _pauseAutoPlay = true;
+                      setState(() {
+                        _fanDragOffset = 0;
+                        _currentIndex = next;
+                        widget.currentComicNotifier.value =
+                            _comics[_currentIndex];
+                      });
+                    } else if (_fanDragOffset != 0) {
+                      setState(() => _fanDragOffset = 0);
+                    }
+                  },
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: _fanDragOffset),
+                    duration: _fanDragOffset != 0 || kcReduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: kcSpring,
+                    builder: (context, tx, child) => Transform.translate(
+                      offset: Offset(tx, 0),
+                      child: Transform.rotate(
+                        angle: (tx / 26.0) * math.pi / 180.0,
+                        child: child,
+                      ),
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: kcReduceMotion(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(
+                              begin: 0.94,
+                              end: 1.0,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: SizedBox(
+                        key: ValueKey(_currentIndex),
+                        width: cardW + 2 * kcStackSeamWidth,
+                        height: cardW * 1.4 + 2 * kcStackSeamWidth,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: _stackSeamDecoration(
+                                    context,
+                                    shadow: false,
+                                    fadeBottom: true,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        Center(
-                          child: GestureDetector(
-                            onTap: () =>
-                                _navigateToComic(_comics[_currentIndex]),
-                            child: _buildSingleCard(
-                              context,
-                              _comics[_currentIndex],
-                              width: cardW,
+                            Center(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    _navigateToComic(_comics[_currentIndex]),
+                                child: _buildSingleCard(
+                                  context,
+                                  _comics[_currentIndex],
+                                  width: cardW,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             ],
           ),
         ),
       ).paddingVertical(2).paddingBottom(8),
+    );
+  }
+
+  /// Clash 仪表盘模式同款 3 卡扇形微倾英雄堆叠（左右各 ±5°、缩放 0.84、
+  /// 16dp 圆角 + 2.5dp 画布描边 + 柔和弥散阴影 + 中央卡底部 3px 细进度条）。
+  Widget _buildFanBanner(BuildContext context, double cardW) {
+    final canvas = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardH = cardW * 1.38;
+    final sideOffset = cardW * 0.54;
+    final prevIdx = (_currentIndex - 1 + _comics.length) % _comics.length;
+    final nextIdx = (_currentIndex + 1) % _comics.length;
+
+    void selectIndex(int idx) {
+      _pauseAutoPlay = true;
+      setState(() {
+        _currentIndex = idx;
+        widget.currentComicNotifier.value = _comics[_currentIndex];
+      });
+    }
+
+    Widget fanCard(
+      FavoriteItem comic, {
+      required bool isCenter,
+      double angleDeg = 0,
+      double scale = 1.0,
+      double offsetX = 0,
+      required VoidCallback onTap,
+    }) {
+      final history = isCenter
+          ? HistoryManager().find(comic.id, comic.type)
+          : null;
+      final maxPage = history?.maxPage ?? 0;
+      final double? progress = (history != null && maxPage > 0)
+          ? (history.page / maxPage).clamp(0.0, 1.0)
+          : null;
+
+      Widget card = Container(
+        width: cardW,
+        height: cardH,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          border: Border.all(color: canvas, width: 2.5),
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          boxShadow: [
+            BoxShadow(
+              color: kcShadowInk.withValues(
+                alpha: isDark ? 0.42 : (isCenter ? 0.16 : 0.10),
+              ),
+              blurRadius: isCenter ? 26 : 16,
+              offset: Offset(0, isCenter ? 10 : 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(kcRadius16 - 2),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildCover(comic, decorative: !isCenter),
+              if (!isCenter)
+                ColoredBox(color: Colors.black.withValues(alpha: 0.12)),
+              if (isCenter && progress != null && progress > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 3,
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: progress,
+                      child: Container(color: kcAccentColor(context)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+
+      if (!isCenter) {
+        card = Transform.translate(
+          offset: Offset(offsetX, 4),
+          child: Transform.rotate(
+            angle: angleDeg * math.pi / 180,
+            child: Transform.scale(scale: scale, child: card),
+          ),
+        );
+      }
+
+      return GestureDetector(onTap: onTap, child: card);
+    }
+
+    final dragNorm = (_fanDragOffset / 110.0).clamp(-1.0, 1.0);
+    final reduceMotion = kcReduceMotion(context);
+
+    return SliverToBoxAdapter(
+      child: SizedBox(
+        height: widget.height,
+        child: GestureDetector(
+          onHorizontalDragUpdate: (details) {
+            if (reduceMotion) return;
+            setState(() {
+              _fanDragOffset = (_fanDragOffset + details.delta.dx).clamp(
+                -110.0,
+                110.0,
+              );
+            });
+          },
+          onHorizontalDragEnd: (details) {
+            final vx = details.velocity.pixelsPerSecond.dx;
+            final dx = _fanDragOffset;
+            if (vx > 80 || dx > 48) {
+              HapticFeedback.selectionClick();
+              _fanDragOffset = 0;
+              selectIndex(prevIdx);
+            } else if (vx < -80 || dx < -48) {
+              HapticFeedback.selectionClick();
+              _fanDragOffset = 0;
+              selectIndex(nextIdx);
+            } else if (_fanDragOffset != 0) {
+              setState(() => _fanDragOffset = 0);
+            }
+          },
+          onHorizontalDragCancel: () {
+            if (_fanDragOffset != 0) {
+              setState(() => _fanDragOffset = 0);
+            }
+          },
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              fanCard(
+                _comics[prevIdx],
+                isCenter: false,
+                angleDeg: -5 + dragNorm * 2.5,
+                scale: 0.84 + (dragNorm > 0 ? dragNorm * 0.06 : 0),
+                offsetX: -sideOffset + _fanDragOffset * 0.25,
+                onTap: () => selectIndex(prevIdx),
+              ),
+              fanCard(
+                _comics[nextIdx],
+                isCenter: false,
+                angleDeg: 5 + dragNorm * 2.5,
+                scale: 0.84 + (dragNorm < 0 ? -dragNorm * 0.06 : 0),
+                offsetX: sideOffset + _fanDragOffset * 0.25,
+                onTap: () => selectIndex(nextIdx),
+              ),
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: _fanDragOffset),
+                duration: _fanDragOffset != 0 || reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: kcSpring,
+                builder: (context, tx, child) => Transform.translate(
+                  offset: Offset(tx, 0),
+                  child: Transform.rotate(
+                    angle: (tx / 22.0) * math.pi / 180.0,
+                    child: child,
+                  ),
+                ),
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.94, end: 1.0)
+                          .animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_currentIndex),
+                    child: fanCard(
+                      _comics[_currentIndex],
+                      isCenter: true,
+                      onTap: () => _navigateToComic(_comics[_currentIndex]),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ).paddingVertical(2).paddingBottom(kcSpaceXs),
     );
   }
 
@@ -518,28 +772,27 @@ class _BannerState extends State<_Banner> with AutoListenMixin {
       final byDepth = b.key.abs().compareTo(a.key.abs());
       return byDepth != 0 ? byDepth : a.key.compareTo(b.key);
     });
+    final dragNorm = (_fanDragOffset / 100.0).clamp(-1.0, 1.0);
     for (final slot in slots) {
       final layer = slot.key;
       final comic = _comics[slot.value];
       final scale = 1.0 - layer.abs() * 0.1;
-      // 与主卡一起下移 [_stackTopInset]，保持「装饰卡比主卡低 2/4dp」
-      // 的相对关系，整叠内部几何不变。
-      final topOff = _stackTopInset + layer.abs() * 2.0;
-      final pos = sw * 0.5 + layer * overlap - cardW * 0.5;
-      // ±1 轻压一层、±2 再压一层：两档差值足够看出前后，又不至于把最外侧
-      // 卡片淡得像没加载出来（实拍 0.14/0.30 偏重）。主卡不在此循环，
-      // 保持原色 + 阴影，自然跳到最前。
+      final topOff = _stackTopInset + layer.abs() * 3.5;
+      final parallaxX = _fanDragOffset * (0.12 * (3 - layer.abs()));
+      final pos = sw * 0.5 + layer * overlap - cardW * 0.5 + parallaxX;
+      // 5 卡阶梯扇形微倾：内层 ±3.2°、外层 ±6.4°，拖拽时跟手联动。
+      final tiltAngle = (layer * 3.2 + dragNorm * 2.0) * math.pi / 180.0;
       final scrimAlpha = layer.abs() == 1 ? 0.10 : 0.22;
       items.add(
         Positioned(
-          // 外框四边各比卡片大一个缝宽；Transform.scale 以中心为基准，
-          // 中心与原来只放卡片时完全一致，堆叠几何不变。
           left: pos - seam,
           top: topOff - seam,
           width: cardW + 2 * seam,
-          child: Transform.scale(
-            scale: scale,
-            child: SizedBox(
+          child: Transform.rotate(
+            angle: tiltAngle,
+            child: Transform.scale(
+              scale: scale,
+              child: SizedBox(
               width: cardW + 2 * seam,
               height: cardW * 1.4 + 2 * seam,
               // Clip.none 只放行缝外侧那圈柔和阴影；子节点尺寸都精确，
@@ -598,6 +851,7 @@ class _BannerState extends State<_Banner> with AutoListenMixin {
               ),
             ),
           ),
+        ),
         ),
       );
     }
@@ -856,74 +1110,47 @@ class _ComicInfoSectionState extends State<_ComicInfoSection>
                       ),
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: kcSpaceMd),
                 SizedBox(
                   width: double.infinity,
-                  // 浅色与深色都用「上亮下饱和」的红色渐变 + 柔和大半径红晕包裹；
-                  // 圆角走 kcPillRadius（全圆胶囊），与下方入口块同形。
-                  // 主 CTA 才有体积与质感；AMOLED 零彩色，退化为实心灰底、无光晕。
-                  child: Container(
-                    decoration: BoxDecoration(
+                  child: KcPressScale(
+                    pressedScale: 0.98,
+                    child: Material(
+                      color: kcAccentColor(context),
                       borderRadius: BorderRadius.circular(kcPillRadius),
-                      gradient: kcIsAmoled()
-                          ? null
-                          : const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              // 主页入口卡渐变底：上端用深色版品牌红提亮层次，
-                              // 下端落到标准品牌红 —— 两支都必须是品牌色本身，
-                              // 不换成 colorScheme 派生色（AMOLED 下整块渐变直接去掉）。
-                              // 上端与 kcBrandColorOnDark 同值，直接引用 token。
-                              colors: [kcBrandColorOnDark, kcBrandColor],
-                            ),
-                      boxShadow: kcIsAmoled()
-                          ? null
-                          : [
-                              BoxShadow(
-                                color: kcBrandColor.withValues(alpha: 0.30),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => context.to(
+                          () => ComicPage(
+                            id: comic.id,
+                            sourceKey: comic.type.comicSource?.key ?? '',
+                            cover: comic.coverPath,
+                            title: comic.name,
+                          ),
+                        ),
+                        child: SizedBox(
+                          height: kcMinTapTarget,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const KcIcon(
+                                Symbols.play_arrow_rounded,
+                                size: 20,
+                                filled: true,
+                                color: kcOnAccentColor,
+                              ),
+                              const SizedBox(width: kcSpaceSm),
+                              Text(
+                                "Read Now".tl,
+                                style: const TextStyle(
+                                  fontSize: kcSubtitle,
+                                  fontWeight: FontWeight.w600,
+                                  color: kcOnAccentColor,
+                                ),
                               ),
                             ],
-                    ),
-                    child: ElevatedButton.icon(
-                      onPressed: () => context.to(
-                        () => ComicPage(
-                          id: comic.id,
-                          sourceKey: comic.type.comicSource?.key ?? '',
-                          cover: comic.coverPath,
-                          title: comic.name,
+                          ),
                         ),
-                      ),
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedPlayCircle,
-                        size: 20,
-                      ),
-                      label: Text(
-                        "Read Now".tl,
-                        style: TextStyle(
-                          fontSize: kcSubtitle,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        // 渐变由外层 Container 提供，按钮本身透明只承载文字/涟漪；
-                        // AMOLED 则退回中性灰实心（与灰阶按钮同源）。
-                        backgroundColor: kcIsAmoled()
-                            ? kcAccentColor(context)
-                            : Colors.transparent,
-                        foregroundColor: kcOnAccentColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(kcPillRadius),
-                        ),
-                        // 显式清掉边线：深色主题给 ElevatedButton 强加了灰描边，
-                        // 会在这个灰底 CTA 外再套一圈灰环。
-                        side: BorderSide.none,
-                        elevation: 0,
-                        surfaceTintColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
                       ),
                     ),
                   ),
@@ -979,10 +1206,7 @@ class _HomeCapsulesState extends State<_HomeCapsules> with AutoListenMixin {
               children: [
                 Expanded(
                   child: _FlatBox(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedRefresh,
-                      size: 20,
-                    ),
+                    icon: KcIcon(Symbols.refresh_rounded, size: 20),
                     label: "Follow Updates".tl,
                     value: _updateCount > 0 ? "$_updateCount" : null,
                     alert: _updateCount > 0,
@@ -992,10 +1216,7 @@ class _HomeCapsulesState extends State<_HomeCapsules> with AutoListenMixin {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _FlatBox(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedFolder01,
-                      size: 20,
-                    ),
+                    icon: KcIcon(Symbols.folder_rounded, size: 20),
                     label: "Local".tl,
                     value: "$lc",
                     onTap: () => context.to(() => const LocalComicsPage()),
@@ -1042,7 +1263,7 @@ class _BottomModulesState extends State<_BottomModules> with AutoListenMixin {
           children: [
             Expanded(
               child: _FlatBox(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 20),
+                icon: KcIcon(Symbols.image_rounded, size: 20),
                 label: "Image Favorites".tl,
                 value: imgCount > 0 ? "$imgCount" : null,
                 onTap: () => context.to(() => const ImageFavoritesPage()),
@@ -1051,7 +1272,7 @@ class _BottomModulesState extends State<_BottomModules> with AutoListenMixin {
             const SizedBox(width: 10),
             Expanded(
               child: _FlatBox(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedGlobe02, size: 20),
+                icon: KcIcon(Symbols.language_rounded, size: 20),
                 label: "Comic Source".tl,
                 value: "$cc",
                 onTap: () => context.to(() => const ComicSourcePage()),
@@ -1080,70 +1301,88 @@ class _FlatBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            // 大字号下「Follow Updates / Image Favorites」会换行，写死 48dp
-            // 时第二行与数字徽章会溢出，并被玻璃 dock 盖住（实拍 46/50）。
-            constraints: BoxConstraints(
-              minHeight: kcMinTapTarget *
-                  MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kcPillRadius),
-              color: cs.surfaceContainerLow,
-            ),
-            child: Row(
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: kcBody, color: cs.onSurface),
-                  ),
-                ),
-                if (value != null)
-                  Container(
-                    margin: const EdgeInsets.only(right: kcSpaceMd),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 22,
-                      minHeight: 22,
-                    ),
-                    decoration: BoxDecoration(
-                      // 未读强调走品牌红（设计系统：强调一律 accent 红），不再用 errorContainer。
+    final minH =
+        kcMinTapTarget *
+        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
+    return KcPressScale(
+      pressedScale: 0.97,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: kcTonalCard(context),
+          borderRadius: BorderRadius.circular(kcRadius16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: BoxConstraints(minHeight: minH),
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              child: Row(
+                children: [
+                  IconTheme(
+                    data: IconThemeData(
                       color: alert
-                          ? kcAccentColor(context)
-                          : kcAccentSurface(context),
-                      shape: BoxShape.circle,
+                          ? kcBrandAdaptive(context)
+                          : cs.onSurfaceVariant,
+                      size: 20,
                     ),
-                    child: Center(
-                      child: Text(
-                        value!,
-                        style: TextStyle(
-                          fontSize: kcFont11,
-                          fontWeight: FontWeight.w600,
-                          color: alert
-                              ? kcOnAccentColor
-                              : kcBrandAdaptive(context),
-                        ),
+                    child: icon,
+                  ),
+                  const SizedBox(width: kcSpaceSm),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        fontWeight: FontWeight.w500,
+                        color: cs.onSurface,
                       ),
                     ),
                   ),
-              ],
+                  if (value != null) ...[
+                    const SizedBox(width: kcSpaceXs),
+                    alert
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceSm,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kcAccentColor(context),
+                              borderRadius: BorderRadius.circular(kcPillRadius),
+                            ),
+                            child: Text(
+                              value!,
+                              style: const TextStyle(
+                                fontSize: kcCaption,
+                                fontWeight: FontWeight.w600,
+                                color: kcOnAccentColor,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          )
+                        : Text(
+                            value!,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                  ],
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1218,18 +1457,13 @@ class _HintCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: 14),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcRadius18),
-        // 柔光微投影：让提示卡从纯白页面上轻轻「浮」起，增加质感而不抢眼。
-        boxShadow: kcContourGlow(context),
+        color: kcTonalCard(context),
+        borderRadius: BorderRadius.circular(kcRadius22),
+        boxShadow: kcClashCardShadow(context),
       ),
       child: Row(
         children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedBulb,
-            size: 20,
-            color: kcBrandAdaptive(context).withValues(alpha: 0.8),
-          ),
+          KcIcon(Symbols.lightbulb_rounded, size: 20, color: kcBrandAdaptive(context).withValues(alpha: 0.8)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -1242,6 +1476,496 @@ class _HintCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Clash 仪表盘风主页组件（对照 unified_4screens.png 01 主页）
+// 原版经典主页完整保留，可在「设置 → 外观 → 主页样式」随时切回。
+// ════════════════════════════════════════════════════════════════════
+
+/// 居中英雄信息区：书名 + 副标题 + 实心品牌红「继续阅读」胶囊 + 纯白「详情」胶囊。
+class _BentoHeroInfo extends StatefulWidget {
+  final ValueNotifier<FavoriteItem?> currentComicNotifier;
+  const _BentoHeroInfo({required this.currentComicNotifier});
+
+  @override
+  State<_BentoHeroInfo> createState() => _BentoHeroInfoState();
+}
+
+class _BentoHeroInfoState extends State<_BentoHeroInfo> with AutoListenMixin {
+  @override
+  void initState() {
+    super.initState();
+    listen(HistoryManager(), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<FavoriteItem?>(
+      valueListenable: widget.currentComicNotifier,
+      builder: (context, comic, _) {
+        if (comic == null) return const SliverToBoxAdapter(child: SizedBox());
+        final cs = Theme.of(context).colorScheme;
+        final history = HistoryManager().find(comic.id, comic.type);
+        final subParts = <String>[];
+        if (comic.author.isNotEmpty) {
+          subParts.add(comic.author);
+        } else if (comic.type.comicSource?.name != null) {
+          subParts.add(comic.type.comicSource!.name);
+        }
+        if (history != null) {
+          final maxPage = history.maxPage ?? 0;
+          if (maxPage > 0) {
+            final pct = ((history.page / maxPage) * 100).clamp(0, 100).round();
+            subParts.add(
+              "Ep @ep·@progress%".tlParams({
+                'ep': history.ep,
+                'progress': pct,
+              }),
+            );
+          } else {
+            subParts.add("Ep @ep".tlParams({'ep': history.ep}));
+          }
+        }
+        final sourceKey = comic.type.comicSource?.key ?? '';
+
+        void openDetail() {
+          context.to(
+            () => ComicPage(
+              id: comic.id,
+              sourceKey: sourceKey,
+              cover: comic.coverPath,
+              title: comic.name,
+            ),
+          );
+        }
+
+        void openRead() {
+          if (sourceKey.isEmpty) {
+            openDetail();
+            return;
+          }
+          context.to(
+            () => ReaderWithLoading(id: comic.id, sourceKey: sourceKey),
+          );
+        }
+
+        return SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceMd),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  comic.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                if (subParts.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      subParts.join(' · '),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    KcPressScale(
+                      pressedScale: 0.97,
+                      child: Material(
+                        color: kcAccentColor(context),
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: openRead,
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpace18,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                KcIcon(
+                                  Symbols.play_arrow_rounded,
+                                  size: 15,
+                                  color: kcOnAccentColor,
+                                  filled: true,
+                                ),
+                                const SizedBox(width: kcSpace6),
+                                Text(
+                                  history != null
+                                      ? "Continue Reading".tl
+                                      : "Read Now".tl,
+                                  style: const TextStyle(
+                                    fontSize: kcBody,
+                                    fontWeight: FontWeight.w600,
+                                    color: kcOnAccentColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceSm),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                        boxShadow: kcClashChipShadow(context),
+                      ),
+                      child: Material(
+                        color: cs.surfaceContainerLow,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: openDetail,
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "Details".tl,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 2×2 Clash 风格 22dp 纯白圆角仪表盘卡片：左上图标块 + 右上等宽大数字 + 标题/状态副标题。
+class _BentoDashboard extends StatefulWidget {
+  const _BentoDashboard();
+
+  @override
+  State<_BentoDashboard> createState() => _BentoDashboardState();
+}
+
+class _BentoDashboardState extends State<_BentoDashboard> with AutoListenMixin {
+  int _updateCount = 0;
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() {
+      _updateCount = getEffectiveFollowFolders().fold(
+        0,
+        (sum, f) => sum + LocalFavoritesManager().countUpdates(f),
+      );
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    listen(LocalFavoritesManager(), _refresh);
+    listen(LocalManager(), _refresh);
+    listen(ComicSourceManager(), _refresh);
+    listen(ImageFavoriteManager(), _refresh);
+    listen(appdata.settings, _refresh);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lc = LocalManager().count;
+    final imgCount = ImageFavoriteManager().length;
+    final enabledList = ComicSource.enabled();
+    final enabledSources = enabledList.length;
+    final totalSources = ComicSource.all().length;
+    final recentLocal = LocalManager().getRecent().take(3).toList();
+
+    Widget buildMiniCovers(List<ImageProvider?> providers) {
+      if (providers.isEmpty) return const SizedBox.shrink();
+      final cs = Theme.of(context).colorScheme;
+      return SizedBox(
+        height: 24,
+        width: (providers.length * 14 + 10).toDouble(),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var i = 0; i < providers.length; i++)
+              Positioned(
+                left: i * 12.0,
+                child: Container(
+                  width: 18,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(kcRadius4),
+                    border: Border.all(
+                      color: cs.surfaceContainerLow,
+                      width: 1.4,
+                    ),
+                    color: kcTonalChip(context),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: providers[i] == null
+                      ? null
+                      : Image(
+                          image: providers[i]!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final cards = [
+      _ClashBentoCard(
+        icon: Symbols.refresh_rounded,
+        metric: "$_updateCount",
+        title: "Follow Updates".tl,
+        subtitle: _updateCount > 0 ? "Has new updates".tl : "Up to date".tl,
+        accent: _updateCount > 0,
+        onTap: () => context.to(() => const FollowUpdatesPage()),
+      ),
+      _ClashBentoCard(
+        icon: Symbols.folder_rounded,
+        metric: "$lc",
+        title: "Local".tl,
+        subtitle: lc > 0 ? "Local Comics".tl : "CBZ / ZIP",
+        footer: recentLocal.isNotEmpty
+            ? buildMiniCovers(
+                recentLocal
+                    .map((c) => comicCoverImageProvider(c))
+                    .toList(),
+              )
+            : null,
+        onTap: () => context.to(() => const LocalComicsPage()),
+      ),
+      _ClashBentoCard(
+        icon: Symbols.image_rounded,
+        metric: "$imgCount",
+        title: "Image Favorites".tl,
+        subtitle: "Saved pages".tl,
+        onTap: () => context.to(() => const ImageFavoritesPage()),
+      ),
+      _ClashBentoCard(
+        icon: Symbols.language_rounded,
+        metric: "$totalSources",
+        title: "Comic Source".tl,
+        subtitle: enabledSources > 0
+            ? (enabledList.isNotEmpty
+                  ? enabledList.first.name +
+                        (enabledList.length > 1
+                            ? " +${enabledList.length - 1}"
+                            : "")
+                  : "@c enabled".tlParams({'c': enabledSources}))
+            : "Not configured".tl,
+        okDot: enabledSources > 0,
+        onTap: () => context.to(() => const ComicSourcePage()),
+      ),
+    ];
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, 11),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // 平板/宽屏（≥ 600dp）自动拉成 1×4 横排一行；手机保持 2×2。
+            // 四张卡内容不同（本地那张卡带一条缩略图 footer），Row 默认
+            // crossAxisAlignment.center 会让每张卡只到自己内容的高度，于是
+            // 同一排高度参差。IntrinsicHeight + stretch 统一到最高那张。
+            if (constraints.maxWidth >= kcGridCompactBreakpoint) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 11),
+                      Expanded(child: cards[i]),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: cards[0]),
+                      const SizedBox(width: 11),
+                      Expanded(child: cards[1]),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 11),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: cards[2]),
+                      const SizedBox(width: 11),
+                      Expanded(child: cards[3]),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ClashBentoCard extends StatelessWidget {
+  const _ClashBentoCard({
+    required this.icon,
+    required this.metric,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.footer,
+    this.accent = false,
+    this.okDot = false,
+  });
+
+  final IconData icon;
+  final String metric;
+  final String title;
+  final String subtitle;
+  final Widget? footer;
+  final VoidCallback onTap;
+  final bool accent;
+  final bool okDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tint = accent ? kcBrandAdaptive(context) : cs.onSurfaceVariant;
+    return KcPressScale(
+      pressedScale: 0.97,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius22),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: kcTonalCard(context),
+          borderRadius: BorderRadius.circular(kcRadius22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              // 统一 2×2 Bento 四张卡片的最小高度，避免「本地」有缩略图时
+              // 第一行突然比第二行高出一截、大小随内容跳变。
+              constraints: const BoxConstraints(minHeight: 136),
+              child: Padding(
+                padding: const EdgeInsets.all(kcSpaceLg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                  Row(
+                    children: [
+                      KcIcon(
+                        icon,
+                        size: 20,
+                        color: tint,
+                        filled: accent,
+                      ),
+                      const Spacer(),
+                      KcRollingMetric(
+                        value: metric,
+                        style: TextStyle(
+                          fontSize: kcTitleMain,
+                          fontWeight: FontWeight.w600,
+                          color: accent
+                              ? kcBrandAdaptive(context)
+                              : cs.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: kcSpaceMd),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (okDot) ...[
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: kcStatusColor(context, ok: true),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(
+                        child: Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (footer != null) ...[
+                    const SizedBox(height: kcSpaceSm),
+                    footer!,
+                  ],
+                ],
+              ),
+            ),
+            ),
+          ),
+        ),
       ),
     );
   }

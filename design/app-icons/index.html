@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 桌面 App 图标方案对比 — A / B / C</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+    background: #101216;
+    color: #F4F6F9;
+    padding: 32px 34px 38px;
+    width: 1320px;
+  }
+
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 26px;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; color: #FFFFFF; }
+  .header p { font-size: 13px; color: #9BA3B0; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+  }
+
+  .card {
+    background: #181B22;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 26px;
+    padding: 24px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .card-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+  .tag {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+    background: rgba(212, 56, 27, 0.22); color: #FF9C8A;
+  }
+  .tag.cool { background: rgba(148, 163, 184, 0.16); color: #CBD5E1; }
+
+  .hero-icon-wrap {
+    width: 228px;
+    height: 228px;
+    border-radius: 54px;
+    overflow: hidden;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  }
+  .hero-icon-wrap svg { width: 100%; height: 100%; display: block; }
+
+  .preview-strip {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .preview-box {
+    border-radius: 16px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+  }
+  .preview-box.light {
+    background: linear-gradient(145deg, #EEF2F7 0%, #E2E8F0 100%);
+    color: #1A1D24;
+  }
+  .preview-box.dark {
+    background: linear-gradient(145deg, #1E222B 0%, #12151B 100%);
+    color: #E8ECF2;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .mini-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mini-sq {
+    width: 56px; height: 56px; border-radius: 15px; overflow: hidden;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+  }
+  .mini-ci {
+    width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+  }
+  .mini-sq svg, .mini-ci svg { width: 100%; height: 100%; display: block; }
+  .mini-lbl { font-size: 11px; font-weight: 600; opacity: 0.78; }
+
+  .desc {
+    width: 100%;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #A6AEBC;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .desc strong { color: #FFFFFF; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic 桌面 App 图标方案对比 · 品牌朱砂红 #D4381B</h1>
+    <p>遵循 Android 15 Adaptive Icon 安全留白 · 同步预览浅/深桌面壁纸与圆角/圆形裁切效果</p>
+  </div>
+
+  <!-- Reusable SVG Symbols for crisp rendering across all sizes -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <!-- ========== ICON A: Cute Cat Reading Manga (Refined Brand Harmonized) ========== -->
+      <linearGradient id="bgA" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFDFB"/>
+        <stop offset="100%" stop-color="#F7ECE7"/>
+      </linearGradient>
+      <linearGradient id="bookA" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#E85538"/>
+        <stop offset="100%" stop-color="#C62E14"/>
+      </linearGradient>
+      <linearGradient id="catA" x1="0" y1="0" x2="0.4" y2="1">
+        <stop offset="0%" stop-color="#FFE0BA"/>
+        <stop offset="100%" stop-color="#F4B77C"/>
+      </linearGradient>
+
+      <g id="iconA">
+        <rect width="512" height="512" fill="url(#bgA)"/>
+        <!-- Subtle warm aura behind cat -->
+        <circle cx="256" cy="256" r="196" fill="#D4381B" opacity="0.06"/>
+        <!-- Cat Ears -->
+        <path d="M132 198 L124 106 C122 88 142 78 156 88 L224 138 Z" fill="url(#catA)"/>
+        <path d="M144 176 L140 116 C139 108 148 103 155 108 L198 140 Z" fill="#F29B8E"/>
+        <path d="M380 198 L388 106 C390 88 370 78 356 88 L288 138 Z" fill="url(#catA)"/>
+        <path d="M368 176 L372 116 C373 108 364 103 357 108 L314 140 Z" fill="#F29B8E"/>
+        <!-- Cat Head -->
+        <ellipse cx="256" cy="218" rx="132" ry="104" fill="url(#catA)"/>
+        <!-- Rosy Cheeks -->
+        <ellipse cx="176" cy="236" rx="22" ry="13" fill="#F28A7E" opacity="0.55"/>
+        <ellipse cx="336" cy="236" rx="22" ry="13" fill="#F28A7E" opacity="0.55"/>
+        <!-- Crisp Eyes -->
+        <rect x="196" y="196" width="18" height="28" rx="9" fill="#2A211F"/>
+        <circle cx="202" cy="204" r="4" fill="#FFFFFF"/>
+        <rect x="298" y="196" width="18" height="28" rx="9" fill="#2A211F"/>
+        <circle cx="304" cy="204" r="4" fill="#FFFFFF"/>
+        <!-- Cute Smile -->
+        <path d="M240 226 Q248 238 256 226 Q264 238 272 226" fill="none" stroke="#2A211F" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Open White Book Pages peeking above cover -->
+        <path d="M116 286 Q186 254 256 276 Q326 254 396 286 L396 318 L116 318 Z" fill="#FFFFFF"/>
+        <path d="M126 288 Q188 262 256 282 Q324 262 386 288" fill="none" stroke="#E8DED8" stroke-width="5"/>
+        <!-- Vermilion Manga Book Cover -->
+        <rect x="104" y="286" width="304" height="148" rx="26" fill="url(#bookA)"/>
+        <!-- Book Spine Detail -->
+        <rect x="242" y="286" width="28" height="148" fill="#A9240E" opacity="0.38"/>
+        <rect x="252" y="314" width="8" height="58" rx="4" fill="#FFD36E"/>
+        <circle cx="256" cy="392" r="5" fill="#FFD36E"/>
+        <!-- Little White Manga Panel Lines on Cover -->
+        <rect x="134" y="378" width="54" height="24" rx="8" fill="#FFFFFF" opacity="0.9"/>
+        <rect x="310" y="376" width="66" height="8" rx="4" fill="#FFFFFF" opacity="0.5"/>
+        <rect x="324" y="394" width="52" height="8" rx="4" fill="#FFFFFF" opacity="0.35"/>
+        <!-- Cute Paws Holding Book -->
+        <ellipse cx="146" cy="292" rx="24" ry="18" fill="#FFE0BA" stroke="#E5A265" stroke-width="3"/>
+        <ellipse cx="366" cy="292" rx="24" ry="18" fill="#FFE0BA" stroke="#E5A265" stroke-width="3"/>
+      </g>
+
+      <!-- ========== ICON B: Minimalist Geometric Cat-Ear Open Book (Clash / Apple Style) ========== -->
+      <linearGradient id="bgB" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#EC5B3E"/>
+        <stop offset="52%" stop-color="#D4381B"/>
+        <stop offset="100%" stop-color="#B0250D"/>
+      </linearGradient>
+      <radialGradient id="shineB" cx="24%" cy="18%" r="55%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+
+      <g id="iconB">
+        <rect width="512" height="512" fill="url(#bgB)"/>
+        <rect width="512" height="512" fill="url(#shineB)"/>
+        <!-- Soft Depth Shadow under Emblem -->
+        <ellipse cx="256" cy="394" rx="140" ry="20" fill="#6B1204" opacity="0.25"/>
+        <!-- Geometric Cat-Ear Silhouette + Open Manga Book -->
+        <!-- Left Wing / Ear Page -->
+        <path d="M114 352 L114 148 C114 128 136 117 152 128 L244 192 L244 374 C202 356 156 352 114 352 Z" fill="#FFFFFF"/>
+        <!-- Right Wing / Ear Page -->
+        <path d="M398 352 L398 148 C398 128 376 117 360 128 L268 192 L268 374 C310 356 356 352 398 352 Z" fill="#FFFFFF" opacity="0.92"/>
+        <!-- Negative-space Cute Cat Eyes / Manga Spark inside pages -->
+        <rect x="160" y="246" width="22" height="34" rx="11" fill="#D4381B"/>
+        <rect x="330" y="246" width="22" height="34" rx="11" fill="#D4381B"/>
+        <!-- Subtle Page Fold Accent -->
+        <path d="M244 192 L256 202 L268 192 L268 374 L256 382 L244 374 Z" fill="#FFD3C9" opacity="0.55"/>
+        <!-- Tiny Bookmark Ribbon -->
+        <path d="M332 148 L358 130 L358 206 L345 195 L332 206 Z" fill="#FFD26A"/>
+      </g>
+
+      <!-- ========== ICON C: Editorial Warm-Paper Vermilion Seal & Manga Panels ========== -->
+      <linearGradient id="bgC" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#F2F4F8"/>
+      </linearGradient>
+
+      <g id="iconC">
+        <rect width="512" height="512" fill="url(#bgC)"/>
+        <!-- Outer Vermilion Editorial Seal Frame -->
+        <rect x="86" y="86" width="340" height="340" rx="76" fill="none" stroke="#D4381B" stroke-width="26"/>
+        <!-- Asymmetric Manga Panel Grid inside Seal -->
+        <clipPath id="sealClip">
+          <rect x="114" y="114" width="284" height="284" rx="52"/>
+        </clipPath>
+        <g clip-path="url(#sealClip)">
+          <!-- Top-left panel (Soft tint) -->
+          <rect x="114" y="114" width="134" height="128" fill="#FBE9E5"/>
+          <!-- Top-right solid Vermilion panel -->
+          <rect x="264" y="114" width="134" height="128" fill="#D4381B"/>
+          <!-- Speech/Spark dot in top-right -->
+          <circle cx="331" cy="178" r="24" fill="#FFFFFF"/>
+          <!-- Bottom wide panel (Deep Ink + White Cat Silhouette) -->
+          <rect x="114" y="258" width="284" height="140" fill="#181A20"/>
+          <!-- Minimalist Cat Peeking from bottom -->
+          <path d="M186 404 L186 336 L210 296 L236 322 L276 322 L302 296 L326 336 L326 404 Z" fill="#FFFFFF"/>
+          <circle cx="234" cy="356" r="8" fill="#D4381B"/>
+          <circle cx="278" cy="356" r="8" fill="#D4381B"/>
+          <!-- Bold Stylized K line in top-left -->
+          <path d="M158 148 L158 208 M204 148 L164 178 L206 208" fill="none" stroke="#D4381B" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+
+  <div class="grid">
+    <!-- ==================== OPTION A ==================== -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">方案 A · 萌猫看书精修版</span>
+        <span class="tag">延续原 IP</span>
+      </div>
+      <div class="hero-icon-wrap">
+        <svg viewBox="0 0 512 512"><use href="#iconA"/></svg>
+      </div>
+      <div class="preview-strip">
+        <div class="preview-box light">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconA"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconA"/></svg></div>
+          </div>
+          <span class="mini-lbl">浅色桌面预览</span>
+        </div>
+        <div class="preview-box dark">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconA"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconA"/></svg></div>
+          </div>
+          <span class="mini-lbl">深色桌面预览</span>
+        </div>
+      </div>
+      <div class="desc">
+        <strong>保留「小猫捧书」老辨识度</strong>：去掉原本突兀的薄荷绿，把书封统一为品牌朱砂红 #D4381B + 暖白猫猫与小金书签，亲切可爱且与 App 内部完全同源。
+      </div>
+    </div>
+
+    <!-- ==================== OPTION B ==================== -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">方案 B · 极简猫耳翻书</span>
+        <span class="tag">最搭 Clash 风</span>
+      </div>
+      <div class="hero-icon-wrap">
+        <svg viewBox="0 0 512 512"><use href="#iconB"/></svg>
+      </div>
+      <div class="preview-strip">
+        <div class="preview-box light">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconB"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconB"/></svg></div>
+          </div>
+          <span class="mini-lbl">浅色桌面预览</span>
+        </div>
+        <div class="preview-box dark">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconB"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconB"/></svg></div>
+          </div>
+          <span class="mini-lbl">深色桌面预览</span>
+        </div>
+      </div>
+      <div class="desc">
+        <strong>现代极简旗舰质感（推荐）</strong>：朱砂红渐变底 + 纯白几何「猫耳 × 翻开书页」，构图干净利落，在浅色和深色手机桌面上都极其醒目耐看。
+      </div>
+    </div>
+
+    <!-- ==================== OPTION C ==================== -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">方案 C · 漫画分镜印章</span>
+        <span class="tag cool">书卷极简</span>
+      </div>
+      <div class="hero-icon-wrap">
+        <svg viewBox="0 0 512 512"><use href="#iconC"/></svg>
+      </div>
+      <div class="preview-strip">
+        <div class="preview-box light">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconC"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconC"/></svg></div>
+          </div>
+          <span class="mini-lbl">浅色桌面预览</span>
+        </div>
+        <div class="preview-box dark">
+          <div class="mini-row">
+            <div class="mini-sq"><svg viewBox="0 0 512 512"><use href="#iconC"/></svg></div>
+            <div class="mini-ci"><svg viewBox="0 0 512 512"><use href="#iconC"/></svg></div>
+          </div>
+          <span class="mini-lbl">深色桌面预览</span>
+        </div>
+      </div>
+      <div class="desc">
+        <strong>漫画分镜格子 × 朱砂方章</strong>：冷白底 + 朱砂红圆角边框 + 漫画三格分镜（含 K 字标与探头小猫剪影），气质克制有设计感，辨识度独特。
+      </div>
+    </div>
+  </div>
+</body>
+</html>

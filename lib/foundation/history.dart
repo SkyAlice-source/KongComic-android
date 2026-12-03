@@ -457,7 +457,12 @@ class HistoryManager with ChangeNotifier {
     if (res.isEmpty) {
       return null;
     }
-    return History.fromRow(res.first);
+    final item = History.fromRow(res.first);
+    if (cachedHistories.length >= 200) {
+      cachedHistories.remove(cachedHistories.keys.first);
+    }
+    cachedHistories[id] = item;
+    return item;
   }
 
   /// Merge history and image favorites from a backup database into the

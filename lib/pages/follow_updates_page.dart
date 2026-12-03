@@ -118,10 +118,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
           children: [
             KcListTile(
               showDivider: false,
-              leading: HugeIcon(
-                icon: HugeIcons.strokeRoundedInformationCircle,
-                size: 18,
-              ),
+              leading: KcIcon(Symbols.info_rounded, size: 18),
               title: Text("Not Configured".tl),
             ),
             Text(
@@ -152,120 +149,182 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   };
 
   Widget buildConfigured(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
     final intervalDays = followUpdateIntervalDays;
-    // getEffectiveFollowFolders() 已经把 '*' 展开成真实文件夹名，所以判断
-    // 「全部文件夹」必须读原始设置，不能看 folders（原来那个分支永远为 false）。
-    final rawSelection = appdata.settings['followUpdatesFolders'];
-    final isAllFolders = rawSelection is List && rawSelection.contains('*');
+    final okColor = kcStatusColor(context, ok: true);
+
+    void pickInterval() {
+      showKcRadioDialog<int>(
+        context: context,
+        title: "Updates".tl,
+        initial: intervalDays,
+        options: [
+          for (final d in _intervalDaysList)
+            (value: d, label: _intervalLabel(d)),
+        ],
+      ).then((picked) {
+        if (picked == null || !mounted) return;
+        setState(() {
+          appdata.settings['followUpdateInterval'] = picked;
+          appdata.saveData();
+        });
+        unawaited(initFollowUpdateWorker());
+      });
+    }
+
     return SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: kcSpaceSm),
-        padding: const EdgeInsets.fromLTRB(14, kcSpaceMd, 14, kcSpaceMd),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          border: Border.all(color: kcHairlineColor(context), width: kcHairline),
-          borderRadius: BorderRadius.circular(kcCardRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // 图标容器：浅红染圆角底 + 品牌红图标，比裸图标更有卡片质感，
-                // 也让「关注文件夹」在视觉上和普通列表行区分开。
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: kcAccentSurface(context, alpha: 0.12),
-                    borderRadius: BorderRadius.circular(kcRadius8),
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedFolder01,
-                      size: 17,
-                      // 图标标记走 kcBrandAdaptive：AMOLED 下 kcAccentColor
-                      // 是深灰面色，画图标会隐进浅染底里。
-                      color: kcBrandAdaptive(context),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
+          ),
+          child: Material(
+            color: kcTonalCard(context),
+            borderRadius: BorderRadius.circular(kcRadius22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(kcSpaceMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 精简顶行：自动检查频率胶囊（点击切换频率）+ 关注夹数
+                  Row(
                     children: [
+                      Material(
+                        color: okColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: pickInterval,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceMd,
+                              vertical: kcSpaceXs,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: okColor,
+                                  ),
+                                ),
+                                const SizedBox(width: kcSpace6),
+                                Text(
+                                  "${"Auto-check on".tl} · ${_intervalLabel(intervalDays)}",
+                                  style: TextStyle(
+                                    fontSize: kcCaption,
+                                    fontWeight: FontWeight.w600,
+                                    color: okColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
                       Text(
                         "Following @c folders".tlParams({'c': folders.length}),
                         style: TextStyle(
-                          fontSize: kcSubtitle,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isAllFolders
-                            ? "All folders · Auto-check on".tl
-                            : "Auto-check on".tl,
-                        style: TextStyle(
                           fontSize: kcCaption,
-                          color: scheme.onSurfaceVariant,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Select(
-                  minWidth: 84,
-                  current: _intervalLabel(intervalDays),
-                  values: [for (var d in _intervalDaysList) _intervalLabel(d)],
-                  onTap: (i) {
-                    setState(() {
-                      appdata.settings['followUpdateInterval'] =
-                          _intervalDaysList[i];
-                      appdata.saveData();
-                    });
-                    // 间隔变了要重排后台周期任务（内部按签名判断是否真的变）。
-                    unawaited(initFollowUpdateWorker());
-                  },
-                ),
-              ],
+                  const SizedBox(height: kcSpaceMd),
+                  // 底部主次操作行：墨黑全圆胶囊 + 朱红点睛「立即检查」+ 浅灰「选择文件夹」
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: FollowUpdatesService.checking,
+                          builder: (context, checking, _) {
+                            return Material(
+                              color: checking
+                                  ? cs.surfaceContainerHigh
+                                  : cs.onSurface,
+                              shape: const StadiumBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: checking
+                                    ? () => FollowUpdatesService.cancelCurrent()
+                                    : checkNow,
+                                child: Container(
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      KcSpinningIcon(
+                                        spinning: checking,
+                                        child: KcIcon(
+                                          Symbols.refresh_rounded,
+                                          size: 16,
+                                          color: checking
+                                              ? cs.onSurface
+                                              : (kcIsAmoled()
+                                                    ? cs.surface
+                                                    : kcAccentColor(context)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: kcSpace6),
+                                      Text(
+                                        checking
+                                            ? "Cancel".tl
+                                            : "Check Now".tl,
+                                        style: TextStyle(
+                                          fontSize: kcBody,
+                                          fontWeight: FontWeight.w600,
+                                          color: checking
+                                              ? cs.onSurface
+                                              : cs.surface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: kcSpaceSm),
+                      Material(
+                        color: cs.surface,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: showSelector,
+                          child: Container(
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceLg,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "Select Folders".tl,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            // 次要动作（更改文件夹）靠左、主 CTA（立即检查）靠右：
-            // 原写法两个都堆在右侧，左侧留一大片空，视觉重心失衡。
-            Row(
-              children: [
-                Button.text(
-                  onPressed: showSelector,
-                  child: Text("Change Folders".tl),
-                ),
-                const Spacer(),
-                // 检查进行中时把「立即检查」换成「取消」：原来检查一旦跑起来
-                // 页面上没有任何中止入口，只能退出页面干等。
-                ValueListenableBuilder<bool>(
-                  valueListenable: FollowUpdatesService.checking,
-                  builder: (context, checking, _) {
-                    if (checking) {
-                      return Button.outlined(
-                        height: 36,
-                        onPressed: () => FollowUpdatesService.cancelCurrent(),
-                        child: Text("Cancel".tl),
-                      );
-                    }
-                    return Button.filled(
-                      height: 36,
-                      onPressed: checkNow,
-                      child: Text("Check Now".tl),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -292,11 +351,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
         margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpaceXs),
         child: Row(
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedGlobe,
-              size: 16,
-              color: kcBrandAdaptive(context),
-            ),
+            KcIcon(Symbols.public_rounded, size: 16, color: kcBrandAdaptive(context)),
             const SizedBox(width: 6),
             Text(source, style: TextStyle(fontSize: kcSubtitle)),
             const SizedBox(width: 8),
@@ -325,11 +380,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
         margin: const EdgeInsets.only(left: kcSpaceLg, right: kcSpaceLg, top: kcSpaceMd, bottom: kcSpaceXs),
         child: Row(
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedFolder01,
-              size: 16,
-              color: kcBrandAdaptive(context),
-            ),
+            KcIcon(Symbols.folder_rounded, size: 16, color: kcBrandAdaptive(context)),
             const SizedBox(width: 6),
             Text(folder, style: TextStyle(fontSize: kcSubtitle)),
             const SizedBox(width: 8),
@@ -387,20 +438,30 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
     ];
     groups.forEach((source, items) {
       slivers.add(_sourceHeader(source, items.length));
-      // 紧凑小行：把大封面网格换成「缩略图 + 两行文字」的行，一屏看全更新，
-      // 密度与顶部压扁配置卡一致。
-      //
-      // ⚠️ 这里曾经直接塞 ComicTile：它的 brief / detailed 两种模式内部都有
-      // Expanded / Spacer，必须由父级给出确定高度；而 SliverList 的子项高度是
-      // 无界的，一旦真的有漫画要渲染就抛
-      // 「RenderFlex children have non-zero flex but incoming height constraints
-      //  are unbounded」并连带整页白屏（收藏夹里有更新时必现）。
-      // 所以改用自适应高度的 _FollowComicRow。
       slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, i) => _FollowComicRow(comic: items[i]),
-            childCount: items.length,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceSm),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kcRadius22),
+                boxShadow: kcClashCardShadow(context),
+              ),
+              child: Material(
+                color: kcTonalCard(context),
+                borderRadius: BorderRadius.circular(kcRadius22),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < items.length; i++) ...[
+                      _FollowComicRow(comic: items[i]),
+                      if (i < items.length - 1) const KcRowDivider(),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -423,11 +484,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
         ),
         child: Row(
           children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedRefresh,
-              size: 18,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            KcIcon(Symbols.refresh_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Text("Updates".tl, style: TextStyle(fontSize: kcSectionTitle)),
             const Spacer(),
@@ -446,7 +503,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
             if (updatedComics.isNotEmpty)
               IconButton(
                 tooltip: "Mark all as read".tl,
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 18),
+                icon: KcIcon(Symbols.check_rounded, size: 18),
                 onPressed: () {
                   showConfirmDialog(
                     context: App.rootContext,
@@ -482,41 +539,66 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
         // 而不是一条漏掉的内容。
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 36),
-            child: Column(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedTick01,
-                      size: 26,
-                      color: scheme.onSurfaceVariant,
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceXs,
+              kcSpaceLg,
+              kcSpaceMd,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpaceMd,
+              ),
+              decoration: BoxDecoration(
+                color: kcTonalCard(context),
+                borderRadius: BorderRadius.circular(kcRadius16),
+                boxShadow: kcClashCardShadow(context),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: kcStatusColor(context, ok: true).withValues(
+                        alpha: 0.12,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: KcIcon(
+                        Symbols.check_rounded,
+                        size: 16,
+                        color: kcStatusColor(context, ok: true),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "You're all caught up".tl,
-                  style: TextStyle(
-                    fontSize: kcSubtitle,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(width: kcSpaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "You're all caught up".tl,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          "No new updates in followed folders".tl,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "No new updates in followed folders".tl,
-                  style: TextStyle(
-                    fontSize: kcCaption,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -538,49 +620,57 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   }
 
   List<Widget> buildAllComics() {
-    if (!_showAll) return [];
-
-    final header = SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: kcRowInsetH, vertical: kcSpaceSm),
-        padding: const EdgeInsets.symmetric(vertical: kcSpaceXs),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: kcHairlineColor(context),
-              width: kcHairline,
+    final cs = Theme.of(context).colorScheme;
+    final toggleCard = SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, kcSpaceSm),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
+          ),
+          child: Material(
+            color: kcTonalCard(context),
+            borderRadius: BorderRadius.circular(kcRadius22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _showAll = !_showAll),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceLg,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      "${"All Comics".tl} (${allComics.length})",
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const Spacer(),
+                    KcIcon(_showAll
+                          ? Symbols.keyboard_arrow_up_rounded
+                          : Symbols.keyboard_arrow_down_rounded, size: 16, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-        child: Row(
-          children: [
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedMenu02,
-              size: 18,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Text("All Comics".tl, style: TextStyle(fontSize: kcSectionTitle)),
-            const Spacer(),
-            Button.text(
-              onPressed: () {
-                setState(() {
-                  _showAll = false;
-                });
-              },
-              child: Text("Hide".tl),
-            ),
-          ],
         ),
       ),
     );
 
+    if (!_showAll) return [toggleCard];
+
     final grouped = _comicsGroupedByFolder(false);
     if (grouped.isEmpty) {
-      return [header];
+      return [toggleCard];
     }
 
-    final slivers = <Widget>[header];
+    final slivers = <Widget>[toggleCard];
     grouped.forEach((folder, comics) {
       slivers.addAll(_folderGroup(folder, comics));
     });

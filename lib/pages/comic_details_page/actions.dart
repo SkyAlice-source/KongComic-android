@@ -127,11 +127,42 @@ abstract mixin class _ComicPageActions {
   }
 
   void share() async {
-    var text = comic.title;
-    if (comic.url != null) {
-      text += '\n${comic.url}';
+    final ctx = App.mainNavigatorKey?.currentContext ?? App.rootContext;
+    final shareTags = <String>[];
+    for (final entry in comic.tags.entries) {
+      final key = entry.key.toLowerCase();
+      if (key.contains('author') ||
+          key.contains('artist') ||
+          key.contains('作者') ||
+          key.contains('更新') ||
+          key.contains('time') ||
+          key.contains('date')) {
+        continue;
+      }
+      for (final tag in entry.value) {
+        final trimmed = tag.trim();
+        if (trimmed.isNotEmpty && !shareTags.contains(trimmed)) {
+          shareTags.add(trimmed);
+          if (shareTags.length >= 4) break;
+        }
+      }
+      if (shareTags.length >= 4) break;
     }
-    await Share.shareText(text);
+    showKcShareSheet(
+      ctx,
+      title: comic.title,
+      comicId: comic.id,
+      author: comic.findAuthor(),
+      sourceName: comicSource?.name,
+      tags: shareTags,
+      description: comic.description,
+      url: comic.url,
+      coverProvider: CachedImageProvider(
+        comic.cover,
+        sourceKey: comic.sourceKey,
+        cid: comic.id,
+      ),
+    );
   }
 
   /// read the comic
@@ -247,9 +278,11 @@ abstract mixin class _ComicPageActions {
                                       ),
                                     );
                                   }
-                                  setState(() {
-                                    isLoading = false;
-                                  });
+                                  if (context.mounted) {
+                                    setState(() {
+                                      isLoading = false;
+                                    });
+                                  }
                                 });
                           }
                         },
@@ -345,6 +378,13 @@ abstract mixin class _ComicPageActions {
         ),
       );
       if (selected == null) return;
+      // 空选不能建任务：按钮改成「永远可点」之后，「全选下载」在整本已下完时
+      // 会回一个空列表，直接 addTask 会留下一个 0 章节的僵尸任务（列表里一条
+      // 永远 0% 的记录，还没法下）。这里挡掉并给一句明确的结果文案。
+      if (selected!.isEmpty) {
+        App.rootContext.showMessage(message: "The comic is downloaded".tl);
+        return;
+      }
       LocalManager().addTask(
         ImagesDownloadTask(
           source: source,
@@ -373,21 +413,21 @@ abstract mixin class _ComicPageActions {
       // 下载
       if (comic.chapters != null)
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
+          icon: KcIcon(Symbols.download_rounded, size: 18),
           text: "Download".tl,
           onClick: download,
         ),
       // 评论
       if (comicSource?.commentsLoader != null)
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedComment01, size: 18),
+          icon: KcIcon(Symbols.chat_bubble_rounded, size: 18),
           text: (comic.commentCount ?? 'Comments'.tl).toString(),
           onClick: showComments,
         ),
       // 浏览器打开
       if (comic.url != null)
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedBrowser, size: 18),
+          icon: KcIcon(Symbols.web_rounded, size: 18),
           text: "Open in Browser".tl,
           onClick: () => launchUrlString(comic.url!),
         ),
@@ -395,14 +435,14 @@ abstract mixin class _ComicPageActions {
       if (comicSource?.isLogged == true &&
           comicSource?.starRatingFunc != null)
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 18),
+          icon: KcIcon(Symbols.star_rounded, size: 18),
           text: "Rating".tl,
           onClick: starRating,
         ),
       // 复制 URL
       if (comic.url != null)
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedLink01, size: 18),
+          icon: KcIcon(Symbols.link_rounded, size: 18),
           text: "Copy URL".tl,
           onClick: () {
             Clipboard.setData(ClipboardData(text: comic.url!));
@@ -412,17 +452,14 @@ abstract mixin class _ComicPageActions {
       // 恢复默认封面
       if (CustomCoverManager.hasCustomCover(comic.sourceKey, comic.id))
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+          icon: KcIcon(Symbols.refresh_rounded, size: 18),
           text: "Restore Default Cover".tl,
           onClick: () => _restoreCover(context),
         ),
       // Debug
       if (appdata.settings['debug'] == true)
         MenuEntry(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedInformationCircle,
-            size: 18,
-          ),
+          icon: KcIcon(Symbols.info_rounded, size: 18),
           text: "Debug Info".tl,
           onClick: () {
             context.showMessage(message: comicSource?.key ?? comic.sourceKey);
@@ -514,16 +551,20 @@ abstract mixin class _ComicPageActions {
                                 App.rootContext.showMessage(
                                   message: "Success".tl,
                                 );
-                                Navigator.of(dialogContext).pop();
+                                if (dialogContext.mounted) {
+                                  Navigator.of(dialogContext).pop();
+                                }
                               } else {
                                 App.rootContext.showMessage(
                                   message: friendlySourceError(
                                     value.errorMessage,
                                   ),
                                 );
-                                setState(() {
-                                  isLoading = false;
-                                });
+                                if (dialogContext.mounted) {
+                                  setState(() {
+                                    isLoading = false;
+                                  });
+                                }
                               }
                             });
                           },

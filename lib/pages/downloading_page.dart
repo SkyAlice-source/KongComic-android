@@ -102,20 +102,23 @@ class _DownloadingPageState extends State<DownloadingPage>
     // 细到几乎看不见，列表看起来仍然是一整块。现在每张卡独立成面，
     // 靠卡与卡之间的间隙 + 发丝描边分隔，比压线明显得多。
     return Container(
-      height: 52,
-      margin: const EdgeInsets.fromLTRB(kcSpaceMd, kcSpaceSm, kcSpaceMd, kcSpaceXs),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(minHeight: 56),
+      margin: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceXs),
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceMd, kcSpaceSm),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcRadius16),
-        border: Border.all(color: kcHairlineColor(context), width: kcHairline),
+        color: kcTonalCard(context),
+        borderRadius: BorderRadius.circular(kcRadius22),
+        boxShadow: kcClashCardShadow(context),
       ),
       child: Row(
         children: [
           if (first?.isError == true)
             // 「Error」太笼统：这里换成本地化的「下载失败」，与下方卡片的
             // 错误原因、右侧的「开始」按钮凑成一句完整的话。
-            Text("Download failed".tl, style: TextStyle(fontSize: kcSectionTitle).bold)
+            Text(
+              "Download failed".tl,
+              style: TextStyle(fontSize: kcSectionTitle, color: cs.error).bold,
+            )
           else if (first?.isPaused == true)
             Text("Paused".tl, style: TextStyle(fontSize: kcSectionTitle).bold)
           else
@@ -125,11 +128,14 @@ class _DownloadingPageState extends State<DownloadingPage>
             ),
           const Spacer(),
           if (first?.isPaused == true || first?.isError == true)
-            Button.outlined(
+            Button.filled(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  HugeIcon(icon: HugeIcons.strokeRoundedPlay, size: 18),
-                  const SizedBox(width: 4),
+                  const KcIcon(Symbols.play_arrow_rounded, size: 18),
+                  const SizedBox(width: kcSpaceXs),
                   Text("Start".tl),
                 ],
               ),
@@ -138,11 +144,15 @@ class _DownloadingPageState extends State<DownloadingPage>
               },
             )
           else if (first != null)
-            Button.outlined(
+            Button.normal(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              color: cs.surfaceContainerHigh,
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  HugeIcon(icon: HugeIcons.strokeRoundedPause, size: 18),
-                  const SizedBox(width: 4),
+                  const KcIcon(Symbols.pause_rounded, size: 18),
+                  const SizedBox(width: kcSpaceXs),
                   Text("Pause".tl),
                 ],
               ),
@@ -200,14 +210,12 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 136,
-      margin: const EdgeInsets.symmetric(horizontal: kcSpaceMd, vertical: kcSpaceXs),
+      margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpaceXs),
       padding: const EdgeInsets.all(kcSpaceMd),
       decoration: BoxDecoration(
-        // 每个任务一张独立胶囊卡：填充面 + 0.6 发丝描边 + 大圆角，
-        // 卡间留 8dp 间隙。比原来那条几乎看不见的底线明显，也和主页胶囊同语言。
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcRadius16),
-        border: Border.all(color: kcHairlineColor(context), width: kcHairline),
+        color: kcTonalCard(context),
+        borderRadius: BorderRadius.circular(kcRadius22),
+        boxShadow: kcClashCardShadow(context),
       ),
       child: Row(
         children: [
@@ -221,11 +229,7 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
             clipBehavior: Clip.antiAlias,
             child: widget.task.cover == null
                 ? Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedImage01,
-                      size: 28,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    child: KcIcon(Symbols.image_rounded, size: 28, color: cs.onSurfaceVariant),
                   )
                 : Image(
                     image: CachedImageProvider(widget.task.cover!),
@@ -250,12 +254,9 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
                     MenuButton(
                       entries: [
                         MenuEntry(
-                          icon: HugeIcon(
-                            icon: widget.task.isPaused
-                                ? HugeIcons.strokeRoundedPlay
-                                : HugeIcons.strokeRoundedPause,
-                            size: 18,
-                          ),
+                          icon: KcIcon(widget.task.isPaused
+                                ? Symbols.play_arrow_rounded
+                                : Symbols.pause_rounded, size: 18),
                           text: widget.task.isPaused ? "Resume".tl : "Pause".tl,
                           onClick: () {
                             if (widget.task.isPaused) {
@@ -266,20 +267,14 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
                           },
                         ),
                         MenuEntry(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedCancel01,
-                            size: 18,
-                          ),
+                          icon: KcIcon(Symbols.close_rounded, size: 18),
                           text: "Cancel".tl,
                           onClick: () {
                             widget.task.cancel();
                           },
                         ),
                         MenuEntry(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedArrowUp01,
-                            size: 18,
-                          ),
+                          icon: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
                           text: "Move To First".tl,
                           onClick: () {
                             LocalManager().moveToFirst(widget.task);
@@ -303,25 +298,33 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
                     maxLines: 3,
                   ),
                 const SizedBox(height: 4),
-                LinearProgressIndicator(
-                  // 收敛到 [0,1]：压缩/校验阶段 current 可能短暂超过 expected。
-                  value: widget.task.progress.clamp(0.0, 1.0),
-                  minHeight: 5,
-                  borderRadius: BorderRadius.circular(kcPillRadius),
-                  color: widget.task.isError
-                      ? cs.error
-                      : isDark
-                      ? Color.alphaBlend(
-                          kcAccentColor(context).withValues(alpha: 0.34),
-                          cs.surface,
-                        )
-                      : kcAccentColor(context),
-                  backgroundColor: isDark
-                      ? Color.alphaBlend(
-                          cs.onSurface.withValues(alpha: 0.08),
-                          cs.surface,
-                        )
-                      : cs.surfaceContainerHighest,
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    end: widget.task.progress.clamp(0.0, 1.0),
+                  ),
+                  duration: kcReduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, val, _) => LinearProgressIndicator(
+                    value: val,
+                    minHeight: 5,
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    color: widget.task.isError
+                        ? cs.error
+                        : isDark
+                        ? Color.alphaBlend(
+                            kcAccentColor(context).withValues(alpha: 0.34),
+                            cs.surface,
+                          )
+                        : kcAccentColor(context),
+                    backgroundColor: isDark
+                        ? Color.alphaBlend(
+                            cs.onSurface.withValues(alpha: 0.08),
+                            cs.surface,
+                          )
+                        : cs.surfaceContainerHighest,
+                  ),
                 ),
                 const SizedBox(height: 8),
               ],

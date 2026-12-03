@@ -249,7 +249,11 @@ class _ButtonState extends State<Button> {
               child: SizedBox(
                 width: width,
                 height: height,
-                child: Center(widthFactor: 1, child: child),
+                child: Center(
+                  widthFactor: width == null ? 1 : null,
+                  heightFactor: height == null ? 1 : null,
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -412,7 +416,7 @@ class _MenuButtonState extends State<MenuButton> {
     return Tooltip(
       message: 'More'.tl,
       child: Button.icon(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedMoreHorizontal, size: 18),
+        icon: KcIcon(Symbols.more_horiz_rounded, size: 18),
         color: widget.color,
         onPressed: () {
           var renderBox = context.findRenderObject() as RenderBox;

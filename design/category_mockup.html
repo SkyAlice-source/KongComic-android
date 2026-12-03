@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>分类页方案</title>
+<style>
+:root{--ink:#3E2F2C;--sub:#8A7D79;--label:#A89E9B;--line:#EFE8E5;--pri:#C8402E;--soft:#FBE9E5;--sf:#F7F3F1}
+*{box-sizing:border-box;margin:0}body{background:#E9E4E1;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;color:var(--ink);padding:40px}
+h1{font-size:26px}.lead{color:var(--sub);font-size:14px;margin:6px 0 28px;max-width:900px;line-height:1.7}
+.grid{display:flex;gap:36px;flex-wrap:wrap}.cap{text-align:center;margin-top:10px;font-size:13px;color:var(--sub);max-width:360px}.cap b{color:var(--ink)}
+.phone{width:360px;height:760px;background:#fff;border-radius:34px;box-shadow:0 10px 40px #0002;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:30px;padding:8px 22px 0;font-size:12px;font-weight:600}
+.top{display:flex;align-items:center;padding:12px 20px 8px;gap:12px}.top h2{font-size:26px;flex:1}
+.ic{width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%}
+.tabs{display:flex;gap:22px;padding:2px 20px 8px;color:var(--sub);font-size:15px}.tabs .on{color:var(--ink);font-weight:700;border-bottom:2.5px solid var(--pri);padding-bottom:4px}
+.body{flex:1;overflow:hidden}
+.hs{display:flex;gap:8px;padding:4px 20px;overflow:hidden;white-space:nowrap}
+.chip{padding:7px 14px;border-radius:18px;font-size:13px;background:var(--sf);flex:none}.chip.on{background:var(--soft);color:var(--pri);font-weight:600}
+.lab{font-size:12.5px;color:var(--label);padding:10px 20px 2px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:10px 20px}
+.cv{aspect-ratio:3/4;border-radius:10px;background:linear-gradient(160deg,#F2D9D3,#E7C3BB);display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff9}
+.cards b{display:block;font-size:12.5px;margin-top:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cards small{font-size:11px;color:var(--sub)}
+.nav{height:64px;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--sub)}.nav .on{color:var(--pri);font-weight:600}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 20px;font-size:13px;color:var(--sub);border-bottom:1px solid var(--line)}.bar b{color:var(--pri)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -8px 30px #0003;padding:12px 0 18px}
+.sheet:before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#DDD3D0;margin:0 auto 10px}
+.scrim{position:absolute;inset:0;background:#0005}
+.row{display:flex;align-items:center;padding:13px 20px;gap:12px}.row b{flex:1;font-size:16px;font-weight:600}.row span{color:var(--sub);font-size:13px}
+.side{display:flex;flex:1;overflow:hidden}.sl{width:92px;background:var(--sf);padding-top:6px}.sl div{padding:15px 12px;font-size:14px;color:var(--sub)}.sl .on{background:#fff;color:var(--ink);font-weight:700;border-left:3px solid var(--pri)}
+.sr{flex:1}
+.fab{position:absolute;right:20px;bottom:84px;background:var(--pri);color:#fff;padding:12px 20px;border-radius:24px;font-size:14px;font-weight:600;box-shadow:0 4px 14px #C8402E55}
+.btn{margin:10px 20px 0;background:var(--pri);color:#fff;border-radius:24px;padding:13px;text-align:center;font-weight:600}
+</style></head><body>
+<h1>分类页 · 3 个改进方案</h1>
+<p class="lead">现状问题:① 整页只有筛选项,看不到结果,要点进别处才见漫画;② 三组彩色标签(紫/绿/蓝/红)颜色无语义,视觉嘈杂,与设置页风格不一致;③ 题材一多就占满屏幕。<br>推荐 <b>方案 A</b>:筛选收成一行横滑,结果直接展示在下面,所有条件在“筛选”底部面板里选。</p>
+<div class="grid">
+
+<!-- A -->
+<div><div class="phone"><div class="status">20:38</div>
+<div class="top"><h2>分类</h2><i class="ic"></i><i class="ic"></i></div>
+<div class="tabs"><span class="on">51漫画</span><span>18漫画</span></div>
+<div class="lab">地区</div><div class="hs"><span class="chip on">全部</span><span class="chip">国产</span><span class="chip">日本</span><span class="chip">韩国</span><span class="chip">欧美</span></div>
+<div class="lab">题材</div><div class="hs"><span class="chip on">全部</span><span class="chip">科幻</span><span class="chip">后宫</span><span class="chip">机甲</span><span class="chip">都市</span><span class="chip">恋爱</span></div>
+<div class="lab">进度</div><div class="hs"><span class="chip on">全部</span><span class="chip">连载中</span><span class="chip">已完结</span></div>
+<div class="bar" style="margin-top:8px">共 1,284 部 · <b>筛选 ▾</b><span style="flex:1"></span>最新更新 ▾</div>
+<div class="body"><div class="cards"><div><div class="cv">青</div><b>青丘女帝</b><small>第124话</small></div><div><div class="cv">龙</div><b>沉迷于…</b><small>第38话</small></div><div><div class="cv">叫</div><b>叫我森先生</b><small>第422话</small></div><div><div class="cv">龙</div><b>龙女回归</b><small>第12话</small></div><div><div class="cv">斗</div><b>斗破</b><small>完结</small></div><div><div class="cv">罗</div><b>罗小黑</b><small>第80话</small></div></div></div>
+<div class="nav"><span class="on">分类</span><span>收藏</span><span>主页</span><span>发现</span><span>历史</span></div></div>
+<div class="cap"><b>A · 横滑筛选 + 结果网格</b><br>每组一行横向滚动,不占屏;选完立刻看到结果,一屏完成“筛选→浏览”。</div></div>
+
+<!-- B -->
+<div><div class="phone"><div class="status">20:38</div>
+<div class="top"><h2>分类</h2><i class="ic"></i><i class="ic"></i></div>
+<div class="tabs"><span class="on">51漫画</span><span>18漫画</span></div>
+<div class="hs" style="padding-bottom:8px"><span class="chip on">国产 ✕</span><span class="chip on">科幻 ✕</span><span class="chip">+ 筛选</span></div>
+<div class="bar"><span>共 126 部</span><span style="flex:1"></span>最新更新 ▾</div>
+<div class="body"><div class="cards"><div><div class="cv">青</div><b>青丘女帝</b><small>第124话</small></div><div><div class="cv">龙</div><b>沉迷于…</b><small>第38话</small></div><div><div class="cv">叫</div><b>叫我森先生</b><small>第422话</small></div><div><div class="cv">龙</div><b>龙女回归</b><small>第12话</small></div><div><div class="cv">斗</div><b>斗破</b><small>完结</small></div><div><div class="cv">罗</div><b>罗小黑</b><small>第80话</small></div></div></div>
+<div class="scrim" style="top:130px"></div>
+<div class="sheet"><div class="row"><b style="font-size:18px">筛选</b><span style="color:var(--pri)">重置</span></div>
+<div class="row"><b>地区</b><span>国产漫画 ›</span></div><div class="row"><b>题材</b><span>科幻 ›</span></div><div class="row"><b>进度</b><span>全部 ›</span></div>
+<div class="lab">题材</div><div class="hs" style="flex-wrap:wrap;white-space:normal"><span class="chip on">科幻</span><span class="chip">后宫</span><span class="chip">机甲</span><span class="chip">都市</span><span class="chip">恋爱</span><span class="chip">魔法</span><span class="chip">推理</span></div>
+<div class="btn">查看 126 部</div></div></div>
+<div class="cap"><b>B · 已选标签 + 底部筛选面板</b><br>页面只留已选条件,点“+ 筛选”弹出设置式行(行尾显示当前值,点进选择)。结果区最大。</div></div>
+
+<!-- C -->
+<div><div class="phone"><div class="status">20:38</div>
+<div class="top"><h2>分类</h2><i class="ic"></i><i class="ic"></i></div>
+<div class="tabs"><span class="on">51漫画</span><span>18漫画</span></div>
+<div class="side"><div class="sl"><div class="on">全部</div><div>地区</div><div>题材</div><div>进度</div></div>
+<div class="sr"><div class="lab">题材</div><div class="hs" style="flex-wrap:wrap;white-space:normal"><span class="chip on">全部</span><span class="chip">科幻</span><span class="chip">后宫</span><span class="chip">机甲</span><span class="chip">都市</span></div>
+<div class="bar" style="margin-top:8px">126 部</div>
+<div class="cards" style="grid-template-columns:1fr 1fr"><div><div class="cv">青</div><b>青丘女帝</b></div><div><div class="cv">龙</div><b>沉迷于…</b></div></div></div></div>
+<div class="nav"><span class="on">分类</span><span>收藏</span><span>主页</span><span>发现</span><span>历史</span></div></div>
+<div class="cap"><b>C · 左侧分组导航</b><br>左栏切换维度,右侧显示该维度选项与结果;适合分类很多的源,但每屏结果较少。</div></div>
+
+</div></body></html>

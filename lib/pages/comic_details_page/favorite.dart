@@ -395,7 +395,7 @@ class _NetworkSectionState extends State<_NetworkSection> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, size: 40),
+              KcIcon(Symbols.error_rounded, size: 40),
               const SizedBox(height: kcSpaceSm),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
@@ -461,7 +461,7 @@ class _NetworkSectionState extends State<_NetworkSection> {
                   }
                   if (mounted) setState(() => isLoading = false);
                 },
-          leading: _rowIcon(context, HugeIcons.strokeRoundedCloud),
+          leading: _rowIcon(context, Symbols.cloud_rounded),
           title: Text("Network Favorites".tl),
           showDivider: false,
           trailing: _FavoriteStatePill(
@@ -535,7 +535,7 @@ class _NetworkSectionState extends State<_NetworkSection> {
                     if (mounted) setState(() => _itemLoading[id] = false);
                   }
                 : null,
-            leading: _rowIcon(context, HugeIcons.strokeRoundedFolder01),
+            leading: _rowIcon(context, Symbols.folder_rounded),
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: (_itemLoading[id] ?? false)
                 ? const KcInlineSpinner(size: 20)
@@ -619,7 +619,7 @@ class _LocalSectionState extends State<_LocalSection> {
               }
             },
             // 每行都给 leading：没有图标时文字会贴在左边缘，与置顶行错位。
-            leading: _rowIcon(context, HugeIcons.strokeRoundedFolder01),
+            leading: _rowIcon(context, Symbols.folder_rounded),
             title: Text(folder, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: _FavoriteStatePill(isFavorite: isAdded),
           );
@@ -627,7 +627,7 @@ class _LocalSectionState extends State<_LocalSection> {
         // 与上方文件夹行拉开一点距离：这是「动作」，不是又一个文件夹。
         const SizedBox(height: kcSpaceXs),
         KcListTile(
-          leading: _rowIcon(context, HugeIcons.strokeRoundedAddCircle),
+          leading: _rowIcon(context, Symbols.add_circle_rounded),
           title: Text(
             "New Folder".tl,
             style: TextStyle(color: context.colorScheme.onSurfaceVariant),
@@ -733,15 +733,11 @@ Widget _sectionDivider(BuildContext context) {
 /// 行首图标：固定 24 宽，保证有图标 / 无图标行、本地行 / 网络行文字全部左对齐。
 Widget _rowIcon(
   BuildContext context,
-  List<List<dynamic>> icon, {
+  IconData icon, {
   Color? color,
 }) {
   return SizedBox(
     width: 24,
-    child: HugeIcon(
-      icon: icon,
-      size: 20,
-      color: color ?? context.colorScheme.onSurfaceVariant,
-    ),
+    child: KcIcon(icon, size: 20, color: color ?? context.colorScheme.onSurfaceVariant),
   );
 }

@@ -6,7 +6,9 @@ part of 'settings_page.dart';
 /// 而它和下载讲的是同一件事（把文件弄进本地库）。合并后分类 10 → 9，
 /// 两件事仍分在各自的小标题下，不会混。
 class DownloadSettings extends StatefulWidget {
-  const DownloadSettings({super.key});
+  const DownloadSettings({super.key, this.embed = false});
+
+  final bool embed;
 
   @override
   State<DownloadSettings> createState() => _DownloadSettingsState();
@@ -28,12 +30,12 @@ class _DownloadSettingsState extends State<DownloadSettings>
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Download & Import".tl)),
+        if (!widget.embed) SliverAppbar(title: Text("Download & Import".tl)),
 
         // ── 下载 ──────────────────────────────────────────────
         _SettingPartTitle(
           title: "Download".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 20),
+          icon: KcIcon(Symbols.download_rounded, size: 20),
         ),
         // 「打包后删除原文件夹」这个开关已移除：阅读器只认目录，删掉目录后
         // 章节仍被标记为「已下载」，点开必然 PathNotFoundException，
@@ -67,7 +69,7 @@ class _DownloadSettingsState extends State<DownloadSettings>
         // ── 导入 ──────────────────────────────────────────────
         _SettingPartTitle(
           title: "Import".tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedFolderImport, size: 20),
+          icon: KcIcon(Symbols.drive_folder_upload_rounded, size: 20),
         ),
         _CallbackSetting(
           title: "Import CBZ / ZIP / 7Z".tl,

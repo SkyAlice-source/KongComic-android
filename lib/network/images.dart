@@ -10,6 +10,80 @@ import 'package:kong_comic/utils/image.dart';
 import 'app_dio.dart';
 
 abstract class ImageDownloader {
+  /// Flutter 引擎（Skia）内置的解码器只有 JPEG / PNG / GIF / WebP / BMP，
+  /// **完全没有 AVIF / HEIC**。但漫画源脚本普遍在请求头里写着
+  /// `Accept: image/avif,image/webp,image/*,*/*;q=0.8`，支持内容协商的 CDN
+  /// （包子漫画 static-tw、哔哩漫画等）就会返回 AVIF —— 客户端 100% 解不出来，
+  /// 表现为封面全是「重试」、章节图报 Could not decompress image。
+  ///
+  /// 设备端 ImageDecoder 兜底也不是所有机型都带 AV1 解码器（实测华为 MRX-W09、
+  /// MuMu 模拟器都返回 null），所以不能只靠兜底。
+  ///
+  /// 唯一在全部设备上都成立的做法：发请求前把 avif / heic 从 Accept 里摘掉，
+  /// 让服务端退回 WebP / JPEG。`image/*` 已经覆盖 webp+jpeg，语义不变。
+  static Map<String, dynamic> stripUndecodableAccept(Object? headers) {
+    final result = <String, dynamic>{};
+    if (headers is Map) {
+      headers.forEach((k, v) => result[k.toString()] = v);
+    }
+    for (final key in result.keys.toList()) {
+      if (key.toLowerCase() != 'accept') continue;
+      final value = result[key];
+      if (value is! String) continue;
+      final lowered = value.toLowerCase();
+      if (!lowered.contains('avif') && !lowered.contains('heic')) continue;
+      final kept = value
+          .split(',')
+          .where((part) {
+            final p = part.toLowerCase();
+            return !p.contains('avif') && !p.contains('heic');
+          })
+          .join(',');
+      result[key] = kept.trim().isEmpty ? '*/*' : kept;
+    }
+    return result;
+  }
+
+  /// 缓存里这份字节该不该丢掉重下？
+  ///
+  /// 只在「格式是协商出来的」时才值得重下：地址本身是 `xxx.jpg?w=285`，服务端
+  /// 按 Accept 给了 AVIF —— 换掉 Accept 再要一次就能拿到 JPEG。
+  ///
+  /// 地址本身就以 `.avif` 结尾的（包子源章节图大量如此）重下还是 AVIF，丢掉
+  /// 缓存只会变成「每翻一次页就重新下载一遍」，比命中缓存解不出来更糟。
+  static bool shouldPurgeUndecodableCache(List<int> data, String url) {
+    if (!isUndecodableImageContainer(data)) return false;
+    final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+    return !path.endsWith('.avif') &&
+        !path.endsWith('.heic') &&
+        !path.endsWith('.heif');
+  }
+
+  /// 判断字节是不是本机解不了的 ISO-BMFF 容器（AVIF / HEIC / HEIF）。
+  ///
+  /// 缓存里可能残留旧版本用 `Accept: image/avif` 拉下来的 AVIF 字节：它们
+  /// 永远解码失败，而「重试」只会把同一份坏字节再读一遍。命中就丢掉重下。
+  static bool isUndecodableImageContainer(List<int> data) {
+    if (data.length < 12) return false;
+    // ISO-BMFF: [4 字节 box size] 'f' 't' 'y' 'p' [4 字节 major brand]
+    if (data[4] != 0x66 ||
+        data[5] != 0x74 ||
+        data[6] != 0x79 ||
+        data[7] != 0x70) {
+      return false;
+    }
+    final brand = String.fromCharCodes(data.sublist(8, 12)).toLowerCase();
+    return brand == 'avif' ||
+        brand == 'avis' ||
+        brand == 'heic' ||
+        brand == 'heix' ||
+        brand == 'heim' ||
+        brand == 'heis' ||
+        brand == 'hevc' ||
+        brand == 'hevx' ||
+        brand == 'mif1' ||
+        brand == 'msf1';
+  }
   static Stream<ImageDownloadProgress> loadThumbnail(
     String url,
     String? sourceKey, [
@@ -27,12 +101,18 @@ abstract class ImageDownloader {
 
     if (cache != null) {
       var data = await cache.readAsBytes();
-      yield ImageDownloadProgress(
-        currentBytes: data.length,
-        totalBytes: data.length,
-        imageBytes: data,
-      );
-      return;
+      // 旧缓存可能是 AVIF/HEIC（旧版 Accept 头协商出来的），本机解不了。
+      // 如果是「协商出来的」就删掉重下；URL 本身就是 .avif 的保留缓存，
+      // 重下也是同一份字节，只会白耗流量。
+      if (!shouldPurgeUndecodableCache(data, effectiveUrl)) {
+        yield ImageDownloadProgress(
+          currentBytes: data.length,
+          totalBytes: data.length,
+          imageBytes: data,
+        );
+        return;
+      }
+      await CacheManager().delete(cacheKey);
     }
 
     var configs = <String, dynamic>{};
@@ -59,7 +139,7 @@ abstract class ImageDownloader {
 
     var dio = AppDio(
       BaseOptions(
-        headers: Map<String, dynamic>.from(configs['headers']),
+        headers: stripUndecodableAccept(configs['headers']),
         method: configs['method'] ?? 'GET',
         responseType: ResponseType.stream,
       ),
@@ -169,12 +249,17 @@ abstract class ImageDownloader {
 
     if (cache != null) {
       var data = await cache.readAsBytes();
-      yield ImageDownloadProgress(
-        currentBytes: data.length,
-        totalBytes: data.length,
-        imageBytes: data,
-      );
-      return;
+      // 旧缓存可能是 AVIF/HEIC（旧版 Accept 头协商出来的），本机解不了。
+      // 留着只会让「重试」反复读到同一份坏字节，直接删掉走网络重下。
+      if (!shouldPurgeUndecodableCache(data, imageKey)) {
+        yield ImageDownloadProgress(
+          currentBytes: data.length,
+          totalBytes: data.length,
+          imageBytes: data,
+        );
+        return;
+      }
+      await CacheManager().delete(cacheKey);
     }
 
     Future<Map<String, dynamic>?> Function()? onLoadFailed;
@@ -210,7 +295,7 @@ abstract class ImageDownloader {
 
         var dio = AppDio(
           BaseOptions(
-            headers: configs['headers'],
+            headers: stripUndecodableAccept(configs['headers']),
             method: configs['method'] ?? 'GET',
             responseType: ResponseType.stream,
           ),

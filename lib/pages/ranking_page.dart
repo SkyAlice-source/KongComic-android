@@ -43,18 +43,20 @@ class _RankingPageState extends State<RankingPage> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: Appbar(title: Text("Ranking".tl)),
-      body: ComicList(
-        key: Key(optionValue),
-        errorLeading: SizedBox(height: topPadding),
-        leadingSliver: buildOptions().sliverPadding(
-          EdgeInsets.only(top: topPadding),
+      body: ThinProgressScope.enabledScope(
+        child: ComicList(
+          key: Key(optionValue),
+          errorLeading: SizedBox(height: topPadding),
+          leadingSliver: buildOptions().sliverPadding(
+            EdgeInsets.only(top: topPadding),
+          ),
+          loadPage: data.rankingData!.load == null
+              ? null
+              : (i) => data.rankingData!.load!(optionValue, i),
+          loadNext: data.rankingData!.loadWithNext == null
+              ? null
+              : (i) => data.rankingData!.loadWithNext!(optionValue, i),
         ),
-        loadPage: data.rankingData!.load == null
-            ? null
-            : (i) => data.rankingData!.load!(optionValue, i),
-        loadNext: data.rankingData!.loadWithNext == null
-            ? null
-            : (i) => data.rankingData!.loadWithNext!(optionValue, i),
       ),
     );
   }
@@ -85,11 +87,14 @@ class _RankingPageState extends State<RankingPage> {
       ),
     );
     return SliverToBoxAdapter(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [...children, const Divider()],
-      ).paddingLeft(8).paddingRight(8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
     );
   }
 }

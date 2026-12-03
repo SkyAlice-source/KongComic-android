@@ -334,6 +334,8 @@ class Settings with ChangeNotifier {
     'showChapterCommentsAtEnd':
         false, // show chapter comments at end of chapter
     'homeBannerFolders': <String>[], // empty = all folders
+    'homeStyle': 'bento', // bento(Clash 仪表盘), classic(原版主页)
+    'readerAlwaysDark': false, // 浅色模式下阅读器画布仍强制纯黑护眼底
     'exitConfirm': true, // 根页面侧滑/系统返回时确认退出（仅 Android 生效）
     'autoBackupEnabled': false, // 自动备份总开关
     'autoBackupInterval': 7, // 自动备份间隔（天），默认 7 天

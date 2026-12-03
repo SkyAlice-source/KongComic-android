@@ -5,11 +5,269 @@ void showMenuX(
   Offset location,
   List<MenuEntry> entries, {
   Size? anchorSize,
+  String? title,
+  bool darkFrosted = false,
 }) {
+  if (App.isMobile) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (ctx) => _KcMenuBottomSheet(
+        entries: entries,
+        title: title,
+        darkFrosted: darkFrosted,
+      ),
+    );
+    return;
+  }
   Navigator.of(
     context,
     rootNavigator: true,
   ).push(_MenuRoute(entries, location, anchorSize));
+}
+
+class _KcMenuBottomSheet extends StatelessWidget {
+  const _KcMenuBottomSheet({
+    required this.entries,
+    this.title,
+    required this.darkFrosted,
+  });
+
+  final List<MenuEntry> entries;
+  final String? title;
+  final bool darkFrosted;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = darkFrosted || cs.brightness == Brightness.dark;
+    final sheetBg = darkFrosted
+        ? kcReaderHudBg.withValues(alpha: 0.94)
+        : (isDark ? cs.surfaceContainerHigh : cs.surface);
+    final cardBg = darkFrosted
+        ? Colors.white.withValues(alpha: 0.08)
+        : cs.surfaceContainerLow;
+    final fg = darkFrosted ? Colors.white : cs.onSurface;
+    final subFg = darkFrosted
+        ? Colors.white.withValues(alpha: 0.65)
+        : cs.onSurfaceVariant;
+    final dividerColor = darkFrosted
+        ? Colors.white.withValues(alpha: 0.10)
+        : kcTonalBorder(context);
+
+    // 按 MenuEntry.divider() 拆成多个 22dp 分组卡片，破坏性或独立操作自然分组。
+    final groups = <List<MenuEntry>>[];
+    var current = <MenuEntry>[];
+    for (final e in entries) {
+      if (e.isDivider) {
+        if (current.isNotEmpty) {
+          groups.add(current);
+          current = <MenuEntry>[];
+        }
+      } else {
+        current.add(e);
+      }
+    }
+    if (current.isNotEmpty) groups.add(current);
+
+    Widget buildRow(MenuEntry entry) {
+      if (entry.child != null) {
+        return InkWell(
+          onTap: () {
+            Navigator.of(context).pop();
+            entry.onCustomTap?.call();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceMd,
+              vertical: kcSpaceSm,
+            ),
+            child: entry.child,
+          ),
+        );
+      }
+      final rowColor = entry.color ?? fg;
+      return InkWell(
+        onTap: () {
+          Navigator.of(context).pop();
+          entry.onClick();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceLg,
+              vertical: kcSpaceMd,
+            ),
+            child: Row(
+              children: [
+                if (entry.icon != null) ...[
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: darkFrosted
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : kcTonalChip(context),
+                      borderRadius: BorderRadius.circular(kcRadius10),
+                    ),
+                    alignment: Alignment.center,
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: rowColor, size: 18),
+                      child: entry.icon!,
+                    ),
+                  ),
+                  const SizedBox(width: kcSpaceMd),
+                ],
+                Expanded(
+                  child: Text(
+                    entry.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w500,
+                      color: rowColor,
+                    ),
+                  ),
+                ),
+                KcIcon(
+                  Symbols.chevron_right_rounded,
+                  size: 18,
+                  color: subFg.withValues(alpha: 0.55),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget content = Container(
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kcSurfaceRadius),
+        ),
+        border: Border(
+          top: BorderSide(color: dividerColor, width: kcHairline),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: kcSpaceSm,
+                    bottom: kcSpaceXs,
+                  ),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: subFg.withValues(alpha: 0.30),
+                      borderRadius: BorderRadius.circular(kcPillRadius),
+                    ),
+                  ),
+                ),
+              ),
+              if (title != null && title!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceXs,
+                    kcSpaceLg,
+                    kcSpaceSm,
+                  ),
+                  child: Text(
+                    title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcSectionTitle,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
+                  ),
+                ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceXs,
+                    kcSpaceLg,
+                    kcSpaceLg,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var g = 0; g < groups.length; g++) ...[
+                        if (g > 0) const SizedBox(height: kcSpaceMd),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(kcRadius22),
+                            border: Border.all(
+                              color: dividerColor,
+                              width: kcHairline,
+                            ),
+                            boxShadow: darkFrosted
+                                ? null
+                                : kcClashCardShadow(context),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < groups[g].length; i++) ...[
+                                  if (i > 0)
+                                    Divider(
+                                      height: 1,
+                                      thickness: kcHairline,
+                                      indent: kcSpaceLg,
+                                      endIndent: kcSpaceLg,
+                                      color: dividerColor,
+                                    ),
+                                  buildRow(groups[g][i]),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (darkFrosted) {
+      content = ClipRRect(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kcSurfaceRadius),
+        ),
+        child: BlurEffect(blurSigma: 18, child: content),
+      );
+    }
+    return content;
+  }
 }
 
 class _MenuRoute<T> extends PopupRoute<T> {

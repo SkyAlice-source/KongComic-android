@@ -87,13 +87,25 @@ class _AppbarState extends State<Appbar> {
     // 静止时就在顶栏下缘留下一条明显色带（浅色白 0.66 叠在 surface#FAF8FF 上偏亮）。
     // 用 scaffoldBackgroundColor 做基色，合成结果正好等于页面底色，滚动时仍可透出内容。
     final base = Theme.of(context).scaffoldBackgroundColor;
+    // 静止（未滚动）时用不透明页面同底色，消除冷灰画布上叠加半透明白造成的色带断层；
+    // 滚动后才启用轻量底线或玻璃态，让顶栏与页面自然融为一体。
+    final atRest = !_scrolledUnder;
     final barTint =
-        widget.backgroundColor ?? base.withValues(alpha: isDark ? 0.54 : 0.66);
-    // 背景完全透明时不套模糊：模糊会把弹窗背后的页面内容糊进标题栏，
-    // 在对话框上表现为一块与内容区色差明显的灰白色块（ContentDialog 即如此）。
+        widget.backgroundColor ??
+        (atRest ? base : base.withValues(alpha: isDark ? 0.80 : 0.88));
     final transparentBackground = barTint.a == 0;
     var content = Container(
-      decoration: BoxDecoration(color: barTint),
+      decoration: BoxDecoration(
+        color: barTint,
+        border: _scrolledUnder && !transparentBackground
+            ? Border(
+                bottom: BorderSide(
+                  color: kcHairlineColor(context),
+                  width: kcHairline,
+                ),
+              )
+            : null,
+      ),
       height: _kAppBarHeight + context.padding.top,
       child: Row(
         children: [
@@ -102,10 +114,7 @@ class _AppbarState extends State<Appbar> {
               Tooltip(
                 message: "Back".tl,
                 child: IconButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowLeft01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
                   onPressed: () => Navigator.maybePop(context),
                 ),
               ),
@@ -126,17 +135,17 @@ class _AppbarState extends State<Appbar> {
         ],
       ).paddingTop(context.padding.top),
     );
-    if (effectiveStyle == AppbarStyle.shadow || transparentBackground) {
+    if (effectiveStyle == AppbarStyle.shadow || transparentBackground || atRest) {
       return Material(
-        // 半透明 tint 只用于玻璃态；实心/透明态一律用解析出的不透明底色，
-        // 避免半透明白叠在面板底色上被提亮成一条色带。
-        color: kcAppbarOpaqueColor(context, widget.backgroundColor),
-        elevation: _scrolledUnder ? 2 : 0,
+        // 去掉 elevation: 2 的 M3 surfaceTint 偏色和生硬阴影，改由上方 0.5dp 细线承接滚动层次。
+        color: atRest && widget.backgroundColor == null
+            ? kcAppbarOpaqueColor(context, null)
+            : kcAppbarOpaqueColor(context, widget.backgroundColor),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         child: content,
       );
     } else {
-      // 真磨砂顶栏：BackdropFilter 模糊背后内容 + 半透明 tint，对齐底栏玻璃质感。
-      // 滚动中降级为纯 tint（省掉每帧模糊），停止后恢复，见 KcGlassActivity。
       return ValueListenableBuilder<bool>(
         valueListenable: KcGlassActivity.scrolling,
         builder: (context, scrolling, _) {
@@ -296,10 +305,7 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
                 ? Tooltip(
                     message: "Back".tl,
                     child: IconButton(
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowLeft01,
-                        size: 18,
-                      ),
+                      icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
                       onPressed: () => Navigator.maybePop(context),
                     ),
                   )
@@ -357,12 +363,26 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         ),
       );
     } else {
+      final scrolled = shrinkOffset > 0 && shadowOnScroll;
       return SizedBox.expand(
         child: Material(
           color: kcAppbarOpaqueColor(context, backgroundColor),
-          elevation: (shrinkOffset == 0 || !shadowOnScroll) ? 0 : 2,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           borderRadius: BorderRadius.circular(radius),
-          child: body,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: scrolled
+                  ? Border(
+                      bottom: BorderSide(
+                        color: kcHairlineColor(context),
+                        width: kcHairline,
+                      ),
+                    )
+                  : null,
+            ),
+            child: body,
+          ),
         ),
       );
     }
@@ -472,12 +492,23 @@ class _AppTabBarState extends State<AppTabBar> {
     _bindController(widget.controller ?? DefaultTabController.of(context));
     initPainter();
     super.didChangeDependencies();
-    var prevIndex = bucket.readState(context) as int?;
+
+    // 首帧前 tabBarKey.currentContext / offsets 都还不存在。此时直接写
+    // _controller.index 会同步触发 onTabChanged -> updateScrollOffset，
+    // 在 `tabBarKey.currentContext!` 处抛空指针。放到首帧后恢复即可。
+    final prevIndex = bucket.readState(context) as int?;
     if (prevIndex != null &&
         prevIndex != _controller.index &&
         prevIndex >= 0 &&
         prevIndex < widget.tabs.length) {
-      _controller.index = prevIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_controllerBound) return;
+        if (prevIndex != _controller.index &&
+            prevIndex >= 0 &&
+            prevIndex < widget.tabs.length) {
+          _controller.index = prevIndex;
+        }
+      });
     }
   }
 
@@ -575,9 +606,17 @@ class _AppTabBarState extends State<AppTabBar> {
   }
 
   void updateScrollOffset(int i) {
+    // 首帧 / dispose 期间 tabBarKey 可能没有挂载，offsets 也可能还没布局完成。
+    // 这里全部改成防御性返回，不能让 TabController 的普通回调把 App 打红屏。
+    final ctx = tabBarKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    final renderObject = ctx.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+    if (i < 0 || i + 1 >= offsets.length) return;
+    if (!scrollController.hasClients) return;
+
     // try to scroll to center the tab
-    final RenderBox tabBarBox =
-        tabBarKey.currentContext!.findRenderObject() as RenderBox;
+    final RenderBox tabBarBox = renderObject;
     final double tabLeft = offsets[i];
     final double tabRight = offsets[i + 1];
     final double tabWidth = tabRight - tabLeft;
@@ -1015,10 +1054,7 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
                   : IconButton(
                       iconSize: 20,
                       tooltip: "Clear".tl,
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 18,
-                      ),
+                      icon: KcIcon(Symbols.close_rounded, size: 18),
                       onPressed: () {
                         editingController.clear();
                         onChanged?.call("");
@@ -1123,10 +1159,7 @@ class _SearchBarState extends State<AppSearchBar> with _SearchBarMixin {
                   : IconButton(
                       iconSize: 20,
                       tooltip: "Clear".tl,
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: 18,
-                      ),
+                      icon: KcIcon(Symbols.close_rounded, size: 18),
                       onPressed: () {
                         _editingController.clear();
                       },

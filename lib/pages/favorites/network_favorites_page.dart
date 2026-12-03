@@ -9,7 +9,7 @@ Widget _withBackToOverview(_FavoritesPageState favPage, Widget child) {
     canPop: false,
     onPopInvokedWithResult: (didPop, result) {
       if (didPop) return;
-      favPage.setFolder(false, null);
+      favPage.setFolder(false, _localAllFolderLabel);
     },
     child: child,
   );
@@ -150,7 +150,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
       leading: Tooltip(
         message: "Favorites".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 18),
+          icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
           onPressed: () => favPage.setFolder(false, null),
         ),
       ),
@@ -172,11 +172,11 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
   /// 网络收藏页工具胶囊条内容（原 SliverAppbar 的 actions 原样迁移）。
   List<Widget> _pillChildren(_FavoritesPageState favPage) {
     return [
-      // 布局切换单图标：与「本地」收藏、历史页同一套（形状即当前布局）。
+      // 本页顶栏隐藏了全局 paneActions，布局切换放工具胶囊首位（右上角区域）。
       const ToolsPillLayoutButton(),
       favPage._toolIconButton(
         context,
-        icon: HugeIcons.strokeRoundedRefresh,
+        icon: Symbols.refresh_rounded,
         tooltip: "Refresh".tl,
         onPressed: () {
           // Force refresh bypassing cache
@@ -186,7 +186,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
       ),
       favPage._toolMoreButton(context, [
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+          icon: KcIcon(Symbols.refresh_rounded, size: 18),
           text: "Convert to local".tl,
           onClick: () {
             importNetworkFolder(widget.data.key, 9999999, null, null);
@@ -231,11 +231,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
         menuBuilder: (comic) {
           return [
             MenuEntry(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedDownload04,
-                size: 18,
-                color: context.colorScheme.onSurfaceVariant,
-              ),
+              icon: KcIcon(Symbols.download_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
               color: context.colorScheme.onSurfaceVariant,
               text: "Download".tl,
               onClick: () {
@@ -262,7 +258,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
               },
             ),
             MenuEntry(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 18),
+              icon: KcIcon(Symbols.delete_rounded, size: 18),
               text: "Remove".tl,
               onClick: () async {
                 var res = await _deleteComic(
@@ -367,7 +363,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
       leading: Tooltip(
         message: "Favorites".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 18),
+          icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
           onPressed: () => favPage.setFolder(false, null),
         ),
       ),
@@ -473,10 +469,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text("Create a folder".tl),
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedAddCircle,
-                          size: 18,
-                        ),
+                        KcIcon(Symbols.add_circle_rounded, size: 18),
                       ],
                     ),
                     onPressed: () {
@@ -535,11 +528,7 @@ class _FolderTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(kcSpaceLg, 10, kcSpaceLg, 10),
           child: Row(
             children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedFolder01,
-                size: 20,
-                color: scheme.onSurfaceVariant,
-              ),
+              KcIcon(Symbols.folder_rounded, size: 20, color: scheme.onSurfaceVariant),
               const SizedBox(width: kcSpaceMd),
               Expanded(
                 child: Text(
@@ -555,19 +544,11 @@ class _FolderTile extends StatelessWidget {
               if (deleteFolder != null)
                 IconButton(
                   tooltip: "Delete".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedDelete01,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  icon: KcIcon(Symbols.delete_rounded, size: 18, color: scheme.onSurfaceVariant),
                   onPressed: () => onDeleteFolder(context),
                 )
               else
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowRight01,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                ),
+                KcIcon(Symbols.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
             ],
           ),
         ),
@@ -717,7 +698,7 @@ class _FavoriteFolder extends StatelessWidget {
             MenuButton(
               entries: [
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+                  icon: KcIcon(Symbols.refresh_rounded, size: 18),
                   text: "Convert to local".tl,
                   onClick: () {
                     importNetworkFolder(data.key, 9999999, title, folderID);
@@ -737,11 +718,7 @@ class _FavoriteFolder extends StatelessWidget {
         menuBuilder: (comic) {
           return [
             MenuEntry(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedDownload04,
-                size: 18,
-                color: context.colorScheme.onSurfaceVariant,
-              ),
+              icon: KcIcon(Symbols.download_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
               color: context.colorScheme.onSurfaceVariant,
               text: "Download".tl,
               onClick: () {
@@ -768,7 +745,7 @@ class _FavoriteFolder extends StatelessWidget {
               },
             ),
             MenuEntry(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 18),
+              icon: KcIcon(Symbols.delete_rounded, size: 18),
               text: "Remove".tl,
               onClick: () async {
                 var res = await _deleteComic(

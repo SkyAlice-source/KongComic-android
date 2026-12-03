@@ -18,7 +18,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
 
   // 底栏内容高度：原先 125dp，但实际内容（两行 40dp 按钮）只有 ~88dp，
   // 多出的空白让整条工具栏显得又高又空、压缩阅读区。收紧到 100dp。
-  static const kBottomBarHeight = 100.0;
+  static const kBottomBarHeight = 108.0;
 
   // 横屏时竖向空间本来就紧张，底栏再吃掉 100dp 会让漫画只剩窄窄一条。
   // 横屏改为单行（翻章按钮 + 进度条 + 功能按钮横排），高度压到 56dp。
@@ -211,125 +211,183 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           if (!isOnChapterCommentsPage) buildStatusInfo(),
         ],
         AnimatedPositioned(
-          duration: AppAnimations.duration(const Duration(milliseconds: 180)),
-          top: _isOpen ? 0 : -(topBarHeight + context.padding.top),
+          duration: kcReduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          top: _isOpen ? 0 : -(topBarHeight + context.padding.top + kcSpaceLg),
           left: 0,
           right: 0,
-          // 不传 height：顶栏高度必须由内容决定，否则放大系统字号后
-          // 「书名 + 章节副标题」两行会撑破固定高度而被裁（见 topBarHeight）。
-          child: buildTop(),
+          child: IgnorePointer(
+            ignoring: !_isOpen,
+            child: AnimatedOpacity(
+              opacity: _isOpen ? 1.0 : 0.0,
+              duration: kcReduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: buildTop(),
+            ),
+          ),
         ),
         AnimatedPositioned(
-          duration: AppAnimations.duration(const Duration(milliseconds: 180)),
+          duration: kcReduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
           bottom: _isOpen
               ? 0
-              : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
+              : -(bottomBarHeight +
+                    MediaQuery.of(context).padding.bottom +
+                    kcSpaceLg),
           left: 0,
           right: 0,
-          child: buildBottom(),
+          child: IgnorePointer(
+            ignoring: !_isOpen,
+            child: AnimatedOpacity(
+              opacity: _isOpen ? 1.0 : 0.0,
+              duration: kcReduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: buildBottom(),
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  /// 阅读器暗色半透明毛玻璃浮岛 HUD 主题：无论背后漫画是纯白还是纯黑，
+  /// 深炭半透明毛玻璃 + 纯白文字/图标都保持高可读性，不再用不透明白条硬切画面。
+  ThemeData _hudDarkTheme(BuildContext context) {
+    final base = ThemeData.dark(useMaterial3: true);
+    return base.copyWith(
+      colorScheme: base.colorScheme.copyWith(
+        primary: kcAccentColor(context),
+        onPrimary: kcOnAccentColor,
+        onSurface: Colors.white,
+        onSurfaceVariant: Colors.white.withValues(alpha: 0.78),
+        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+      ),
+      iconTheme: const IconThemeData(color: Colors.white),
     );
   }
 
   Widget buildTop() {
     final epName = _currentEpName;
 
-    // 阅读器不做玻璃 —— 全站唯一一处刻意「不合群」的界面。
-    //
-    // 玻璃质感依赖一个稳定的底：导航栏背后是列表和封面，颜色分布可预期，
-    // 6% 的透光只加一层氛围。阅读器背后是任意黑白漫画页：同一块蒙层在白页
-    // 上是「一层雾」，压到黑底网点页上又变成「一层灰膜」，同一条顶栏会随翻页
-    // 不停变色，书名/章节名的对比度也跟着飘。0.6 时页码和标题直接糊进画面；
-    // 即使提到 0.94，纯黑页边缘仍能透出 8 级灰差。
-    //
-    // 所以这里 `blurSigma: 0` + 实心 surface：换成一块边界明确、对比恒定的
-    // 界面层，同时省掉整帧 BackdropFilter 的开销。
-    return BlurEffect(
-      blurSigma: 0,
-      child: Container(
-        padding: EdgeInsets.only(top: context.padding.top),
-        decoration: BoxDecoration(
-          color: context.colorScheme.surface,
-          border: Border(
-            bottom: BorderSide(
-              color: context.colorScheme.outlineVariant,
-              width: 0.5,
+    // 统一为贴顶通栏暗色毛玻璃一体化顶栏（与全 App 顶栏、封面查看器、
+    // 图片查看器保持同一视觉语言，避免顶部菜单在「悬浮」与「一体化」间分裂）。
+    return Theme(
+      data: _hudDarkTheme(context),
+      child: ClipRect(
+        child: BlurEffect(
+          blurSigma: 18,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              kcSpaceXs + context.padding.left,
+              context.padding.top + kcSpaceXs,
+              kcSpaceXs + context.padding.right,
+              kcSpaceXs,
             ),
-          ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: context.padding.left,
-            right: context.padding.right,
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: 8),
-              const BackButton(),
-              const SizedBox(width: 8),
-              Expanded(
-                child: epName == null
-                    ? Text(
-                        context.reader.widget.name,
-                        style: TextStyle(fontSize: kcSectionTitle),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            context.reader.widget.name,
-                            style: TextStyle(fontSize: kcSubtitle),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+            decoration: BoxDecoration(
+              color: kcReaderHudBg.withValues(alpha: 0.84),
+              border: Border(
+                bottom: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: kcHairline,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: "Back".tl,
+                  icon: const KcIcon(
+                    Symbols.chevron_left_rounded,
+                    size: 22,
+                    color: Colors.white,
+                  ),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+                const SizedBox(width: 2),
+                Expanded(
+                  child: epName == null
+                      ? Text(
+                          context.reader.widget.name,
+                          style: const TextStyle(
+                            fontSize: kcSectionTitle,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
                           ),
-                          Text(
-                            epName,
-                            style: TextStyle(fontSize: kcCaption),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              context.reader.widget.name,
+                              style: const TextStyle(
+                                fontSize: kcSubtitle,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              epName,
+                              style: TextStyle(
+                                fontSize: kcCaption,
+                                color: Colors.white.withValues(alpha: 0.72),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                ),
+                const SizedBox(width: 4),
+                if (shouldShowChapterComments())
+                  Tooltip(
+                    message: "Chapter Comments".tl,
+                    child: IconButton(
+                      icon: KcIcon(
+                        Symbols.chat_bubble_rounded,
+                        size: 20,
+                        color: Colors.white,
                       ),
-              ),
-              const SizedBox(width: 8),
-              if (shouldShowChapterComments())
-                Tooltip(
-                  message: "Chapter Comments".tl,
-                  child: IconButton(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedComment01,
-                      size: 20,
+                      onPressed: openChapterComments,
                     ),
-                    onPressed: openChapterComments,
                   ),
-                ),
-              if (context.reader.widget.forCoverSelection)
-                Tooltip(
-                  message: "Set as Cover".tl,
-                  child: IconButton(
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedImage02,
-                      size: 20,
+                if (context.reader.widget.forCoverSelection)
+                  Tooltip(
+                    message: "Set as Cover".tl,
+                    child: IconButton(
+                      icon: KcIcon(
+                        Symbols.photo_library_rounded,
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                      onPressed: pickPageForCover,
                     ),
-                    onPressed: pickPageForCover,
+                  ),
+                Tooltip(
+                  message: "Settings".tl,
+                  child: IconButton(
+                    icon: KcIcon(
+                      Symbols.settings_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                    onPressed: openSetting,
                   ),
                 ),
-              Tooltip(
-                message: "Settings".tl,
-                child: IconButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedSettings01,
-                    size: 20,
-                  ),
-                  onPressed: openSetting,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -557,77 +615,439 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     );
   }
 
-  /// 低频操作收进"更多"溢出菜单，底栏只保留常用 4 项。
+  /// 低频操作收进暗色毛玻璃底部面板，避免原生浅色 PopupMenu 在暗色阅读器上闪白。
+  void _openMoreSheet() {
+    _showReaderDarkSheet((sheetCtx) {
+      final autoOn = context.reader.autoPageTurningTimer != null;
+      Widget tile({
+        required IconData icon,
+        required String label,
+        Color? iconColor,
+        VoidCallback? onTap,
+      }) {
+        return Material(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(kcRadius16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              Navigator.of(sheetCtx).pop();
+              onTap?.call();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceLg,
+                  vertical: kcSpaceMd,
+                ),
+                child: Row(
+                  children: [
+                    KcIcon(
+                      icon,
+                      size: 20,
+                      color: iconColor ?? Colors.white.withValues(alpha: 0.88),
+                    ),
+                    const SizedBox(width: kcSpaceMd),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    KcIcon(
+                      Symbols.chevron_right_rounded,
+                      size: 18,
+                      color: Colors.white.withValues(alpha: 0.45),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceSm,
+          kcSpaceLg,
+          kcSpaceLg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "More".tl,
+              style: const TextStyle(
+                fontSize: kcSectionTitle,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: kcSpaceMd),
+            if (App.isAndroid) ...[
+              tile(
+                icon: rotation == null
+                    ? Symbols.rotate_right_rounded
+                    : Symbols.screen_lock_portrait_rounded,
+                label: rotation == null
+                    ? "Screen Rotation".tl
+                    : rotation == false
+                    ? "Locked: Portrait".tl
+                    : "Locked: Landscape".tl,
+                onTap: _toggleRotation,
+              ),
+              const SizedBox(height: kcSpaceSm),
+            ],
+            tile(
+              icon: Symbols.timer_rounded,
+              iconColor: autoOn ? kcStatusColor(context, ok: true) : null,
+              label: autoOn
+                  ? "${"Auto Page Turning".tl} (${"On".tl})"
+                  : "Auto Page Turning".tl,
+              onTap: _toggleAutoPage,
+            ),
+            if (App.isDesktop) ...[
+              const SizedBox(height: kcSpaceSm),
+              tile(
+                icon: Symbols.fullscreen_rounded,
+                label: "${"Full Screen".tl}(F12)",
+                onTap: () => context.reader.fullscreen(),
+              ),
+            ],
+            const SizedBox(height: kcSpaceSm),
+            tile(
+              icon: Symbols.tune_rounded,
+              label: "Quick Settings".tl,
+              onTap: openSetting,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
   Widget _buildMoreMenu() {
     return Tooltip(
       message: "More".tl,
-      child: PopupMenuButton<String>(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedMoreHorizontal, size: 24),
-        onSelected: (v) {
-          switch (v) {
-            case 'rotate':
-              _toggleRotation();
-            case 'autopage':
-              _toggleAutoPage();
-            case 'fullscreen':
-              context.reader.fullscreen();
+      child: IconButton(
+        icon: KcIcon(Symbols.more_horiz_rounded, size: 24),
+        onPressed: _openMoreSheet,
+      ),
+    );
+  }
+
+  /// 专属暗色「显示」底部面板：纯黑阅读画布开关 + 阅读模式 4 卡片一键切换。
+  void _openDisplaySheet() {
+    final reader = context.reader;
+    _showReaderDarkSheet((sheetCtx) {
+      return StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final currentMode = reader.mode;
+          final alwaysDark = appdata.settings['readerAlwaysDark'] == true;
+          // 每屏图片数按朝向分开存（横屏 ...ForLandscape / 竖屏 ...ForPortrait），
+          // 这张卡必须读写「当前朝向」那个键。否则横屏下点「双页」只会写进竖屏的
+          // 值：卡片变红、画面仍是单页 —— 平板横屏（看漫最常用姿势）等于失效。
+          final picsKey = MediaQuery.of(ctx).orientation == Orientation.landscape
+              ? 'readerScreenPicNumberForLandscape'
+              : 'readerScreenPicNumberForPortrait';
+          final pics = (appdata.settings.getReaderSetting(
+                reader.cid,
+                reader.type.sourceKey,
+                picsKey,
+              ) as num?)
+              ?.toInt() ??
+              1;
+          final isDual =
+              currentMode == ReaderMode.galleryRightToLeft && pics >= 2;
+
+          void writeScoped(String key, dynamic val) {
+            if (appdata.settings.isComicSpecificSettingsEnabled(
+              reader.cid,
+              reader.type.sourceKey,
+            )) {
+              appdata.settings.setReaderSetting(
+                reader.cid,
+                reader.type.sourceKey,
+                key,
+                val,
+              );
+            } else if (appdata.settings.isDeviceSpecificSettingsEnabled()) {
+              appdata.settings.setDeviceReaderSetting(key, val);
+            } else {
+              appdata.settings[key] = val;
+            }
           }
-        },
-        itemBuilder: (_) => [
-          if (App.isAndroid)
-            PopupMenuItem(
-              value: 'rotate',
-              child: Row(
-                children: [
-                  HugeIcon(
-                    icon: rotation == null
-                        ? HugeIcons.strokeRoundedRotate01
-                        : HugeIcons.strokeRoundedPhoneLock,
-                    size: 20,
+
+          void pickMode(String modeKey, {int? pics}) {
+            HapticFeedback.selectionClick();
+            writeScoped('readerMode', modeKey);
+            if (pics != null) {
+              writeScoped(picsKey, pics);
+            }
+            appdata.saveData();
+            reader.mode = ReaderMode.fromKey(modeKey);
+            reader.update();
+            setSheetState(() {});
+          }
+
+          Widget modeCard({
+            required String label,
+            required IconData icon,
+            required bool active,
+            required VoidCallback onTap,
+          }) {
+            return Expanded(
+              child: KcPressScale(
+                pressedScale: 0.96,
+                child: Material(
+                  color: active
+                      ? kcAccentColor(ctx).withValues(alpha: 0.24)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: kcSpaceMd,
+                        horizontal: kcSpaceXs,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(kcRadius16),
+                        border: Border.all(
+                          color: active
+                              ? kcBrandAdaptive(ctx)
+                              : Colors.white.withValues(alpha: 0.10),
+                          width: active ? 1.2 : kcHairline,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          KcIcon(
+                            icon,
+                            size: 20,
+                            color: active
+                                ? kcBrandAdaptive(ctx)
+                                : Colors.white.withValues(alpha: 0.85),
+                            filled: active,
+                          ),
+                          const SizedBox(height: kcSpace6),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              fontWeight: active
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: active
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    rotation == null
-                        ? "Screen Rotation".tl
-                        : rotation == false
-                        ? "Locked: Portrait".tl
-                        : "Locked: Landscape".tl,
-                  ),
-                ],
-              ),
-            ),
-          PopupMenuItem(
-            value: 'autopage',
-            child: Row(
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedTimer01,
-                  size: 20,
-                  color: context.reader.autoPageTurningTimer != null
-                      ? kcStatusColor(context, ok: true)
-                      : null,
                 ),
-                const SizedBox(width: 12),
+              ),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceSm,
+              kcSpaceLg,
+              kcSpaceLg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  context.reader.autoPageTurningTimer != null
-                      ? "${"Auto Page Turning".tl} (${"On".tl})"
-                      : "Auto Page Turning".tl,
+                  "Display".tl,
+                  style: const TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: kcSpaceMd),
+                Row(
+                  spacing: kcSpaceSm,
+                  children: [
+                    modeCard(
+                      label: "Webtoon".tl,
+                      icon: Symbols.auto_stories_rounded,
+                      active: currentMode == ReaderMode.continuousTopToBottom,
+                      onTap: () =>
+                          pickMode('continuousTopToBottom', pics: 1),
+                    ),
+                    modeCard(
+                      label: "L → R".tl,
+                      icon: Symbols.chevron_right_rounded,
+                      active: currentMode == ReaderMode.galleryLeftToRight,
+                      onTap: () =>
+                          pickMode('galleryLeftToRight', pics: 1),
+                    ),
+                    modeCard(
+                      label: "R → L".tl,
+                      icon: Symbols.chevron_left_rounded,
+                      active:
+                          currentMode == ReaderMode.galleryRightToLeft &&
+                          !isDual,
+                      onTap: () =>
+                          pickMode('galleryRightToLeft', pics: 1),
+                    ),
+                    modeCard(
+                      label: "Dual".tl,
+                      icon: Symbols.menu_book_rounded,
+                      active: isDual,
+                      onTap: () =>
+                          pickMode('galleryRightToLeft', pics: 2),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: kcSpaceMd),
+                Material(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      appdata.settings['readerAlwaysDark'] = !alwaysDark;
+                      appdata.saveData();
+                      reader.update();
+                      setSheetState(() {});
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kcMinTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                          vertical: kcSpaceMd,
+                        ),
+                        child: Row(
+                          children: [
+                            const KcIcon(
+                              Symbols.dark_mode_rounded,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: kcSpaceMd),
+                            Expanded(
+                              child: Text(
+                                "Always dark reader background".tl,
+                                style: const TextStyle(
+                                  fontSize: kcBody,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            KcSwitch(
+                              value: alwaysDark,
+                              semanticLabel:
+                                  "Always dark reader background".tl,
+                              onChanged: (v) {
+                                appdata.settings['readerAlwaysDark'] = v;
+                                appdata.saveData();
+                                reader.update();
+                                setSheetState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  /// 合并「保存图片 / 选图分享 / 设为封面」为一个暗色底部操作面板。
+  void _openShareActionsSheet() {
+    showMenuX(
+      context,
+      Offset.zero,
+      [
+        MenuEntry(
+          icon: const KcIcon(Symbols.download_rounded, size: 18),
+          text: "Save Image".tl,
+          onClick: saveCurrentImage,
+        ),
+        MenuEntry(
+          icon: const KcIcon(Symbols.share_rounded, size: 18),
+          text: "Share".tl,
+          onClick: share,
+        ),
+        MenuEntry(
+          icon: const KcIcon(Symbols.photo_library_rounded, size: 18),
+          text: "Set as Cover".tl,
+          onClick: setAsCover,
+        ),
+      ],
+      title: "Share".tl,
+      darkFrosted: true,
+    );
+  }
+
+  Widget _buildLabeledHudButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+  }) {
+    final fg = active
+        ? kcBrandAdaptive(context)
+        : Colors.white.withValues(alpha: 0.88);
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(kcCardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                KcIcon(icon, size: 21, color: fg, filled: active),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: kcFont11,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: fg,
+                    height: 1.15,
+                  ),
                 ),
               ],
             ),
           ),
-          if (App.isDesktop)
-            PopupMenuItem(
-              value: 'fullscreen',
-              child: Row(
-                children: [
-                  HugeIcon(icon: HugeIcons.strokeRoundedFullScreen, size: 20),
-                  const SizedBox(width: 12),
-                  Text("${"Full Screen".tl}(F12)"),
-                ],
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -640,48 +1060,74 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
       text = "P$displayPage";
     }
 
-    final buttons = [
-      Tooltip(
-        message: isLiked() ? "Favorited".tl : "Collect the image".tl,
-        child: IconButton(
-          // 已收藏用 Material 实心红心，与漫画详情页收藏按钮
-          // (comic_details_page/comic_page.dart 的 activeIcon) 保持一致的视觉语言。
-          icon: isLiked()
-              ? Icon(Icons.favorite, size: 24, color: kcBrandAdaptive(context))
-              : HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 24),
-          onPressed: addImageFavorite,
-          style: isLiked()
-              ? IconButton.styleFrom(
-                  backgroundColor: kcBrandAdaptive(
-                    context,
-                  ).withValues(alpha: 0.12),
-                )
-              : null,
-        ),
-      ),
+    final landscapeButtons = [
       if (context.reader.widget.chapters != null)
         Tooltip(
           message: "Chapters".tl,
           child: IconButton(
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 24),
+            icon: const KcIcon(Symbols.book_2_rounded, size: 22),
             onPressed: openChapterDrawer,
           ),
         ),
       Tooltip(
-        message: "Save Image".tl,
+        message: "Display".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 24),
-          onPressed: saveCurrentImage,
+          icon: const KcIcon(Symbols.brightness_6_rounded, size: 22),
+          onPressed: _openDisplaySheet,
+        ),
+      ),
+      Tooltip(
+        message: isLiked() ? "Favorited".tl : "Collect the image".tl,
+        child: IconButton(
+          icon: isLiked()
+              ? KcIcon(
+                  Symbols.favorite_rounded,
+                  size: 22,
+                  filled: true,
+                  color: kcBrandAdaptive(context),
+                )
+              : const KcIcon(Symbols.favorite_rounded, size: 22),
+          onPressed: addImageFavorite,
         ),
       ),
       Tooltip(
         message: "Share".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedShare01, size: 24),
-          onPressed: share,
+          icon: const KcIcon(Symbols.ios_share_rounded, size: 22),
+          onPressed: _openShareActionsSheet,
         ),
       ),
       _buildMoreMenu(),
+    ];
+
+    final portraitButtons = [
+      if (context.reader.widget.chapters != null)
+        _buildLabeledHudButton(
+          icon: Symbols.book_2_rounded,
+          label: "Chapters".tl,
+          onTap: openChapterDrawer,
+        ),
+      _buildLabeledHudButton(
+        icon: Symbols.brightness_6_rounded,
+        label: "Display".tl,
+        onTap: _openDisplaySheet,
+      ),
+      _buildLabeledHudButton(
+        icon: Symbols.favorite_rounded,
+        label: "Favorite".tl,
+        active: isLiked(),
+        onTap: addImageFavorite,
+      ),
+      _buildLabeledHudButton(
+        icon: Symbols.ios_share_rounded,
+        label: "Share".tl,
+        onTap: _openShareActionsSheet,
+      ),
+      _buildLabeledHudButton(
+        icon: Symbols.tune_rounded,
+        label: "More".tl,
+        onTap: _openMoreSheet,
+      ),
     ];
 
     // 单页章节时进度条不渲染（max-min<=0），页码胶囊顶上，避免信息丢失。
@@ -690,7 +1136,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     Widget child = SizedBox(
       height: bottomBarHeight,
       child: _isLandscape
-          ? _buildLandscapeBar(buttons, text)
+          ? _buildLandscapeBar(landscapeButtons, text)
           : Column(
               children: [
                 SizedBox(
@@ -705,24 +1151,16 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                     ],
                   ),
                 ),
-                // 功能键行：进度条已写明「章节名 · 页码」，此处不再重复页码胶囊，
-                // 5 个键均分整行，图标 24dp、点击区 48dp。
                 Expanded(
                   child: showPageChip
                       ? Row(
                           children: [
-                            _buildPageChip(text).paddingLeft(16),
-                            const Spacer(),
-                            for (var button in buttons) _bottomAction(button),
-                            const SizedBox(width: 8),
+                            _buildPageChip(text).paddingLeft(12),
+                            const SizedBox(width: 4),
+                            ...portraitButtons,
                           ],
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            for (var button in buttons) _bottomAction(button),
-                          ],
-                        ),
+                      : Row(children: portraitButtons),
                 ),
               ],
             ),
@@ -730,38 +1168,49 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
 
     // 与顶栏同一块实心 surface：底栏承载进度条、页码胶囊和 6 个功能键，背景
     // 必须是稳定底，否则漫画网点会从按钮缝隙里透出来（0.6 玻璃版实测很脏）。
-    return BlurEffect(
-      blurSigma: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colorScheme.surface,
-          border: Border(
-            top: BorderSide(
-              color: context.colorScheme.outlineVariant,
-              width: 0.5,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        kcSpaceMd + context.padding.left,
+        0,
+        kcSpaceMd + context.padding.right,
+        context.padding.bottom + kcSpaceSm,
+      ),
+      child: Theme(
+        data: _hudDarkTheme(context),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.30),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(kcRadius24),
+            child: BlurEffect(
+              blurSigma: 18,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: kcReaderHudBg.withValues(alpha: 0.80),
+                  borderRadius: BorderRadius.circular(kcRadius24),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    width: kcHairline,
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceXs,
+                  vertical: kcSpaceXs,
+                ),
+                child: child,
+              ),
             ),
           ),
         ),
-        padding: EdgeInsets.only(bottom: context.padding.bottom),
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: context.padding.left,
-            right: context.padding.right,
-          ),
-          child: child,
-        ),
       ),
-    );
-  }
-
-  /// 功能键外壳：底栏本身不是 Material，不套一层的话 IconButton 的水波纹会画到
-  /// 底色下面（完全看不见）。裁成圆形，和左右翻章按钮的观感一致。
-  Widget _bottomAction(Widget button) {
-    return Material(
-      color: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: const CircleBorder(),
-      child: button,
     );
   }
 
@@ -785,12 +1234,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           }
         }
       },
-      icon: HugeIcon(
-        icon: forward
-            ? HugeIcons.strokeRoundedForward01
-            : HugeIcons.strokeRoundedBackward01,
-        size: 22,
-      ),
+      icon: KcIcon(forward
+            ? Symbols.skip_next_rounded
+            : Symbols.skip_previous_rounded, size: 22),
     );
   }
 
@@ -966,12 +1412,179 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     }
   }
 
+  Future<T?> _showReaderDarkSheet<T>(
+    WidgetBuilder builder, {
+    double? heightFraction,
+    bool contentSized = false,
+  }) {
+    final baseTheme = ThemeData.dark(useMaterial3: true);
+    final darkSheetTheme = baseTheme.copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
+      popupMenuTheme: PopupMenuThemeData(
+        color: kcReaderHudBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          side: BorderSide(
+            color: Colors.white.withValues(alpha: 0.14),
+            width: kcHairline,
+          ),
+        ),
+      ),
+      colorScheme: baseTheme.colorScheme.copyWith(
+        primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
+        surface: kcReaderHudBg,
+        surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
+        surfaceContainer: kcReaderHudBg,
+        surfaceContainerHigh: kcReaderHudBg,
+        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+        onSurface: Colors.white,
+        onSurfaceVariant: Colors.white.withValues(alpha: 0.74),
+      ),
+    );
+    // 高面板（章节 / 显示设置等）= 居中弹窗，不再用底部浮层。
+    //
+    // 这类面板内部就是一条长列表，而 showModalBottomSheet 自带的「下拉关闭」
+    // 纵向拖拽识别器和列表滚动天然抢手势：之前试过 enableDrag: false +
+    // 强制可拖拽 physics，真机上（MuMu / 三星）章节列表依然划不动，说明
+    // 手势链路上还有别的环节在吞事件。DialogRoute 天生没有下拉关闭，列表
+    // 滚动只走自己的 physics，可以从根上绕开；顺带让它们和下载选章、阅读
+    // 设置这些既有居中面板统一成同一套视觉。
+    if (heightFraction != null) {
+      return showDialog<T>(
+        context: context,
+        barrierColor: Colors.black54,
+        builder: (ctx) {
+          final mq = MediaQuery.of(ctx);
+          // 四周留白：不能吃满屏高，否则圆角卡片又变回「整页」。
+          final maxH = math.max(
+            220.0,
+            mq.size.height - mq.padding.vertical - 64,
+          );
+          final targetH = (mq.size.height * heightFraction).clamp(220.0, maxH);
+          // contentSized：高度跟着内容走（章节面板只有 6 话时不该撑满 72%
+          // 屏高、把下半张卡片留成一片空白）。其余面板（阅读设置、章节评论、
+          // 加载中）内部是长列表或居中态，固定高度才对。
+          final panel = MediaQuery.removePadding(
+            context: ctx,
+            removeTop: true,
+            child: Theme(
+              data: darkSheetTheme,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(kcSurfaceRadius),
+                child: BlurEffect(
+                  blurSigma: 18,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: kcReaderHudBg.withValues(alpha: 0.94),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        width: kcHairline,
+                      ),
+                    ),
+                    child: builder(ctx),
+                  ),
+                ),
+              ),
+            ),
+          );
+          return Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.min(560.0, mq.size.width - 48),
+                maxHeight: targetH,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                // 固定高度 vs 只给上限：后者交给子级自己决定高度。
+                height: contentSized ? null : targetH,
+                child: panel,
+              ),
+            ),
+          );
+        },
+      );
+    }
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      // 走到这里的只有矮面板（几个动作项），没有内部长列表，下拉关闭是
+      // 加分项而不是冲突项，保留。
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (ctx) {
+        // 底部弹窗并非贴顶全屏页，必须移除顶部状态栏 padding，否则内部的
+        // SliverAppbar / Appbar / 章节列表顶部会空出一整块状态栏高度的断层。
+        final content = MediaQuery.removePadding(
+          context: ctx,
+          removeTop: true,
+          child: Theme(
+            data: darkSheetTheme,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(kcSurfaceRadius),
+              ),
+              child: BlurEffect(
+                blurSigma: 18,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: kcReaderHudBg.withValues(alpha: 0.92),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(kcSurfaceRadius),
+                    ),
+                    border: Border(
+                      top: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        width: kcHairline,
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: kcSpaceSm,
+                          bottom: kcSpaceXs,
+                        ),
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(kcPillRadius),
+                          ),
+                        ),
+                      ),
+                      builder(ctx),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
+        return Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: SafeArea(top: false, child: content),
+        );
+      },
+    );
+  }
+
   void openChapterDrawer() {
-    showCenteredPanel(
-      context,
-      context.reader.widget.chapters!.isGrouped
+    // 分组视图内部是 TabBarView，必须有确定高度才能布局；未分组是普通列表，
+    // 让高度跟着章节数走，短章节表不再留半张空白卡片。长列表同样保持撑满
+    // （收缩要用 shrinkWrap，那会废掉懒加载，几百章时打开面板会卡）。
+    final chapters = context.reader.widget.chapters!;
+    final grouped = chapters.isGrouped;
+    _showReaderDarkSheet(
+      (_) => grouped
           ? _GroupedChaptersView(context.reader)
           : _ChaptersView(context.reader),
+      heightFraction: 0.72,
+      contentSized: !grouped && chapters.length <= _kChapterPanelShrinkLimit,
     );
   }
 
@@ -1000,6 +1613,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
         page: imageIndex + 1,
       ),
       originalExt: originalExt,
+      darkFrosted: true,
     );
     if (choice == null) {
       return;
@@ -1179,13 +1793,286 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
   }
 
   void openSetting() {
-    showCenteredPanel(
-      context,
-      ReaderSettings(
+    final reader = context.reader;
+    _showReaderDarkSheet((sheetCtx) {
+      return StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final currentMode = reader.mode;
+          final autoTurn = reader.autoPageTurningTimer != null;
+          final intervalRaw = appdata.settings.getReaderSetting(
+            reader.cid,
+            reader.type.sourceKey,
+            'autoPageTurningInterval',
+          );
+          final interval = (intervalRaw is num ? intervalRaw.toDouble() : 5.0)
+              .clamp(1.0, 20.0);
+          // 每屏图片数按朝向分开存，模式卡片必须读写「当前朝向」那个键，
+          // 否则横屏下点「双页」只会改到竖屏的值（按钮变红、画面仍单页）。
+          final picsKey = MediaQuery.of(ctx).orientation == Orientation.landscape
+              ? 'readerScreenPicNumberForLandscape'
+              : 'readerScreenPicNumberForPortrait';
+          final pics = (appdata.settings.getReaderSetting(
+                reader.cid,
+                reader.type.sourceKey,
+                picsKey,
+              ) as num?)
+              ?.toInt() ??
+              1;
+          final isDual =
+              currentMode == ReaderMode.galleryRightToLeft && pics >= 2;
+
+          void writeScoped(String key, dynamic val) {
+            if (appdata.settings.isComicSpecificSettingsEnabled(
+              reader.cid,
+              reader.type.sourceKey,
+            )) {
+              appdata.settings.setReaderSetting(
+                reader.cid,
+                reader.type.sourceKey,
+                key,
+                val,
+              );
+            } else if (appdata.settings.isDeviceSpecificSettingsEnabled()) {
+              appdata.settings.setDeviceReaderSetting(key, val);
+            } else {
+              appdata.settings[key] = val;
+            }
+          }
+
+          void pickMode(String modeKey, {int? pics}) {
+            HapticFeedback.selectionClick();
+            writeScoped('readerMode', modeKey);
+            if (pics != null) {
+              writeScoped(picsKey, pics);
+            }
+            appdata.saveData();
+            reader.mode = ReaderMode.fromKey(modeKey);
+            reader.update();
+            setSheetState(() {});
+          }
+
+          Widget modeCard({
+            required String label,
+            required IconData icon,
+            required bool active,
+            required VoidCallback onTap,
+          }) {
+            return Expanded(
+              child: KcPressScale(
+                pressedScale: 0.96,
+                child: Material(
+                  color: active
+                      ? kcAccentColor(ctx).withValues(alpha: 0.24)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: kcSpaceMd,
+                        horizontal: kcSpaceXs,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(kcRadius16),
+                        border: Border.all(
+                          color: active
+                              ? kcBrandAdaptive(ctx)
+                              : Colors.white.withValues(alpha: 0.10),
+                          width: active ? 1.2 : kcHairline,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          KcIcon(
+                            icon,
+                            size: 20,
+                            color: active
+                                ? kcBrandAdaptive(ctx)
+                                : Colors.white.withValues(alpha: 0.85),
+                            filled: active,
+                          ),
+                          const SizedBox(height: kcSpace6),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              fontWeight: active
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: active
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceSm,
+              kcSpaceLg,
+              kcSpaceLg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Quick Settings".tl,
+                  style: const TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: kcSpaceMd),
+                Row(
+                  spacing: kcSpaceSm,
+                  children: [
+                    modeCard(
+                      label: "Webtoon".tl,
+                      icon: Symbols.auto_stories_rounded,
+                      active: currentMode == ReaderMode.continuousTopToBottom,
+                      onTap: () => pickMode('continuousTopToBottom', pics: 1),
+                    ),
+                    modeCard(
+                      label: "L → R".tl,
+                      icon: Symbols.chevron_right_rounded,
+                      active: currentMode == ReaderMode.galleryLeftToRight,
+                      onTap: () => pickMode('galleryLeftToRight', pics: 1),
+                    ),
+                    modeCard(
+                      label: "R → L".tl,
+                      icon: Symbols.chevron_left_rounded,
+                      active: currentMode == ReaderMode.galleryRightToLeft && !isDual,
+                      onTap: () => pickMode('galleryRightToLeft', pics: 1),
+                    ),
+                    modeCard(
+                      label: "Dual".tl,
+                      icon: Symbols.menu_book_rounded,
+                      active: isDual,
+                      onTap: () => pickMode('galleryRightToLeft', pics: 2),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: kcSpaceLg),
+                Row(
+                  children: [
+                    const KcIcon(
+                      Symbols.timer_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: kcSpaceSm),
+                    Expanded(
+                      child: Text(
+                        "Auto Page Turning".tl,
+                        style: const TextStyle(
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      "${interval.round()}s",
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceSm),
+                    KcSwitch(
+                      value: autoTurn,
+                      semanticLabel: "Auto Page Turning".tl,
+                      onChanged: (_) {
+                        reader.autoPageTurning(reader.cid, reader.type);
+                        setSheetState(() {});
+                      },
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: interval,
+                  min: 1,
+                  max: 20,
+                  divisions: 19,
+                  activeColor: kcBrandAdaptive(ctx),
+                  inactiveColor: Colors.white.withValues(alpha: 0.16),
+                  onChanged: (v) {
+                    appdata.settings['autoPageTurningInterval'] = v.round();
+                    appdata.saveData();
+                    setSheetState(() {});
+                  },
+                ),
+                const SizedBox(height: kcSpaceXs),
+                Material(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      _openFullReaderSettings();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceLg,
+                        vertical: kcSpaceMd,
+                      ),
+                      child: Row(
+                        children: [
+                          const KcIcon(
+                            Symbols.tune_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: kcSpaceSm),
+                          Expanded(
+                            child: Text(
+                              "All Reader Settings".tl,
+                              style: const TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          KcIcon(
+                            Symbols.chevron_right_rounded,
+                            size: 18,
+                            color: Colors.white.withValues(alpha: 0.6),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  void _openFullReaderSettings() {
+    _showReaderDarkSheet(
+      (_) => ReaderSettings(
         comicId: context.reader.cid,
         comicSource: context.reader.type.sourceKey,
-        // 浮层面板卡片是 surfaceContainerHigh，头部必须同色才不会出现「贴纸」头。
-        appbarColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+        appbarColor: kcReaderHudBg,
         onChanged: (key) {
           if (key == "readerMode") {
             context.reader.mode = ReaderMode.fromKey(
@@ -1217,6 +2104,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           context.reader.update();
         },
       ),
+      heightFraction: 0.80,
     );
   }
 
@@ -1252,17 +2140,15 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     var epId = chapters.ids.elementAtOrNull(chapterIndex);
     var chapterTitle = chapters.titles.elementAtOrNull(chapterIndex);
     if (epId == null) return;
-    Navigator.of(context).push(
-      SideBarRoute(
-        ChapterCommentsPage(
-          comicId: context.reader.cid,
-          epId: epId,
-          source: source,
-          comicTitle: context.reader.widget.name,
-          chapterTitle: chapterTitle ?? "E${context.reader.chapter}",
-        ),
-        width: 500,
+    _showReaderDarkSheet(
+      (_) => ChapterCommentsPage(
+        comicId: context.reader.cid,
+        epId: epId,
+        source: source,
+        comicTitle: context.reader.widget.name,
+        chapterTitle: chapterTitle ?? "E${context.reader.chapter}",
       ),
+      heightFraction: 0.78,
     );
   }
 
@@ -1326,75 +2212,111 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     int? selectedIndex;
     final thumbnailFutures = <String, Future<Uint8List?>>{};
 
-    await showDialog(
-      context: context,
-      builder: (dialogContext) => ContentDialog(
-        title: "Select an image".tl,
-        contentPadding: ContentDialog.hPadding,
-        content: SizedBox(
-          width: double.maxFinite,
-          height: (MediaQuery.sizeOf(dialogContext).height * 0.5)
-              .clamp(200.0, 360.0),
-          child: GridView.builder(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 160,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-            ),
-            itemCount: imageIndices.length,
-            itemBuilder: (_, index) {
-              final imageIndex = imageIndices[index];
-              final imageKey = images[imageIndex];
-
-              return GestureDetector(
-                onTap: () {
-                  selectedIndex = imageIndex;
-                  Navigator.of(dialogContext).pop();
-                },
-                child: FutureBuilder<Uint8List?>(
-                  future: thumbnailFutures.putIfAbsent(
-                    imageKey,
-                    () => _loadThumbnail(imageKey),
+    await _showReaderDarkSheet(
+      (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceSm,
+          kcSpaceLg,
+          kcSpaceLg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    "Select an image".tl,
+                    style: const TextStyle(
+                      fontSize: kcSectionTitle,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasData) {
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.memory(snapshot.data!, fit: BoxFit.cover),
-                          if (selectedIndex == imageIndex)
-                            const Positioned(
-                              right: 4,
-                              top: 4,
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                                size: 24,
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  child: Text(
+                    "Cancel".tl,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.78),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: kcSpaceSm),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 160,
+                  crossAxisSpacing: kcSpaceSm,
+                  mainAxisSpacing: kcSpaceSm,
+                ),
+                itemCount: imageIndices.length,
+                itemBuilder: (_, index) {
+                  final imageIndex = imageIndices[index];
+                  final imageKey = images[imageIndex];
+
+                  return GestureDetector(
+                    onTap: () {
+                      selectedIndex = imageIndex;
+                      Navigator.of(sheetContext).pop();
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(kcCardRadius),
+                      child: FutureBuilder<Uint8List?>(
+                        future: thumbnailFutures.putIfAbsent(
+                          imageKey,
+                          () => _loadThumbnail(imageKey),
+                        ),
+                        builder: (context, snapshot) {
+                          if (snapshot.hasData) {
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.memory(snapshot.data!, fit: BoxFit.cover),
+                                if (selectedIndex == imageIndex)
+                                  Positioned(
+                                    right: 6,
+                                    top: 6,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: kcAccentColor(sheetContext),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const KcIcon(
+                                        Symbols.check_rounded,
+                                        size: 14,
+                                        color: kcOnAccentColor,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          } else {
+                            return Container(
+                              color: Colors.white.withValues(alpha: 0.06),
+                              alignment: Alignment.center,
+                              child: const KcChibiCrawlLoading(
+                                charWidth: 44,
                                 color: Colors.white,
                               ),
-                            ),
-                        ],
-                      );
-                    } else {
-                      // 选图对话框的缩略图格子约 90dp 宽，用 44 的小人：轨道
-                      // 66 还能塞进格子，剪影可辨；换成默认尺寸的转圈时，三列
-                      // 九个格子同时转圈，视觉噪声比内容本身还抢眼。
-                      return const Center(
-                        child: KcChibiCrawlLoading(charWidth: 44),
-                      );
-                    }
-                  },
-                ),
-              );
-            },
-          ),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-        actions: [
-          Button.text(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text("Cancel".tl),
-          ),
-        ],
       ),
+      heightFraction: 0.62,
     );
 
     return selectedIndex;
@@ -1424,10 +2346,14 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
   /// Returns (imageIndex, imageData) or null if cancelled.
   Future<(int, Uint8List)?> selectImageToData() async {
     var i = await selectImage();
-    if (i == null) {
+    if (i == null || !mounted) {
       return null;
     }
-    var imageKey = context.reader.images![i];
+    final images = context.reader.images;
+    if (images == null || i < 0 || i >= images.length) {
+      return null;
+    }
+    var imageKey = images[i];
     Uint8List? data;
     if (imageKey.startsWith("file://")) {
       try {
@@ -1460,6 +2386,7 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
   late Battery _battery;
   late int _batteryLevel = 100;
   Timer? _timer;
+  StreamSubscription<BatteryState>? _stateSub;
   bool _hasBattery = false;
   BatteryState state = BatteryState.unknown;
 
@@ -1476,31 +2403,27 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
       if (!mounted) return;
       state = await _battery.batteryState;
       if (!mounted) return;
-      // 只要读得到电量就认为有电池。原来是 `_batteryLevel > 0 && state !=
-      // unknown`：电量刚好 0%、或个别机型 batteryState 恒为 unknown 时，
-      // 整块电量显示直接消失（设置里明明开了）。
       if (_batteryLevel >= 0) {
         setState(() {
           _hasBattery = true;
         });
-        _timer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+        // 充电状态改用事件流推送，电量改 30 秒轮询，避免每秒两次 MethodChannel 通信。
+        _stateSub = _battery.onBatteryStateChanged.listen((s) {
+          if (!mounted || state == s) return;
+          setState(() => state = s);
+        });
+        _timer = Timer.periodic(const Duration(seconds: 30), (timer) async {
           try {
-            // 充电状态必须一起轮询：只在初始化时读一次的话，插拔充电器后
-            // 图标永远不会变（充电图标不出现 / 拔线不消失）。
             final level = await _battery.batteryLevel;
-            final s = await _battery.batteryState;
             if (!mounted) {
               timer.cancel();
               return;
             }
-            if (_batteryLevel != level || state != s) {
-              setState(() {
-                _batteryLevel = level;
-                state = s;
-              });
+            if (_batteryLevel != level) {
+              setState(() => _batteryLevel = level);
             }
           } catch (_) {
-            // 读失败就跳过这一秒，下个 tick 再试。
+            // 读失败跳过本周期。
           }
         });
       }
@@ -1519,6 +2442,7 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
 
   @override
   void dispose() {
+    _stateSub?.cancel();
     _timer?.cancel();
     super.dispose();
   }
@@ -1533,35 +2457,15 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
         : color.error;
     Widget batteryIcon;
     if (state == BatteryState.charging) {
-      batteryIcon = HugeIcon(
-        icon: HugeIcons.strokeRoundedBatteryCharging01,
-        size: 16,
-        color: color.onSurface,
-      );
+      batteryIcon = KcIcon(Symbols.battery_charging_full_rounded, size: 16, color: color.onSurface);
     } else if (batteryLevel >= 80) {
-      batteryIcon = HugeIcon(
-        icon: HugeIcons.strokeRoundedBatteryFull,
-        size: 16,
-        color: iconColor,
-      );
+      batteryIcon = KcIcon(Symbols.battery_full_rounded, size: 16, color: iconColor);
     } else if (batteryLevel >= 40) {
-      batteryIcon = HugeIcon(
-        icon: HugeIcons.strokeRoundedBatteryMedium01,
-        size: 16,
-        color: iconColor,
-      );
+      batteryIcon = KcIcon(Symbols.battery_4_bar_rounded, size: 16, color: iconColor);
     } else if (batteryLevel >= 20) {
-      batteryIcon = HugeIcon(
-        icon: HugeIcons.strokeRoundedBatteryLow,
-        size: 16,
-        color: iconColor,
-      );
+      batteryIcon = KcIcon(Symbols.battery_2_bar_rounded, size: 16, color: iconColor);
     } else {
-      batteryIcon = HugeIcon(
-        icon: HugeIcons.strokeRoundedBatteryEmpty,
-        size: 16,
-        color: iconColor,
-      );
+      batteryIcon = KcIcon(Symbols.battery_0_bar_rounded, size: 16, color: iconColor);
     }
 
     return Row(
@@ -1718,6 +2622,37 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   /// Indices currently being downloaded on demand (shows a spinner).
   final Set<int> _loading = {};
 
+  /// 自动可见区缩略图限流下载队列（最多同时 3 张，避免一次拉爆整章流量与内存）。
+  final List<int> _autoQueue = [];
+  final Set<int> _autoQueuedOrDone = {};
+  int _activeAutoLoads = 0;
+  static const int _maxAutoConcurrent = 3;
+
+  void _enqueueAutoLoad(int index) {
+    if (!mounted ||
+        _loadedImages.containsKey(index) ||
+        _cachedLoaded.contains(index) ||
+        _autoQueuedOrDone.contains(index)) {
+      return;
+    }
+    _autoQueuedOrDone.add(index);
+    _autoQueue.add(index);
+    _pumpAutoQueue();
+  }
+
+  void _pumpAutoQueue() {
+    while (mounted &&
+        _activeAutoLoads < _maxAutoConcurrent &&
+        _autoQueue.isNotEmpty) {
+      final next = _autoQueue.removeAt(0);
+      _activeAutoLoads++;
+      _loadOnDemand(next, autoSelect: false, silent: true).whenComplete(() {
+        _activeAutoLoads--;
+        if (mounted) _pumpAutoQueue();
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -1732,17 +2667,33 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
     );
   }
 
-  /// 估算「当前页所在行」的滚动偏移。几何必须与 [build] 里的 GridView 一致：
-  /// padding 左右各 6、crossAxisSpacing / mainAxisSpacing 均为 8、
-  /// crossAxisCount 3、childAspectRatio 0.72。
+  /// 网格几何：GridView delegate / 滚动定位 / 缩略图解码宽度三处必须同源，
+  /// 否则改一处忘另一处就会出现「打开跑到章节末尾」「缩略图糊」这类错位。
+  static const double _gridMaxCrossAxisExtent = 160;
+  static const double _gridSpacing = kcSpaceSm;
+  static const double _gridAspectRatio = 0.72;
+
+  /// 按 [SliverGridDelegateWithMaxCrossAxisExtent] 的算法反推列数与列宽。
+  ///
+  /// 这里曾经写死 `crossAxisCount = 3`（当年 delegate 是固定 3 列）。网格后来
+  /// 改成 MaxCrossAxisExtent=160 后，手机仍是 3 列看不出问题，平板是 8 列 ——
+  /// 用 3 列估出来的行高是实际的 2.5 倍以上，`initialScrollOffset` 会把列表
+  /// 甩到章节末尾，从第 20 页点「分享图片」看到的却是最后几页。
+  (int, double) _gridMetrics(double width) {
+    final inner = (width - _gridSpacing * 2).clamp(1.0, double.infinity);
+    final count = (inner / (_gridMaxCrossAxisExtent + _gridSpacing))
+        .ceil()
+        .clamp(1, 64);
+    final cellWidth = (inner - _gridSpacing * (count - 1)) / count;
+    return (count, cellWidth);
+  }
+
+  /// 估算「当前页所在行」的滚动偏移，让页面一打开就落在正在读的那一页附近。
   double _initialScrollOffset(double width) {
-    const padding = 6.0, spacing = 8.0, crossAxisCount = 3;
-    final cellW =
-        (width - padding * 2 - spacing * (crossAxisCount - 1)) / crossAxisCount;
-    final cellH = cellW / 0.72;
-    final rowH = cellH + spacing;
-    final row = widget.currentPage ~/ crossAxisCount;
-    return (row * rowH - padding).clamp(0.0, double.infinity);
+    final (count, cellWidth) = _gridMetrics(width);
+    final rowHeight = cellWidth / _gridAspectRatio + _gridSpacing;
+    final row = widget.currentPage ~/ count;
+    return (row * rowHeight).clamp(0.0, double.infinity);
   }
 
   @override
@@ -1779,9 +2730,13 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   /// Download a single page on demand when the user taps its placeholder.
   /// Only this one page is fetched — never auto-load the whole chapter, which
   /// would blow up memory and traffic.
-  Future<void> _loadOnDemand(int index, {bool autoSelect = true}) async {
+  Future<void> _loadOnDemand(
+    int index, {
+    bool autoSelect = true,
+    bool silent = false,
+  }) async {
     if (_loading.contains(index) || _loadedImages.containsKey(index)) return;
-    setState(() => _loading.add(index));
+    if (mounted) setState(() => _loading.add(index));
     try {
       final imageKey = widget.images[index];
       Uint8List? data;
@@ -1807,12 +2762,12 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
         _loadedImages[index] = data;
         // Tapping a page to load it usually means the user wants it, so select it.
         if (autoSelect && widget.allowSelectAll) _selected.add(index);
-      } else {
+      } else if (!silent) {
         showToast(message: "Failed to load image".tl, context: context);
       }
     } catch (e, s) {
       Log.error("Load reader image", e, s);
-      if (mounted) {
+      if (mounted && !silent) {
         showToast(message: "Failed to load image".tl, context: context);
       }
     } finally {
@@ -1840,7 +2795,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   /// Load each selected page and share them as multiple temp files.
   /// Memory-safe: only one page's bytes are held in memory at a time.
   Future<void> _shareSelected() async {
-    final indices = _selected.toList()..sort();
+    final indices = _selected.toList();
     if (indices.isEmpty) {
       showToast(message: "Select at least one page".tl, context: context);
       return;
@@ -1942,46 +2897,130 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // 复用标准 Appbar：返回键 ArrowLeft01(←)、玻璃模糊，与全站一致；
-      // 默认 leading 即返回箭头（原 CloseButton × 改为 ←）。
-      appBar: Appbar(title: Text(widget.title.tl)),
-      body: Stack(
-        children: [
-          GridView.builder(
-            controller: _scrollController,
-            padding: EdgeInsets.fromLTRB(
-              6,
-              6,
-              6,
-              6 +
-                  kBottomNavigationBarHeight +
-                  MediaQuery.of(context).padding.bottom +
-                  16,
-            ),
-            addAutomaticKeepAlives: false,
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 160,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 0.72,
-            ),
-            itemCount: widget.images.length,
-            itemBuilder: (context, index) {
-              return _buildCell(index);
-            },
-          ),
-          if (_isLoadingFull)
-            Container(
-              color: Colors.black38,
-              // 首页整章预加载遮罩：黑底上用白条，比主题色更清楚。
-              child: const Center(
-                child: KcChibiCrawlLoading(charWidth: 110, color: Colors.white),
-              ),
-            ),
-        ],
+    final baseDark = ThemeData.dark(useMaterial3: true);
+    final pickerTheme = baseDark.copyWith(
+      scaffoldBackgroundColor: kcReaderHudBg,
+      colorScheme: baseDark.colorScheme.copyWith(
+        primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
+        surface: kcReaderHudBg,
+        surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
+        surfaceContainer: Colors.white.withValues(alpha: 0.10),
+        surfaceContainerHigh: kcReaderHudBg,
+        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+        onSurface: Colors.white,
+        onSurfaceVariant: Colors.white.withValues(alpha: 0.72),
       ),
-      bottomNavigationBar: widget.allowSelectAll ? _buildActionBar() : null,
+    );
+    return Theme(
+      data: pickerTheme,
+      child: Scaffold(
+        backgroundColor: kcReaderHudBg,
+        appBar: AppBar(
+          backgroundColor: kcReaderHudBg,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: Tooltip(
+            message: "Back".tl,
+            child: IconButton(
+              icon: const KcIcon(
+                Symbols.arrow_back_rounded,
+                size: kcBackIconSize,
+                color: Colors.white,
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+          title: Text(
+            widget.title,
+            style: const TextStyle(
+              fontSize: kcAppbarTitle,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          actions: [
+            if (widget.allowSelectAll) ...[
+              if (_selected.isNotEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: kcSpaceXs),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceSm,
+                        vertical: kcSpaceXs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                      ),
+                      child: Text(
+                        "@count/@total".tlParams({
+                          "count": _selected.length,
+                          "total": widget.images.length,
+                        }),
+                        style: const TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+        body: Stack(
+          children: [
+            GridView.builder(
+              controller: _scrollController,
+              padding: EdgeInsets.fromLTRB(
+                kcSpaceSm,
+                kcSpaceSm,
+                kcSpaceSm,
+                // 给底部悬浮工具条留出可滚过的空间，最后一行不会被盖住。
+                kcSpaceSm +
+                    kcMinTapTarget +
+                    kcSpaceLg +
+                    MediaQuery.of(context).padding.bottom,
+              ),
+              addAutomaticKeepAlives: false,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: _gridMaxCrossAxisExtent,
+                crossAxisSpacing: _gridSpacing,
+                mainAxisSpacing: _gridSpacing,
+                childAspectRatio: _gridAspectRatio,
+              ),
+              itemCount: widget.images.length,
+              itemBuilder: (context, index) {
+                return _buildCell(index);
+              },
+            ),
+            if (_isLoadingFull)
+              Container(
+                color: Colors.black54,
+                child: const Center(
+                  child: KcChibiCrawlLoading(
+                    charWidth: 110,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            if (widget.allowSelectAll)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: kcSpaceLg),
+                  child: _buildFloatingActions(),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1999,6 +3038,12 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
         final data = snapshot.hasData ? snapshot.data : null;
         if (data != null && !_cachedLoaded.contains(index)) {
           _cachedLoaded.add(index);
+        } else if (snapshot.connectionState == ConnectionState.done &&
+            data == null) {
+          // 仅对当前滚动可见且未命中的格子自动限流拉取缩略图，避免满屏灰方块。
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _enqueueAutoLoad(index);
+          });
         }
         return _cellContent(index, data, data != null);
       },
@@ -2034,91 +3079,140 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
     );
   }
 
+  int _selectionOrder(int index) {
+    if (!_selected.contains(index)) return 0;
+    int pos = 1;
+    for (final i in _selected) {
+      if (i == index) return pos;
+      pos++;
+    }
+    return 0;
+  }
+
   Widget _imageTile(int index, Uint8List data, bool selected) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: selected
-              ? BoxDecoration(
-                  border: Border.all(color: kcAccentColor(context), width: 2.5),
-                  borderRadius: BorderRadius.circular(kcRadius6),
-                )
-              : null,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(kcRadius6),
-            child: Image.memory(
-              data,
-              fit: BoxFit.cover,
-              // 缩略图按「格子物理宽度」解码，而不是按原图分辨率解码。
-              // 漫画页常见 1000~1500px 宽：6 张全尺寸位图一次解码就是几十 MB，
-              // 打开分享页的瞬间会明显掉帧。按格子宽解码可把位图内存降一个数量级
-              // （宽度缩到 1/4 ≈ 像素量 1/16），观感在缩略图尺寸下几乎无差别。
-              cacheWidth: _thumbDecodeWidth(context),
-              // 缩略图不需要高质量重采样，low 更快且足够；gaplessPlayback 避免
-              // 勾选重绘时短暂闪成空白。
-              filterQuality: FilterQuality.low,
-              gaplessPlayback: true,
+    final order = _selectionOrder(index);
+    return AnimatedScale(
+      scale: selected ? 0.94 : 1.0,
+      duration: kcReduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Colors.white.withValues(alpha: selected ? 0.28 : 0.10),
+                width: kcHairline,
+              ),
+              borderRadius: BorderRadius.circular(kcCardRadius),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kcCardRadius - 1),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(
+                    data,
+                    fit: BoxFit.cover,
+                    cacheWidth: _thumbDecodeWidth(context),
+                    filterQuality: FilterQuality.medium,
+                    gaplessPlayback: true,
+                  ),
+                  if (selected)
+                    ColoredBox(color: Colors.black.withValues(alpha: 0.14)),
+                ],
+              ),
             ),
           ),
-        ),
-        _pageNumberBadge(index + 1),
-        if (index == widget.currentPage) _currentBadge(),
-        if (selected) _selectedTick(),
-      ],
+          _pageNumberBadge(index + 1),
+          if (index == widget.currentPage) _currentBadge(),
+          if (selected)
+            _selectedOrderBadge(order)
+          else if (widget.allowSelectAll)
+            _unselectedRing(),
+        ],
+      ),
     );
   }
 
   /// 缩略图解码宽度（物理像素）= 格子宽 × 设备像素比，夹在 160~540px。
-  ///
-  /// 上限 540 是为了避免 3x/4x 高分屏把宽度算得过大、又把内存吃掉；
-  /// 下限 160 防止极窄屏/折叠屏算出过小的尺寸导致缩略图糊成一片。
-  /// 网格几何必须与 [build] 里的 GridView/SliverGridDelegate 保持一致
-  /// （padding 左右各 6、crossAxisCount 3、crossAxisSpacing 8）。
+  /// 格子宽按 [_gridMetrics] 算，不能写死 /3：平板上会按 3 列估大 2 倍多，
+  /// 白白解码一堆用不上的像素。
   int _thumbDecodeWidth(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final cellW = (mq.size.width - 6.0 * 2 - 8.0 * 2) / 3;
-    return (cellW * mq.devicePixelRatio).round().clamp(160, 540);
+    final (_, cellWidth) = _gridMetrics(mq.size.width);
+    return (cellWidth * mq.devicePixelRatio).round().clamp(160, 540);
   }
 
   Widget _placeholderTile(int index, bool selected, bool loading) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            border: selected
-                ? Border.all(color: kcAccentColor(context), width: 2.5)
-                : null,
-            borderRadius: BorderRadius.circular(kcRadius6),
-          ),
-          child: Center(
-            child: loading
-                ? const KcInlineSpinner(size: 16)
-                : Text(
-                    "${index + 1}",
-                    style: TextStyle(
-                      fontSize: kcSubtitle,
-                      color: Theme.of(context).colorScheme.outline,
+    final order = _selectionOrder(index);
+    return AnimatedScale(
+      scale: selected ? 0.94 : 1.0,
+      duration: kcReduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: selected ? 0.10 : 0.06),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: selected ? 0.28 : 0.10),
+                width: kcHairline,
+              ),
+              borderRadius: BorderRadius.circular(kcCardRadius),
+            ),
+            child: Center(
+              child: loading
+                  ? const KcInlineSpinner(size: 16, color: Colors.white)
+                  : Text(
+                      "${index + 1}",
+                      style: TextStyle(
+                        fontSize: kcSubtitle,
+                        color: Colors.white.withValues(alpha: 0.50),
+                      ),
                     ),
-                  ),
+            ),
           ),
-        ),
-        if (index == widget.currentPage) _currentBadge(),
-        if (selected) _selectedTick(),
-      ],
+          if (index == widget.currentPage) _currentBadge(),
+          if (selected)
+            _selectedOrderBadge(order)
+          else if (widget.allowSelectAll)
+            _unselectedRing(),
+        ],
+      ),
     );
   }
 
-  Widget _pageNumberBadge(int page) => Positioned(
-    bottom: 4,
-    left: 4,
+  Widget _unselectedRing() => Positioned(
+    top: 6,
+    right: 6,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      width: 22,
+      height: 22,
       decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(kcRadius4),
+        shape: BoxShape.circle,
+        color: Colors.black.withValues(alpha: 0.32),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.65),
+          width: 1.5,
+        ),
+      ),
+    ),
+  );
+
+  Widget _pageNumberBadge(int page) => Positioned(
+    bottom: 6,
+    left: 6,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(kcRadius6),
       ),
       child: Text(
         "$page",
@@ -2128,136 +3222,214 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   );
 
   Widget _currentBadge() => Positioned(
-    top: 4,
-    left: 4,
+    top: 6,
+    left: 6,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: kcAccentColor(context),
-        borderRadius: BorderRadius.circular(kcRadius4),
+        borderRadius: BorderRadius.circular(kcRadius6),
       ),
       child: Text(
         "Current".tl,
-        style: TextStyle(
+        style: const TextStyle(
           color: kcOnAccentColor,
-          // 徽标类下限 11sp：10sp 的中文在缩略图上几乎读不出来。
           fontSize: kcFont11,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ),
   );
 
-  Widget _selectedTick() => Positioned(
-    top: 4,
-    right: 4,
+  Widget _selectedOrderBadge(int order) => Positioned(
+    top: 6,
+    right: 6,
     child: Container(
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: kcSpaceXs),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: kcAccentColor(context),
-        shape: BoxShape.circle,
+        color: kcIsAmoled() ? Colors.white : kcAccentColor(context),
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 4,
+          ),
+        ],
       ),
-      padding: const EdgeInsets.all(3),
-      child: HugeIcon(
-        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-        size: 14,
-        color: kcOnAccentColor,
+      child: Text(
+        "$order",
+        style: TextStyle(
+          fontSize: kcCaption,
+          fontWeight: FontWeight.w700,
+          color: kcIsAmoled() ? Colors.black : kcOnAccentColor,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     ),
   );
 
-  Widget _buildActionBar() {
-    final total = widget.images.length;
+  /// 底部悬浮操作面板（与历史 / 收藏页的多选贴底工具条同一套语言）。
+  ///
+  /// 为什么不直接用 [KcDockedToolbar]：它内部是 `MainAxisSize.min` 的窄胶囊，
+  /// 只放一个「分享」按钮时会缩成一小块浮在格子中间，看起来像格子自带的标签，
+  /// 不像操作栏。这里沿用同一套视觉（胶囊圆角 + 发丝描边 + 投影 + 悬浮定位），
+  /// 但内容区按整宽排布，两个动作并列时才是完整的工具条。
+  Widget _buildFloatingActions() {
     final count = _selected.length;
-    final allSelected = count == total;
-    return SafeArea(
-      child: BottomAppBar(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-          child: Row(
-            children: [
-              // Selected count text — short and flex, won't push buttons out
-              Flexible(
+    final canShare = count > 0;
+
+    Widget actionButton({
+      required VoidCallback? onPressed,
+      required Widget child,
+      bool primary = false,
+      bool enabled = true,
+    }) {
+      final bg = primary
+          ? (enabled ? kcBrandColorOnDark : Colors.white.withValues(alpha: 0.10))
+          : Colors.white.withValues(alpha: 0.12);
+      final fg = primary
+          ? (enabled ? kcOnAccentColor : Colors.white.withValues(alpha: 0.42))
+          : Colors.white.withValues(alpha: 0.92);
+      return Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontSize: kcBody,
+                  fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                ),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: fg, size: 18),
+                  // 必须 heightFactor: 1 —— 裸 Center 会吃掉宽松约束的 maxHeight，
+                  // 面板会被撑成满屏（旧版「一片纯色 + 分享 (0)」的根因）。
+                  child: Center(heightFactor: 1, child: child),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget quickChip({
+      required String label,
+      required VoidCallback onTap,
+      bool active = false,
+    }) {
+      return Material(
+        color: active
+            ? Colors.white.withValues(alpha: 0.22)
+            : Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              child: Center(
+                heightFactor: 1,
                 child: Text(
-                  count == 0
-                      ? "".tl
-                      : "@count/@total".tlParams({
-                          "count": count,
-                          "total": total,
-                        }),
+                  label,
                   style: TextStyle(
                     fontSize: kcCaption,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Spacer(),
-              // Unified tonal pill style for all three action buttons
-              if (count == 1)
-                SizedBox(
-                  height: 32,
-                  child: Button.filled(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    onPressed: () => _setCoverSelected(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedImage02,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          "Set as Cover".tl,
-                          style: const TextStyle(fontSize: kcCaption),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (count == 1) const SizedBox(width: 4),
-              // Select All / Clear button
-              SizedBox(
-                height: 32,
-                child: Button.filled(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  onPressed: () => setState(() {
-                    if (allSelected) {
-                      _selected.clear();
-                    } else {
-                      _selected.addAll(List.generate(total, (i) => i));
-                    }
-                  }),
-                  child: Text(
-                    allSelected ? "Clear".tl : "Select All".tl,
-                    style: const TextStyle(fontSize: kcCaption),
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: Colors.white.withValues(alpha: active ? 1.0 : 0.88),
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
-              // Share button
-              SizedBox(
-                height: 32,
-                child: Button.filled(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  color: count == 0
-                      ? Theme.of(context).colorScheme.surfaceContainerHighest
-                      : null,
-                  onPressed: () {
-                    if (count == 0) return;
-                    _shareSelected();
-                  },
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+      child: Material(
+        color: kcReaderHudBg,
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(kcPillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          padding: const EdgeInsets.all(kcSpaceSm),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcPillRadius),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.14),
+              width: kcHairline,
+            ),
+          ),
+          child: Row(
+            children: [
+              // 单手拇指区快捷选区：当前页 / 全选或清除，全部收在底部分享这一排
+              quickChip(
+                label: "Current".tl,
+                active:
+                    count == 1 && _selected.contains(widget.currentPage),
+                onTap: () => setState(() {
+                  _selected
+                    ..clear()
+                    ..add(widget.currentPage);
+                }),
+              ),
+              const SizedBox(width: kcSpace6),
+              quickChip(
+                label: count == widget.images.length
+                    ? "Clear".tl
+                    : "Select All".tl,
+                onTap: () => setState(() {
+                  if (count == widget.images.length) {
+                    _selected.clear();
+                  } else {
+                    _selected
+                      ..clear()
+                      ..addAll(List.generate(widget.images.length, (i) => i));
+                  }
+                }),
+              ),
+              if (count == 1) ...[
+                const SizedBox(width: kcSpace6),
+                quickChip(
+                  label: "Cover".tl,
+                  onTap: _setCoverSelected,
+                ),
+              ],
+              const SizedBox(width: kcSpaceSm),
+              Expanded(
+                child: actionButton(
+                  primary: true,
+                  enabled: canShare,
+                  onPressed: _shareSelected,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      HugeIcon(icon: HugeIcons.strokeRoundedShare01, size: 14),
-                      const SizedBox(width: 6),
-                      Text(
-                        "Share (@count)".tlParams({"count": count}),
-                        style: const TextStyle(fontSize: kcCaption),
+                      KcIcon(
+                        Symbols.share_rounded,
+                        size: 18,
+                        color: canShare
+                            ? kcOnAccentColor
+                            : Colors.white.withValues(alpha: 0.42),
+                      ),
+                      const SizedBox(width: kcSpace6),
+                      Flexible(
+                        child: Text(
+                          "Share (@count)".tlParams({"count": count}),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),

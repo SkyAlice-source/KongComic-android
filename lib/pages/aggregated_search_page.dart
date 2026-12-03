@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import "package:flutter/material.dart";
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer_animation/shimmer_animation.dart';
 import "package:kong_comic/components/components.dart";
 import "package:kong_comic/foundation/app.dart";
@@ -83,6 +82,9 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
   /// 每个源一份查询结果，两个视图共用（切档不重新请求）。
   List<_SourceResult> _queries = const [];
 
+  /// 实时源筛选胶囊选中的 sourceKey；null 表示「全部」。
+  String? _selectedSourceKey;
+
   /// 请求代数。改关键词会重发一批，旧的那批回来时按代号丢弃，避免慢源的
   /// 旧结果盖掉新关键词的结果。
   int _generation = 0;
@@ -147,9 +149,17 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
   ///
   /// 错误按源记录而不是整页失败：三个源里挂掉一个，另外两个的结果照常显示，
   /// 挂掉的那个在「按源」视图里单独提示。「聚合」视图则只看成功源的数据。
-  /// 单源超时。聚合视图只要有一个源在路上就整页显示骨架，没有超时的话，
-  /// 一个挂死（不回包）的源会让另外几个已经回来的结果永远看不见。
-  static const _sourceTimeout = Duration(seconds: 30);
+  /// 单源超时（15s）：慢源快速降级标灰并给出单源重试，不拖累其他已返回结果的源。
+  static const _sourceTimeout = Duration(seconds: 15);
+
+  void _retrySingleSource(_SourceResult q) {
+    final gen = _generation;
+    setState(() {
+      q.comics = null;
+      q.error = null;
+    });
+    _fetchSource(q, gen);
+  }
 
   Future<void> _fetchSource(_SourceResult q, int generation) async {
     var comics = <Comic>[];
@@ -187,29 +197,157 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverSearchBar(controller: controller),
-        SliverToBoxAdapter(
-          child: _ViewModeSwitch(
-            aggregated: _aggregated,
-            onChanged: (value) => setState(() => _aggregated = value),
+  Widget _buildSourceFilterPills() {
+    final cs = Theme.of(context).colorScheme;
+    final totalHits = _queries.fold<int>(
+      0,
+      (sum, q) => sum + (q.comics?.length ?? 0),
+    );
+    final anyLoading = _queries.any((q) => q.isLoading);
+
+    Widget buildPill({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      bool loading = false,
+      bool hasError = false,
+    }) {
+      final bg = selected
+          ? kcAccentColor(context)
+          : hasError
+          ? cs.surfaceContainer
+          : cs.surfaceContainerLow;
+      final fg = selected
+          ? kcOnAccentColor
+          : hasError
+          ? cs.onSurfaceVariant.withValues(alpha: 0.65)
+          : cs.onSurface;
+      return KcPressScale(
+        pressedScale: 0.96,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcPillRadius),
+            boxShadow: selected ? null : kcClashChipShadow(context),
+          ),
+          child: Material(
+            color: bg,
+            borderRadius: BorderRadius.circular(kcPillRadius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceMd,
+                  vertical: kcSpace6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (loading) ...[
+                      SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(width: kcSpace6),
+                    ] else if (hasError) ...[
+                      KcIcon(
+                        Symbols.error_rounded,
+                        size: 13,
+                        color: selected ? kcOnAccentColor : cs.error,
+                      ),
+                      const SizedBox(width: kcSpaceXs),
+                    ],
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: fg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-        if (_aggregated)
-          _AggregatedResults(queries: _queries, onRetry: () => _startSearch())
-        else
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              return _SliverSearchResult(
-                query: _queries[index],
-                keyword: _keyword,
-              );
-            }, childCount: _queries.length),
-          ),
-      ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: kcSpaceSm,
+          children: [
+            buildPill(
+              label: "${"All".tl} ($totalHits)",
+              selected: _selectedSourceKey == null,
+              loading: anyLoading && totalHits == 0,
+              onTap: () => setState(() => _selectedSourceKey = null),
+            ),
+            for (final q in _queries)
+              buildPill(
+                label: q.isLoading
+                    ? q.source.name
+                    : q.error != null
+                    ? "${q.source.name} !"
+                    : "${q.source.name} (${q.comics?.length ?? 0})",
+                selected: _selectedSourceKey == q.source.key,
+                loading: q.isLoading,
+                hasError: q.error != null,
+                onTap: () => setState(() => _selectedSourceKey = q.source.key),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleQueries = _selectedSourceKey == null
+        ? _queries
+        : _queries.where((q) => q.source.key == _selectedSourceKey).toList();
+    return ThinProgressScope.enabledScope(
+      child: SmoothCustomScrollView(
+        slivers: [
+          SliverSearchBar(controller: controller),
+          SliverToBoxAdapter(child: _buildSourceFilterPills()),
+          if (_selectedSourceKey == null)
+            SliverToBoxAdapter(
+              child: _ViewModeSwitch(
+                aggregated: _aggregated,
+                onChanged: (value) => setState(() => _aggregated = value),
+              ),
+            ),
+          if (_aggregated || _selectedSourceKey != null)
+            _AggregatedResults(
+              queries: visibleQueries,
+              onRetry: () {
+                if (_selectedSourceKey != null && visibleQueries.length == 1) {
+                  _retrySingleSource(visibleQueries.first);
+                } else {
+                  _startSearch();
+                }
+              },
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                return _SliverSearchResult(
+                  query: _queries[index],
+                  keyword: _keyword,
+                );
+              }, childCount: _queries.length),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -247,7 +385,9 @@ class _ViewModeSwitch extends StatelessWidget {
           // 深色下槽要比背景亮一点、又比滑块暗一级；用 surfaceContainerLow
           // 时槽几乎融进纯黑背景，整条控件只剩选中块可见，分段感就没了。
           color: isDark ? cs.surfaceContainer : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(kcRadius10),
+          // 与上方筛选 chip 行、首页卡片统一到胶囊级圆角：10dp 的方槽
+          // 夹在一排胶囊 chip 下面像个输入框，不像同一套控件。
+          borderRadius: BorderRadius.circular(kcPillRadius),
           border: Border.all(
             color: kcHairlineColor(context),
             width: kcHairline,
@@ -277,7 +417,7 @@ class _ViewModeSwitch extends StatelessWidget {
                       // 该色自动退化为中性灰面，仍保持零彩色。实心块已足够
                       // 表达选中，不再叠描边 + 投影三层。
                       color: kcAccentColor(context),
-                      borderRadius: BorderRadius.circular(kcRadius8),
+                      borderRadius: BorderRadius.circular(kcPillRadius),
                     ),
                   ),
                 ),
@@ -408,16 +548,10 @@ class _AggregatedResults extends StatelessWidget {
                 height: 48,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(kcRadius8),
-                  child: CachedNetworkImage(
-                    imageUrl: c.cover,
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) => Container(
-                      color: context.colorScheme.surfaceContainerLow,
-                    ),
-                    errorWidget: (_, __, ___) => Container(
-                      color: context.colorScheme.surfaceContainerLow,
-                    ),
-                  ),
+                  // 走统一封面入口（带源 Referer/Cookie）。原来用裸
+                  // CachedNetworkImage，防盗链的源（哔哩漫画、百合会）这里
+                  // 一律 403，同一部作品的某些源缩略图永远是灰块。
+                  child: _AggregatedCover(comic: c),
                 ),
               ),
               title: Text(source?.name ?? c.sourceKey),
@@ -439,9 +573,12 @@ class _AggregatedResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 只要还有源在路上就继续显示骨架；先回来的源不抢着渲染，避免列表成批跳动。
-    // 与「按源」视图共用同一套骨架横排，切分段不再从转圈跳成骨架屏。
-    if (queries.any((q) => q.isLoading)) {
+    final all = <Comic>[
+      for (final q in queries) ...?q.comics,
+    ];
+
+    // 仅当还没有任何结果且仍有源在加载时显示骨架；只要有源返回结果就立即渲染，不被慢源卡死。
+    if (all.isEmpty && queries.any((q) => q.isLoading)) {
       return SliverToBoxAdapter(
         child: _ShimmerShelf(
           height: _SliverSearchResult.comicHeightOf(context),
@@ -449,27 +586,23 @@ class _AggregatedResults extends StatelessWidget {
       );
     }
 
-    final all = <Comic>[
-      for (final q in queries) ...?q.comics,
-    ];
-
     if (all.isEmpty) {
-      // 全部源都没结果：有错误就报错误（各源错误基本同因，取第一条即可），
-      // 否则是「确实没搜到」。
-      final error = queries.map((q) => q.error).whereType<String>().firstOrNull;
+      final rawErr = queries.map((q) => q.error).whereType<String>().firstOrNull;
+      final friendly = rawErr == null ? null : friendlyError(rawErr);
       return SliverToBoxAdapter(
         child: ConstrainedBox(
-          // 只给下限，长错误文案（Cloudflare 一串）可以自己撑高，不再被
-          // 固定 200dp 裁掉；EmptyState 的副标题已带 maxLines:3。
           constraints: const BoxConstraints(minHeight: 240),
           child: EmptyState(
             icon: Icon(
-              error == null
-                  ? Icons.search_off_rounded
-                  : Icons.cloud_off_rounded,
+              friendly == null
+                  ? Symbols.search_off_rounded
+                  : Symbols.cloud_off_rounded,
             ),
-            title: error == null ? "No search results found".tl : "Error".tl,
-            subtitle: error ?? "Please check your settings".tl,
+            title: friendly == null
+                ? "No search results found".tl
+                : "Search failed".tl,
+            subtitle: friendly ??
+                "Try another keyword or enable more comic sources".tl,
             actionLabel: "Retry".tl,
             onAction: onRetry,
             secondaryLabel: "Manage".tl,
@@ -569,36 +702,41 @@ class _ShimmerShelf extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: Shimmer(
-        enabled: !kcReduceMotion(context),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            const itemWidth = _SliverSearchResult._comicWidth +
-                _SliverSearchResult._kLeftPadding;
-            final count = math.max(
-              1,
-              (constraints.maxWidth / itemWidth).ceil(),
-            );
-            return Align(
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: List.generate(
-                  count,
-                  (_) => Container(
-                    height: height,
-                    width: _SliverSearchResult._comicWidth,
-                    margin: const EdgeInsets.only(
-                      left: _SliverSearchResult._kLeftPadding,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(kcRadius8),
+      // 骨架行按视口宽度裁切：大字号 / 窄屏下永远不把 RenderFlex 溢出画出来。
+      child: ClipRect(
+        child: Shimmer(
+          enabled: !kcReduceMotion(context),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const itemWidth = _SliverSearchResult._comicWidth +
+                  _SliverSearchResult._kLeftPadding;
+              // 这里必须用 floor：ceil 会多算一张，恰好在 1.5K 宽度下
+              // 多出的 16dp 左边距 + 封面宽会稳定造成右侧 117px 溢出。
+              final count = math.max(
+                1,
+                (constraints.maxWidth / itemWidth).floor(),
+              );
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: List.generate(
+                    count,
+                    (_) => Container(
+                      height: height,
+                      width: _SliverSearchResult._comicWidth,
+                      margin: const EdgeInsets.only(
+                        left: _SliverSearchResult._kLeftPadding,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(kcRadius8),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -672,10 +810,7 @@ class _SliverSearchResult extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(kcSpaceLg, 10, kcSpaceLg, kcSpaceSm),
               child: Row(
                 children: [
-                  HugeIcon(
-                    icon: HugeIcons.strokeRoundedAlertCircle,
-                    size: 18,
-                  ),
+                  KcIcon(Symbols.error_rounded, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -697,6 +832,32 @@ class _SliverSearchResult extends StatelessWidget {
             ),
         ],
       ).paddingBottom(16),
+    );
+  }
+}
+
+/// 聚合搜索结果里的 36×48 小封面。
+///
+/// 必须走 [comicCoverImageProvider]（与列表卡片同一套 provider）：它带着源的
+/// Referer / Cookie / User-Agent，还会复用 App 自有缩略图缓存；裸
+/// `CachedNetworkImage` 只发裸请求，防盗链的源一律 403。
+class _AggregatedCover extends StatelessWidget {
+  const _AggregatedCover({required this.comic});
+
+  final Comic comic;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = ColoredBox(
+      color: context.colorScheme.surfaceContainerLow,
+    );
+    final provider = comicCoverImageProvider(comic);
+    if (provider == null) return placeholder;
+    return Image(
+      image: provider,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => placeholder,
     );
   }
 }

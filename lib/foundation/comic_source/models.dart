@@ -406,7 +406,7 @@ class ComicChapters {
   /// Get total number of chapters
   int get length {
     return isGrouped
-        ? _groupedChapters!.values.map((e) => e.length).reduce((a, b) => a + b)
+        ? _groupedChapters!.values.fold<int>(0, (a, e) => a + e.length)
         : _chapters!.length;
   }
 

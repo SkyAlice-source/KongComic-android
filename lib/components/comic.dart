@@ -35,6 +35,100 @@ class FavoriteBadgeScope extends InheritedWidget {
       oldWidget.enabled != enabled;
 }
 
+/// 列表模式标签的中性浅灰开关（方案 B）：收藏夹内页将 5 色糖果标签
+/// 统一收为中性浅灰，减少视觉噪音；浏览/发现页保持默认彩色标签。
+class NeutralTagScope extends InheritedWidget {
+  const NeutralTagScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  static Widget enabledScope({Key? key, required Widget child}) =>
+      NeutralTagScope(key: key, enabled: true, child: child);
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<NeutralTagScope>()?.enabled ??
+      false;
+
+  final bool enabled;
+
+  @override
+  bool updateShouldNotify(NeutralTagScope oldWidget) =>
+      oldWidget.enabled != enabled;
+}
+
+/// 封面底部 3px 细进度线开关（FlClash 质感书架）：用极细进度条取代 16dp 黑底文字条，
+/// 保留封面画面清爽度，同时一眼看出阅读进度。
+class ThinProgressScope extends InheritedWidget {
+  const ThinProgressScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  static Widget enabledScope({Key? key, required Widget child}) =>
+      ThinProgressScope(key: key, enabled: true, child: child);
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ThinProgressScope>()?.enabled ??
+      false;
+
+  final bool enabled;
+
+  @override
+  bool updateShouldNotify(ThinProgressScope oldWidget) =>
+      oldWidget.enabled != enabled;
+}
+
+/// 藏书阁书架托板开关（方案 C）：在简略网格下为每排封面底部铺上连续极简
+/// 书架托板线 + 微书脊阴影，仅在收藏书架启用，不影响发现/搜索等浏览场景。
+class BookshelfLedgeScope extends InheritedWidget {
+  const BookshelfLedgeScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  static Widget enabledScope({Key? key, required Widget child}) =>
+      BookshelfLedgeScope(key: key, enabled: true, child: child);
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<BookshelfLedgeScope>()?.enabled ??
+      false;
+
+  final bool enabled;
+
+  @override
+  bool updateShouldNotify(BookshelfLedgeScope oldWidget) =>
+      oldWidget.enabled != enabled;
+}
+
+/// 供书架视觉书夹等处复用与 [ComicTile] 一致的封面加载逻辑（含自定义封面）。
+ImageProvider? comicCoverProvider(Comic comic) => _findImageProvider(comic);
+
+/// 过滤封面左上角常见的无效占位文本（如 `N/A`、`??`、`Unknown`、`未知`、
+/// 纯标点/横线等），避免在清爽封面上贴出脏角标。
+bool _isDirtyCoverBadge(String? text) {
+  if (text == null) return true;
+  final t = text.trim();
+  if (t.isEmpty) return true;
+  final lower = t.toLowerCase();
+  const placeholders = {
+    'n/a',
+    'na',
+    'none',
+    'null',
+    'unknown',
+    'untitled',
+    '未知',
+    '暂无',
+    '无',
+  };
+  if (placeholders.contains(lower)) return true;
+  return RegExp(r'^[\?\uff1f\-\u2014\u2013_\s/\.·•]+$').hasMatch(t);
+}
+
 ImageProvider? _findImageProvider(Comic comic) {
   // 自定义封面优先
   final customPath = CustomCoverManager.getCustomCoverPath(
@@ -235,7 +329,7 @@ class ComicTile extends StatelessWidget {
     final favoriteText = 'Add to favorites'.tl;
     showMenuX(App.rootContext, location, [
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+        icon: KcIcon(Symbols.book_2_rounded, size: 18),
         text: 'Details'.tl,
         onClick: () {
           App.mainNavigatorKey?.currentContext?.to(
@@ -249,7 +343,7 @@ class ComicTile extends StatelessWidget {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+        icon: KcIcon(Symbols.content_copy_rounded, size: 18),
         text: 'Copy Title'.tl,
         onClick: () {
           Clipboard.setData(ClipboardData(text: comic.title));
@@ -258,14 +352,14 @@ class ComicTile extends StatelessWidget {
       ),
       if (!customTexts.contains(favoriteText))
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 18),
+          icon: KcIcon(Symbols.favorite_rounded, size: 18),
           text: favoriteText,
           onClick: () {
             addFavorite([comic]);
           },
         ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+        icon: KcIcon(Symbols.close_rounded, size: 18),
         text: 'Block'.tl,
         onClick: () => block(context),
       ),
@@ -277,19 +371,23 @@ class ComicTile extends StatelessWidget {
   Widget build(BuildContext context) {
     var type = displayMode ?? appdata.settings['comicDisplayMode'];
 
-    var isFavorite = appdata.settings['showFavoriteStatusOnTile']
-        ? LocalFavoritesManager().isExist(
-            comic.id,
-            ComicType.fromKey(comic.sourceKey),
-          )
-        : false;
-    var history = appdata.settings['showHistoryStatusOnTile']
-        ? HistoryManager().find(comic.id, ComicType.fromKey(comic.sourceKey))
-        : null;
-    // Use pre-computed values when available (from SliverGridComics batch query)
+    // 网格层（SliverGridComics / SliverPagedComics）已批量预查时直接复用，
+    // 跳过每张卡片重复的同步 SQLite 查询。
+    bool isFavorite;
+    History? history;
     if (this.isFavorite != null) {
       isFavorite = this.isFavorite!;
       history = this.history;
+    } else {
+      isFavorite = appdata.settings['showFavoriteStatusOnTile']
+          ? LocalFavoritesManager().isExist(
+              comic.id,
+              ComicType.fromKey(comic.sourceKey),
+            )
+          : false;
+      history = appdata.settings['showHistoryStatusOnTile']
+          ? HistoryManager().find(comic.id, ComicType.fromKey(comic.sourceKey))
+          : null;
     }
     // 收藏/历史/本地等库页面（FavoriteBadgeScope.disabled 包裹）不显示
     // 「已收藏」角标；阅读进度角标不受影响，历史页需要它。
@@ -300,63 +398,84 @@ class ComicTile extends StatelessWidget {
       history!.page = 1;
     }
 
+    final thinProgress = ThinProgressScope.of(context);
     Widget? histBadge;
     if (history != null) {
       final hasProgress = history.maxPage != null && history.maxPage! > 0;
       final progress = hasProgress
           ? (history.page / history.maxPage!).clamp(0.0, 1.0)
           : 0.0;
-      final text = hasProgress
-          ? "Ep @ep·@progress%".tlParams({
-              'ep': history.ep,
-              'progress': (progress * 100).toInt(),
-            })
-          : "Ep @ep".tlParams({'ep': history.ep});
-      histBadge = ClipRRect(
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(kcCardInnerRadius),
-          bottomRight: Radius.circular(kcCardInnerRadius),
-        ),
-        child: Container(
-          height: 16,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.55),
-          ),
-          child: Stack(
-            children: [
-              if (hasProgress)
-                FractionallySizedBox(
-                  widthFactor: progress,
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    color: kcAccentColor(context).withValues(alpha: 0.70),
-                  ),
-                ),
-              Center(
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    color: Colors.white,
-                    // 10sp 中文在 3x 屏上只有约 3mm 高，进度数字几乎糊成一条；
-                    // 提到 11sp（徽标类下限），16dp 的条高仍放得下（11 * 1.2 = 13.2）。
-                    fontSize: kcFont11,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black.withValues(alpha: 0.60),
-                        blurRadius: 2,
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      if (thinProgress) {
+        if (hasProgress && progress > 0) {
+          histBadge = ClipRRect(
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(kcCardInnerRadius),
+              bottomRight: Radius.circular(kcCardInnerRadius),
+            ),
+            child: Container(
+              height: 3,
+              color: Colors.black.withValues(alpha: 0.28),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: progress,
+                child: Container(color: kcAccentColor(context)),
               ),
-            ],
+            ),
+          );
+        }
+      } else {
+        final text = hasProgress
+            ? "Ep @ep·@progress%".tlParams({
+                'ep': history.ep,
+                'progress': (progress * 100).toInt(),
+              })
+            : "Ep @ep".tlParams({'ep': history.ep});
+        histBadge = ClipRRect(
+          borderRadius: BorderRadius.only(
+            bottomLeft: Radius.circular(kcCardInnerRadius),
+            bottomRight: Radius.circular(kcCardInnerRadius),
           ),
-        ),
-      );
+          child: Container(
+            height: 16,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+            ),
+            child: Stack(
+              children: [
+                if (hasProgress)
+                  FractionallySizedBox(
+                    widthFactor: progress,
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      color: kcAccentColor(context).withValues(alpha: 0.70),
+                    ),
+                  ),
+                Center(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      color: Colors.white,
+                      // 10sp 中文在 3x 屏上只有约 3mm 高，进度数字几乎糊成一条；
+                      // 提到 11sp（徽标类下限），16dp 的条高仍放得下（11 * 1.2 = 13.2）。
+                      fontSize: kcFont11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      shadows: [
+                        Shadow(
+                          color: Colors.black.withValues(alpha: 0.60),
+                          blurRadius: 2,
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
     }
 
     Widget child = type == 'detailed'
@@ -432,37 +551,43 @@ class ComicTile extends StatelessWidget {
   /// 图形徽章都更直白。高度固定 19dp 不随封面缩放：文字可读性
   /// 有下限，窄列表封面（60dp）上胶囊占比高但仍在设计稿比例内。
   /// AMOLED 下沿用入口卡的「页面级品牌标记」豁免保持品牌红。
+  /// 方案 4 · 封面左上角磨砂微标「已收藏」：
+  /// 19dp 高暗透底 + 5dp 品牌红点（AMOLED 退化为白点）+ 白色「已收藏」文字，
+  /// 不贴大块红心遮挡画面，在亮/暗封面上都清晰克制。
   Widget _buildFavoriteCornerBadge(BuildContext context, double side) {
-    // 距右上边缘留呼吸缝：贴边会跟封面圆角打架，悬浮一点才像徽章。
+    final dotColor = kcIsAmoled() ? Colors.white : kcAccentColor(context);
     return Padding(
-      padding: EdgeInsets.only(top: side * 0.36, right: side * 0.22),
+      padding: const EdgeInsets.only(top: kcSpace6, left: kcSpace6),
       child: Container(
         height: 19,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
+        padding: const EdgeInsets.symmetric(horizontal: kcSpace6),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kcRadius8),
-          color: kcAccentColor(context),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 3,
-              offset: const Offset(0, 1),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(kcRadius6),
+          color: Colors.black.withValues(alpha: 0.66),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.16),
+            width: kcHairline,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.favorite, size: 11, color: kcOnAccentColor),
-            const SizedBox(width: 3),
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dotColor,
+              ),
+            ),
+            const SizedBox(width: kcSpaceXs),
             Text(
-              'Favorited'.tl,
-              style: TextStyle(
-                // 图片上的徽标下限是 kcFont11：10 在 3x 屏上中文只有约 3mm 高。
+              "Favorited".tl,
+              style: const TextStyle(
                 fontSize: kcFont11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
                 height: 1.0,
-                color: kcOnAccentColor,
               ),
             ),
           ],
@@ -580,7 +705,7 @@ class ComicTile extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(kcCardInnerRadius),
                     child: Align(
-                      alignment: Alignment.topRight,
+                      alignment: Alignment.topLeft,
                       child: _buildFavoriteCornerBadge(context, badgeSize),
                     ),
                   ),
@@ -619,7 +744,7 @@ class ComicTile extends StatelessWidget {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    height: 16,
+                    height: ThinProgressScope.of(context) ? 3 : 16,
                     child: histBadge,
                   ),
               ],
@@ -692,7 +817,7 @@ class ComicTile extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(kcCardInnerRadius),
                     child: Align(
-                      alignment: Alignment.topRight,
+                      alignment: Alignment.topLeft,
                       child: _buildFavoriteCornerBadge(context, badgeSize),
                     ),
                   ),
@@ -700,34 +825,69 @@ class ComicTile extends StatelessWidget {
               )
             : null;
 
+        final shelfLedge =
+            BookshelfLedgeScope.of(context) && !showTitleAtBottom;
+        final coverRadius = shelfLedge
+            ? const BorderRadius.only(
+                topLeft: Radius.circular(kcCardInnerRadius),
+                topRight: Radius.circular(kcCardInnerRadius),
+                bottomLeft: Radius.circular(kcRadius4),
+                bottomRight: Radius.circular(kcRadius4),
+              )
+            : BorderRadius.circular(kcCardInnerRadius);
+
         Widget image = Container(
           decoration: BoxDecoration(
             color: context.colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(kcCardInnerRadius),
+            borderRadius: coverRadius,
             boxShadow: [kcCardShadow(context), ...kcContourGlow(context)],
           ),
           clipBehavior: Clip.antiAlias,
-          child: buildImage(context),
+          child: shelfLedge
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    buildImage(context),
+                    // 藏书阁微书脊压痕：左侧极克制的 6dp 阴影过渡，让封面有实体装帧感。
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: kcSpace6,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.16),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : buildImage(context),
         );
 
         if (heroID != null) {
           image = Hero(tag: "cover$heroID", child: image);
         }
 
-        return InkWell(
-          borderRadius: BorderRadius.circular(kcCardRadius),
-          onTap: _onTap,
-          onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
-          onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
-          child: Column(
-            children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: image),
+        final coverStack = Stack(
+          children: [
+            Positioned.fill(child: image),
                     Align(
                       alignment: Alignment.topLeft,
                       child: (() {
+                        if (ThinProgressScope.of(context) &&
+                            !badgeAsTopLeftSource) {
+                          return const SizedBox();
+                        }
                         String? text;
                         if (badgeAsTopLeftSource &&
                             badge != null &&
@@ -736,7 +896,7 @@ class ComicTile extends StatelessWidget {
                         } else {
                           text = comic.subtitle?.replaceAll('\n', '').trim();
                         }
-                        if (text == null || text.isEmpty) {
+                        if (text == null || _isDirtyCoverBadge(text)) {
                           return const SizedBox();
                         }
                         final fontSize = constraints.maxWidth < 80
@@ -827,7 +987,7 @@ class ComicTile extends StatelessWidget {
                             ? 10.0
                             : 12.0;
 
-                        if (text == null || text.isEmpty) {
+                        if (text == null || _isDirtyCoverBadge(text)) {
                           return const SizedBox();
                         }
 
@@ -923,7 +1083,7 @@ class ComicTile extends StatelessWidget {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: 16,
+                        height: ThinProgressScope.of(context) ? 3 : 16,
                         child: histBadge,
                       ),
                     if (favBadge != null) favBadge,
@@ -936,34 +1096,100 @@ class ComicTile extends StatelessWidget {
                         child: _buildBottomMetadataPill(context, constraints),
                       ),
                   ],
+                );
+
+        Widget content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: shelfLedge
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: kcSpace6),
+                      child: coverStack,
+                    )
+                  : coverStack,
+            ),
+            if (shelfLedge) _buildShelfLedge(context),
+            if (!showTitleAtBottom)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  shelfLedge ? kcSpace6 : kcSpaceXs,
+                  shelfLedge ? kcSpace6 : kcSpaceXs,
+                  shelfLedge ? kcSpace6 : kcSpaceXs,
+                  0,
                 ),
-              ),
-              if (!showTitleAtBottom)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(kcSpaceXs, kcSpaceXs, kcSpaceXs, 0),
-                  child: Text(
-                    comic.title.replaceAll('\n', ''),
-                    maxLines: titleMaxLines,
-                    // clip 会把字从中间劈开（「美奈酱与千寻姊」截在笔画上），
-                    // 窄卡更常见；改省略号，截断位置看起来是排版而非故障。
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: titleFont,
-                      // 行高锁定：卡槽高度按 [comicTileTitleBlock] 算，
-                      // 靠字体默认 metrics 会随系统字体/Sans fallback 漂移，
-                      // 高度对不上时多出来的部分就是一整条空白。
-                      height: 1.3,
-                    ),
+                child: Text(
+                  comic.title.replaceAll('\n', ''),
+                  maxLines: titleMaxLines,
+                  // clip 会把字从中间劈开（「美奈酱与千寻姊」截在笔画上），
+                  // 窄卡更常见；改省略号，截断位置看起来是排版而非故障。
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: titleFont,
+                    // 行高锁定：卡槽高度按 [comicTileTitleBlock] 算，
+                    // 靠字体默认 metrics 会随系统字体/Sans fallback 漂移，
+                    // 高度对不上时多出来的部分就是一整条空白。
+                    height: 1.3,
                   ),
                 ),
-            ],
-          // 卡座内衬只留 4dp：之前 6/8 再叠 _SelectableComicCell 的 6dp
-          // margin + 2dp 透明边，一本封面上下各空出 16dp，看起来就是「框没
-          // 填满」。收紧后封面向卡座四边撑开，相邻两卡之间仍有 8dp 呼吸。
-          ).paddingHorizontal(kcSpaceXs).paddingVertical(kcSpaceXs),
+              ),
+          ],
+        );
+
+        content = shelfLedge
+            ? content.paddingVertical(kcSpaceXs)
+            : content.paddingHorizontal(kcSpaceXs).paddingVertical(kcSpaceXs);
+
+        return InkWell(
+          borderRadius: BorderRadius.circular(kcCardRadius),
+          onTap: _onTap,
+          onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
+          onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
+          child: content,
         );
       },
+    );
+  }
+
+  /// 藏书阁书架托板：贴在每本封面底缘并水平拉通到格宽，整排无缝连成一道
+  /// 极简建筑感书架托板；AMOLED 退化为纯灰细线，无彩色与厚阴影。
+  Widget _buildShelfLedge(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final amoled = kcIsAmoled();
+    return Container(
+      height: kcSpace6,
+      decoration: BoxDecoration(
+        gradient: amoled
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  cs.surfaceContainerLow,
+                  cs.surfaceContainerHighest.withValues(
+                    alpha: isDark ? 0.95 : 0.85,
+                  ),
+                ],
+              ),
+        color: amoled ? cs.surfaceContainerHigh : null,
+        border: Border(
+          top: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.16),
+            width: 0.5,
+          ),
+        ),
+        boxShadow: amoled
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.08),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+      ),
     );
   }
 
@@ -1114,9 +1340,11 @@ class _ComicDescription extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Create a new filtered list instead of mutating the original.
+    // 顺手过滤掉 N/A、??、Unknown 等脏占位标签，避免列表底部出现灰色脏标签。
     final processedTags = tags
         ?.where((element) => element.removeAllBlank != "")
         .map((s) => s.replaceAll("\n", " "))
+        .where((s) => !_isDirtyCoverBadge(s.split(':').last))
         .toList();
     var enableTranslate =
         App.locale.languageCode == 'zh' && this.enableTranslate;
@@ -1175,26 +1403,18 @@ class _ComicDescription extends StatelessWidget {
                       for (var s in processedTags)
                         Builder(
                           builder: (context) {
-                            final brightness = Theme.of(context).brightness;
-                            final amoled = appdata.isAmoledMode;
-                            final bg = s == "Unavailable"
-                                ? context.colorScheme.surfaceContainerHighest
-                                : kcTagColor(
-                                    kcStableHash(s.split(':').last),
-                                    brightness,
-                                    amoled: amoled,
-                                  );
+                            final cs = context.colorScheme;
                             return Container(
                               height: tagHeight,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: kcSpaceSm,
                               ),
                               constraints: BoxConstraints(
                                 maxWidth: constraints.maxWidth * 0.45,
                               ),
                               decoration: BoxDecoration(
-                                color: bg,
-                                borderRadius: BorderRadius.circular(kcRadius10),
+                                color: cs.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(kcRadius6),
                               ),
                               child: Center(
                                 widthFactor: 1,
@@ -1204,9 +1424,7 @@ class _ComicDescription extends StatelessWidget {
                                       : s.split(':').last,
                                   style: TextStyle(
                                     fontSize: kcCaption,
-                                    color: s == "Unavailable"
-                                        ? context.colorScheme.onSurfaceVariant
-                                        : kcTagTextColor(bg),
+                                    color: cs.onSurfaceVariant,
                                   ),
                                   softWrap: true,
                                   overflow: TextOverflow.ellipsis,
@@ -1241,9 +1459,9 @@ class _ComicDescription extends StatelessWidget {
                 ],
               ),
             ),
-            // badge 可能为空串（Comic.language 来自 JS 源，无校验），
+            // badge 可能为空串或 N/A 占位符（Comic.language 来自 JS 源，无校验），
             // badge![0] 对空串抛 RangeError 会让整个列表页崩。
-            if (badge != null && badge!.isNotEmpty)
+            if (badge != null && !_isDirtyCoverBadge(badge))
               AppBadge(
                 "${badge![0].toUpperCase()}${badge!.substring(1).toLowerCase()}",
                 type: AppBadgeType.neutral,
@@ -1616,7 +1834,7 @@ class _SelectableComicCell extends StatelessWidget {
                   ],
                 ),
                 child: Icon(
-                  Icons.check_rounded,
+                  Symbols.check_rounded,
                   size: 15,
                   color: kcOnAccentColor,
                 ),
@@ -1870,14 +2088,23 @@ class ComicListState extends State<ComicList> {
     'nextUrl': _nextUrl,
   };
 
-  void restoreState(Map<String, dynamic>? state) {
-    if (state == null || !enablePageStorage) {
+  void restoreState(Object? state) {
+    // PageStorage 是按 key 共享的：祖先（TabBar 滚动偏移等）可能往同一个
+    // bucket 写过非 Map 值。类型不符时直接丢弃，别让脏状态打挂整页。
+    if (state is! Map<String, dynamic> || !enablePageStorage) {
       return;
     }
     _maxPage = state['maxPage'];
     _data.clear();
-    _data.addAll(state['data']);
-    _page = state['page'];
+    final data = state['data'];
+    if (data is Map) {
+      for (final entry in data.entries) {
+        if (entry.key is int && entry.value is List<Comic>) {
+          _data[entry.key as int] = List<Comic>.from(entry.value as List<Comic>);
+        }
+      }
+    }
+    _page = state['page'] ?? 1;
     _error = state['error'];
     // loading 是瞬态：加载中写进的 true 若被恢复，_loadPage 的
     // `_loading[page] == true` 守卫会让该页永久停在骨架屏，没有任何
@@ -1973,7 +2200,7 @@ class ComicListState extends State<ComicList> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ToolsPillButton(
-            icon: HugeIcons.strokeRoundedArrowLeft01,
+            icon: Symbols.chevron_left_rounded,
             tooltip: "Previous page".tl,
             // 不按 48dp 撑宽：那一圈多出来的宽度正是胶囊偏长的一半来源。
             // 34dp 见 [kcPagerArrowSize]，仍是一个指腹的触点。
@@ -1982,7 +2209,7 @@ class ComicListState extends State<ComicList> {
           ),
           _buildPageLabel(loading: loading),
           ToolsPillButton(
-            icon: HugeIcons.strokeRoundedArrowRight01,
+            icon: Symbols.chevron_right_rounded,
             tooltip: "Next page".tl,
             minSize: kcPagerArrowSize,
             onPressed: maxPage == null || _page < maxPage
@@ -2035,11 +2262,7 @@ class ComicListState extends State<ComicList> {
             if (loading)
               KcInlineSpinner(size: 12, color: cs.onSurfaceVariant)
             else
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowDown01,
-                size: 12,
-                color: cs.onSurfaceVariant,
-              ),
+              KcIcon(Symbols.keyboard_arrow_down_rounded, size: 12, color: cs.onSurfaceVariant),
           ],
         ),
       ),
@@ -2112,7 +2335,10 @@ class ComicListState extends State<ComicList> {
         },
       );
     } finally {
-      controller.dispose();
+      Future<void>.delayed(
+        const Duration(milliseconds: 350),
+        controller.dispose,
+      );
     }
   }
 
@@ -2207,7 +2433,7 @@ class ComicListState extends State<ComicList> {
           "This source is misconfigured: loadPage and loadNext cannot both be null"
               .tl;
       Future.microtask(() {
-        setState(() {});
+        if (mounted) setState(() {});
       });
       return;
     }
@@ -2265,11 +2491,13 @@ class ComicListState extends State<ComicList> {
       }
     } finally {
       _loading[page] = false;
-      storeState();
-      // 只在「用户主动翻到的页」加载成功后预取，静默加载自己不再触发预取，
-      // 否则会顺着 2、3、4… 一路把整本分类全下完。
-      if (!silent && _error == null && _data[page] != null) {
-        _prefetch(page + 1);
+      if (mounted) {
+        storeState();
+        // 只在「用户主动翻到的页」加载成功后预取，静默加载自己不再触发预取，
+        // 否则会顺着 2、3、4… 一路把整本分类全下完。
+        if (!silent && _error == null && _data[page] != null) {
+          _prefetch(page + 1);
+        }
       }
     }
   }
@@ -2508,10 +2736,7 @@ class ComicListState extends State<ComicList> {
                 children: [
                   Row(
                     children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedAlertCircle,
-                        size: 18,
-                      ),
+                      KcIcon(Symbols.error_rounded, size: 18),
                       const SizedBox(width: 8),
                       Expanded(child: Text(_error!, maxLines: 3)),
                     ],
@@ -2706,18 +2931,10 @@ class _Star extends StatelessWidget {
       height: size,
       child: Stack(
         children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedStar,
-            size: 18,
-            color: context.colorScheme.secondary,
-          ),
+          KcIcon(Symbols.star_rounded, size: 18, color: context.colorScheme.secondary),
           ClipRect(
             clipper: _StarClipper(value),
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedStar,
-              size: 18,
-              color: context.colorScheme.secondary,
-            ),
+            child: KcIcon(Symbols.star_rounded, size: 18, color: context.colorScheme.secondary),
           ),
         ],
       ),
@@ -2855,11 +3072,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     List<Widget> children = [];
     for (int i = 0; i < full; i++) {
       children.add(
-        HugeIcon(
-          icon: HugeIcons.strokeRoundedStar,
-          size: 18,
-          color: context.colorScheme.secondary,
-        ),
+        KcIcon(Symbols.star_rounded, size: 18, color: context.colorScheme.secondary),
       );
       if (i < widget.count - 1) {
         children.add(SizedBox(width: widget.padding));
@@ -2869,11 +3082,7 @@ class _RatingWidgetState extends State<RatingWidget> {
       children.add(
         ClipRect(
           clipper: _SMClipper(rating: star() * widget.size),
-          child: HugeIcon(
-            icon: HugeIcons.strokeRoundedStar,
-            size: 18,
-            color: context.colorScheme.secondary,
-          ),
+          child: KcIcon(Symbols.star_rounded, size: 18, color: context.colorScheme.secondary),
         ),
       );
     }
@@ -2885,11 +3094,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     List<Widget> children = [];
     for (int i = 0; i < widget.count; i++) {
       children.add(
-        HugeIcon(
-          icon: HugeIcons.strokeRoundedStar,
-          size: 18,
-          color: context.colorScheme.secondary,
-        ),
+        KcIcon(Symbols.star_rounded, size: 18, color: context.colorScheme.secondary),
       );
       if (i < widget.count - 1) {
         children.add(SizedBox(width: widget.padding));
@@ -3257,7 +3462,7 @@ class PaginatedSliverGridComicsState extends State<PaginatedSliverGridComics>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, size: 48),
+              KcIcon(Symbols.error_rounded, size: 48),
               const SizedBox(height: 8),
               Text(_error.toString()),
             ],

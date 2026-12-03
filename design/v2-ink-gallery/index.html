@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KongComic UI v2.0 设计稿 — 墨纸画廊 · Ink &amp; Gallery（1.5K 全量布局优化与风格统一）</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="studio-header">
+    <div class="studio-brand">
+      <div class="studio-logo">KC</div>
+      <div class="studio-title-wrap">
+        <h1>KongComic UI v2.0 · 墨纸画廊（Ink &amp; Gallery）</h1>
+        <p>1.5K 真机全量 13 页布局优化与风格统一 · 浅色宣纸 / 深色暗影 / AMOLED 零彩 · Flutter Token 1:1 映射</p>
+      </div>
+    </div>
+
+    <div class="studio-controls">
+      <div class="seg-group" role="group" aria-label="视图模式">
+        <button class="seg-btn accent-active active" data-view-mode="interactive">交互真机</button>
+        <button class="seg-btn accent-active" data-view-mode="board">12 屏画廊总览</button>
+        <button class="seg-btn accent-active" data-view-mode="compare">三主题同屏对比</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="外观主题">
+        <button class="seg-btn active" data-theme-btn="light">浅色 · 暖宣纸</button>
+        <button class="seg-btn" data-theme-btn="dark">深色 · 暗影厅</button>
+        <button class="seg-btn" data-theme-btn="amoled">AMOLED · 零彩</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="组件状态检视">
+        <button class="seg-btn active" data-ui-state="normal">正常态</button>
+        <button class="seg-btn" data-ui-state="loading">加载骨架</button>
+        <button class="seg-btn" data-ui-state="empty">空态</button>
+        <button class="seg-btn" data-ui-state="error">封面重试</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main" id="studio-stage"></main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

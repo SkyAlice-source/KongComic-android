@@ -40,11 +40,90 @@ class CustomSlider extends StatefulWidget {
 
 class _CustomSliderState extends State<CustomSlider> {
   late double value;
+  bool _dragging = false;
+  OverlayEntry? _bubbleEntry;
+  double _thumbGlobalX = 0;
+  double _sliderTopY = 0;
 
   @override
   void initState() {
     super.initState();
     value = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _removeBubble();
+    super.dispose();
+  }
+
+  void _removeBubble() {
+    _bubbleEntry?.remove();
+    _bubbleEntry = null;
+  }
+
+  void _updateBubble(BuildContext context, double localDx, double maxWidth) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final topLeft = box.localToGlobal(Offset.zero);
+    final clampedDx = localDx.clamp(24.0, (maxWidth - 24.0).clamp(24.0, maxWidth));
+    _thumbGlobalX = topLeft.dx + clampedDx;
+    _sliderTopY = topLeft.dy;
+    if (_bubbleEntry == null) {
+      _bubbleEntry = OverlayEntry(
+        builder: (ctx) {
+          final maxVal = widget.max.round();
+          final curVal = value.round();
+          final pct = maxVal > 0
+              ? ((curVal / maxVal) * 100).clamp(0, 100).round()
+              : 0;
+          return Positioned(
+            left: (_thumbGlobalX - 62).clamp(
+              kcSpaceMd,
+              MediaQuery.sizeOf(ctx).width - 124 - kcSpaceMd,
+            ),
+            top: (_sliderTopY - 42).clamp(kcSpaceLg, double.infinity),
+            child: IgnorePointer(
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  width: 124,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: kcReaderHudBg.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      width: kcHairline,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.30),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    "P$curVal / $maxVal · $pct%",
+                    style: const TextStyle(
+                      fontSize: kcCaption,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      Overlay.maybeOf(context)?.insert(_bubbleEntry!);
+    } else {
+      _bubbleEntry!.markNeedsBuild();
+    }
   }
 
   @override
@@ -148,6 +227,31 @@ class _CustomSliderState extends State<CustomSlider> {
                     (dx / gap).round() * gapValue + widget.min,
                   );
                 },
+                onHorizontalDragStart: (details) {
+                  setState(() => _dragging = true);
+                  _updateBubble(context, details.localPosition.dx, constraints.maxWidth);
+                },
+                onHorizontalDragUpdate: (details) {
+                  var rawDx = details.localPosition.dx.clamp(0.0, constraints.maxWidth);
+                  var dx = widget.reversed ? constraints.maxWidth - rawDx : rawDx;
+                  var gap = constraints.maxWidth / widget.divisions;
+                  var gapValue = (widget.max - widget.min) / widget.divisions;
+                  final next = ((dx / gap).round() * gapValue + widget.min)
+                      .clamp(widget.min, widget.max);
+                  if (next != value) {
+                    setState(() => value = next);
+                    widget.onChanged.call(next);
+                  }
+                  _updateBubble(context, rawDx, constraints.maxWidth);
+                },
+                onHorizontalDragEnd: (_) {
+                  _removeBubble();
+                  if (_dragging) setState(() => _dragging = false);
+                },
+                onHorizontalDragCancel: () {
+                  _removeBubble();
+                  if (_dragging) setState(() => _dragging = false);
+                },
                 onVerticalDragUpdate: (details) {
                   var dx = details.localPosition.dx;
                   if (dx > constraints.maxWidth || dx < 0) return;
@@ -167,8 +271,12 @@ class _CustomSliderState extends State<CustomSlider> {
                       borderRadius: const BorderRadius.all(
                         Radius.circular(kcPillRadius),
                       ),
-                      child: SizedBox(
-                        height: 28,
+                      child: AnimatedContainer(
+                        duration: kcReduceMotion(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 120),
+                        curve: Curves.easeOutCubic,
+                        height: _dragging ? 32 : 28,
                         child: Stack(
                           children: [
                             // 空轨道

@@ -189,11 +189,11 @@ class _AppWebviewState extends State<AppWebview> {
       Tooltip(
         message: "More".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedMoreHorizontal, size: 18),
+          icon: KcIcon(Symbols.more_horiz_rounded, size: 18),
           onPressed: () {
             showMenuX(context, Offset(context.width, context.padding.top), [
               MenuEntry(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedBrowser, size: 18),
+                icon: KcIcon(Symbols.web_rounded, size: 18),
                 text: "Open in browser".tl,
                 onClick: () async {
                   final url = await controller?.getUrl();
@@ -201,7 +201,7 @@ class _AppWebviewState extends State<AppWebview> {
                 },
               ),
               MenuEntry(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+                icon: KcIcon(Symbols.content_copy_rounded, size: 18),
                 text: "Copy link".tl,
                 onClick: () async {
                   final url = await controller?.getUrl();
@@ -211,7 +211,7 @@ class _AppWebviewState extends State<AppWebview> {
                 },
               ),
               MenuEntry(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+                icon: KcIcon(Symbols.refresh_rounded, size: 18),
                 text: "Reload".tl,
                 onClick: () => controller?.reload(),
               ),

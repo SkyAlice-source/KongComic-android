@@ -135,6 +135,13 @@ class _App {
     WidgetsBinding.instance.addObserver(_ImageCacheMemoryObserver());
     cachePath = (await getApplicationCacheDirectory()).path;
     dataPath = (await getApplicationSupportDirectory()).path;
+    // sqlite3.open 不会创建父目录：目录不存在时直接抛 SqliteException(14)
+    // "unable to open database file"。后台 WorkManager 是独立引擎 / isolate，
+    // 可能比主引擎更早跑到 initComponents（实测 FollowUpdates 后台任务就在
+    // HistoryManager.init 栽在这里，且被 catch 成「静默不追更」）。
+    // 这里把两个根目录补齐，保证任何入口初始化 DB 时目录一定存在。
+    Directory(cachePath).createSync(recursive: true);
+    Directory(dataPath).createSync(recursive: true);
     if (isAndroid) {
       final extDir = await getExternalStorageDirectory();
       if (extDir != null) {

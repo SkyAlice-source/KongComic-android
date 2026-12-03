@@ -250,7 +250,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                   backgroundColor: kcAccentColor(context),
                   foregroundColor: kcOnAccentColor,
                   onPressed: hasReadHistory ? continueRead : () => read(),
-                  icon: const Icon(Icons.menu_book_rounded),
+                  icon: const Icon(Symbols.menu_book_rounded),
                   label: Text((hasReadHistory ? 'Continue' : 'Read').tl),
                 ),
               ],
@@ -387,33 +387,75 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         duration: AppAnimations.duration(const Duration(milliseconds: 200)),
         child: Text(comic.title),
       ),
-      actions: [
-        // 复制（合并 ID / 标题）
-        Builder(
-          builder: (btnCtx) => IconButton(
-            onPressed: () => _showCopyMenu(btnCtx),
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
-            tooltip: "Copy".tl,
-          ),
-        ),
-        // 封面（合并 本地 / 漫画页）
-        Builder(
-          builder: (btnCtx) => IconButton(
-            onPressed: () => _showCoverMenu(btnCtx),
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 18),
-            tooltip:
-                CustomCoverManager.hasCustomCover(comic.sourceKey, comic.id)
-                ? "Change Cover".tl
-                : "Set Cover".tl,
-          ),
-        ),
-      ],
+
     );
 
-    yield const SliverPadding(padding: EdgeInsets.only(top: kcSpaceSm));
-
     yield SliverLazyToBoxAdapter(
-      child: Row(
+      child: Stack(
+        children: [
+          if (!kcIsAmoled())
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: IgnorePointer(
+                  child: ClipRect(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Opacity(
+                          opacity: Theme.of(context).brightness == Brightness.dark
+                              ? 0.22
+                              : 0.14,
+                          // 顶边淡入：定宽顶栏（pinned SliverAppbar）画的是不透明
+                          // 页面底色，而这块封面模糊从自己的顶边以 85% 强度起步，
+                          // 两者之间就是一条硬色带（用户看到的「分层」）。用
+                          // dstIn 渐变把模糊图的顶部 alpha 收到 0，接缝处与顶栏
+                          // 底色完全同色，滚动时才逐渐显影。
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (rect) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Colors.white],
+                              stops: [0.0, 0.5],
+                            ).createShader(rect),
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                            child: Image(
+                              image: CachedImageProvider(
+                                widget.cover ?? comic.cover,
+                                sourceKey: comic.sourceKey,
+                                cid: comic.id,
+                              ),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Theme.of(context)
+                                    .scaffoldBackgroundColor
+                                    .withValues(alpha: 0.15),
+                                Theme.of(context).scaffoldBackgroundColor,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: kcSpaceSm, bottom: kcSpaceXs),
+            child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(width: 16),
@@ -463,19 +505,33 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               children: [
                 SelectableText(
                   comic.title,
-                  style: TextStyle(fontSize: kcSectionTitle),
+                  style: TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
                 if (comic.subTitle != null)
                   SelectableText(
                     comic.subTitle!,
-                    style: TextStyle(fontSize: kcBody),
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ).paddingVertical(4),
                 Text(
                   (ComicSource.find(comic.sourceKey)?.name) ?? '',
-                  style: TextStyle(fontSize: kcCaption),
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
           ),
         ],
       ),
@@ -485,146 +541,215 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   Widget buildActions() {
     bool isMobile = context.width < changePoint;
     bool hasHistory = history != null && (history!.ep > 1 || history!.page > 1);
+    final cs = Theme.of(context).colorScheme;
+    final secondaryActions = <Widget>[
+      if (hasHistory && !isMobile)
+        _ActionButton(
+          icon: KcIcon(Symbols.book_2_rounded, size: 18),
+          text: 'Continue'.tl,
+          onPressed: continueRead,
+          iconColor: kcBrandAdaptive(context),
+        ),
+      if (!isMobile)
+        _ActionButton(
+          icon: KcIcon(Symbols.play_circle_rounded, size: 18),
+          text: 'Start'.tl,
+          onPressed: read,
+          iconColor: kcBrandAdaptive(context),
+        ),
+      _ActionButton(
+        icon: KcIcon(Symbols.download_rounded, size: isMobile ? 21 : 18),
+        activeIcon: KcIcon(
+          Symbols.check_circle_rounded,
+          size: isMobile ? 21 : 18,
+          color: kcBrandAdaptive(context),
+        ),
+        isActive: isDownloaded,
+        text: isDownloaded ? "Downloaded".tl : 'Download'.tl,
+        onPressed: download,
+        isLoading: _downloadTask != null,
+        iconColor: isMobile ? null : kcBrandAdaptive(context),
+        vertical: isMobile,
+      ),
+      if (data!.isLiked != null)
+        _ActionButton(
+          icon: KcIcon(Symbols.thumb_up_rounded, size: isMobile ? 21 : 18),
+          activeIcon: KcIcon(
+            Symbols.thumb_up_rounded,
+            size: isMobile ? 21 : 20,
+            color: kcBrandAdaptive(context),
+            filled: true,
+          ),
+          isActive: isLiked,
+          text:
+              ((data!.likesCount != null)
+                      ? (data!.likesCount! + (isLiked ? 1 : 0))
+                      : (isLiked ? 'Liked'.tl : 'Like'.tl))
+                  .toString(),
+          isLoading: isLiking,
+          onPressed: likeOrUnlike,
+          iconColor: isMobile ? null : kcBrandAdaptive(context),
+          vertical: isMobile,
+        ),
+      _ActionButton(
+        icon: KcHeartBounce(
+          active: isFavorite || isAddToLocalFav,
+          child: KcIcon(Symbols.favorite_rounded, size: isMobile ? 21 : 20),
+        ),
+        activeIcon: KcHeartBounce(
+          active: isFavorite || isAddToLocalFav,
+          child: KcIcon(
+            Symbols.favorite_rounded,
+            size: isMobile ? 21 : 20,
+            color: kcBrandAdaptive(context),
+            filled: true,
+            animateFill: true,
+          ),
+        ),
+        isActive: isFavorite || isAddToLocalFav,
+        text: (isFavorite || isAddToLocalFav)
+            ? 'Favorited'.tl
+            : 'Favorite'.tl,
+        onPressed: openFavPanel,
+        onLongPressed: quickFavorite,
+        iconColor: isMobile ? null : kcBrandAdaptive(context),
+        vertical: isMobile,
+      ),
+      if (comicSource?.commentsLoader != null)
+        _ActionButton(
+          icon: KcIcon(Symbols.chat_bubble_rounded, size: isMobile ? 21 : 18),
+          text: (comic.commentCount ?? 'Comments'.tl).toString(),
+          onPressed: showComments,
+          iconColor: isMobile ? null : kcBrandAdaptive(context),
+          vertical: isMobile,
+        ),
+      _ActionButton(
+        icon: KcIcon(Symbols.share_rounded, size: isMobile ? 21 : 18),
+        text: 'Share'.tl,
+        onPressed: share,
+        iconColor: isMobile ? null : kcBrandAdaptive(context),
+        vertical: isMobile,
+      ),
+      Builder(
+        builder: (btnCtx) => _ActionButton(
+          icon: KcIcon(Symbols.image_rounded, size: isMobile ? 21 : 18),
+          activeIcon: KcIcon(
+            Symbols.image_rounded,
+            size: isMobile ? 21 : 18,
+            color: kcBrandAdaptive(context),
+            filled: true,
+          ),
+          isActive: CustomCoverManager.hasCustomCover(
+            comic.sourceKey,
+            comic.id,
+          ),
+          text: "Cover".tl,
+          onPressed: () => _showCoverMenu(btnCtx),
+          iconColor: isMobile ? null : kcBrandAdaptive(context),
+          vertical: isMobile,
+        ),
+      ),
+    ];
+
+    String? rightMeta;
+    if (hasHistory && history!.maxPage != null) {
+      rightMeta = '${_lastReadEp().name} · P${history!.page}/${history!.maxPage}';
+    } else if (hasHistory) {
+      rightMeta = _lastReadEp().name;
+    } else if (_chapterTotal != null) {
+      rightMeta = '$_chapterTotal ${"Chapters".tl}';
+    }
+
     return SliverLazyToBoxAdapter(
       child: Column(
         children: [
-          ListView(
-            scrollDirection: Axis.horizontal,
-            // 12 + chip 自带 4 = 16dp，与下方主按钮、进度注脚的左右边距对齐。
-            padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-            children: [
-              if (hasHistory && !isMobile)
-                _ActionButton(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
-                  text: 'Continue'.tl,
-                  onPressed: continueRead,
-                  iconColor: kcBrandAdaptive(context),
-                ),
-              // 手机端主阅读入口已移到下方大按钮（继续/开始），这里只在桌面端放
-              // Start chip；否则手机上会出现「Start」chip 与下方「Read/Continue」大按钮
-              // 两个阅读入口并列，有历史时还会同时冒出「Start」和「Continue」两个。
-              if (!isMobile)
-                _ActionButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedPlayCircle,
-                    size: 18,
-                  ),
-                  text: 'Start'.tl,
-                  onPressed: read,
-                  iconColor: kcBrandAdaptive(context),
-                ),
-              // 「下载」从主按钮行移到动作行：它是对章节的批量操作，和收藏 /
-              // 评论 / 分享同属次级动作，不该和「继续阅读」平起平坐抢同一行宽度
-              // （两个药丸等宽不等宽都会让右边缘参差，主 CTA 反而变弱）。
-              // 下载中：只停用 + 转圈，不显示百分比 —— 百分比统一由下方下载卡片
-              // 表达，同一个数字不在两处出现。
-              if (isDownloaded)
-                _ActionButton(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 18),
-                  text: "Downloaded".tl,
-                  onPressed: null,
-                  iconColor: context.colorScheme.onSurfaceVariant,
-                )
-              else
-                _ActionButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedDownload04,
-                    size: 18,
-                  ),
-                  text: 'Download'.tl,
-                  onPressed: download,
-                  isLoading: _downloadTask != null,
-                  iconColor: kcBrandAdaptive(context),
-                ),
-              if (data!.isLiked != null)
-                _ActionButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedThumbsUp,
-                    size: 18,
-                  ),
-                  activeIcon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedThumbsUp,
-                    size: 20,
-                  ),
-                  isActive: isLiked,
-                  text:
-                      ((data!.likesCount != null)
-                              ? (data!.likesCount! + (isLiked ? 1 : 0))
-                              : (isLiked ? 'Liked'.tl : 'Like'.tl))
-                          .toString(),
-                  isLoading: isLiking,
-                  onPressed: likeOrUnlike,
-                  iconColor: kcBrandAdaptive(context),
-                ),
-              _ActionButton(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedFavourite,
-                  size: 20,
-                ),
-                activeIcon: Icon(
-                  Icons.favorite,
-                  size: 20,
-                  color: kcBrandAdaptive(context),
-                ),
-                isActive: isFavorite || isAddToLocalFav,
-                text: (isFavorite || isAddToLocalFav)
-                    ? 'Favorited'.tl
-                    : 'Favorite'.tl,
-                onPressed: openFavPanel,
-                onLongPressed: quickFavorite,
-                iconColor: kcBrandAdaptive(context),
-              ),
-              if (comicSource?.commentsLoader != null)
-                _ActionButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedComment01,
-                    size: 18,
-                  ),
-                  text: (comic.commentCount ?? 'Comments'.tl).toString(),
-                  onPressed: showComments,
-                  iconColor: kcBrandAdaptive(context),
-                ),
-              _ActionButton(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedShare01, size: 18),
-                text: 'Share'.tl,
-                onPressed: share,
-                iconColor: kcBrandAdaptive(context),
-              ),
-            ],
-          ).fixHeight(48),
-          // 手机端只有一个阅读入口，且它和进度是同一样东西：做成一张卡，整卡
-          // 命中即继续阅读。此前是「满宽实心按钮 + 下方进度注脚」，两个块各自
-          // 可点、各自有形状，读起来像两个按钮在抢同一个动作。
-          if (isMobile && hasHistory && history!.maxPage != null)
-            _ContinueReadingCard(
-              ep: _lastReadEp(),
-              page: history!.page,
-              maxPage: history!.maxPage!,
-              onTap: continueRead,
-            ).paddingHorizontal(16).paddingTop(12).paddingBottom(2)
-          else if (isMobile)
-            // 没有阅读历史时没有进度可合并，回到一颗满宽实心按钮。
+          // 方案 1 · 48dp 墨黑全圆胶囊 + 朱红播放三角点睛（深色模式自动反白，AMOLED 零彩色）：
+          // 无论未读还是继续阅读，统一为同一高度的克制信息型胶囊，把色彩焦点让给封面。
+          if (isMobile)
             Padding(
-              padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, 2),
-              child: SizedBox(
-                width: double.infinity,
-                child: Button.filled(
-                  onPressed: read,
-                  height: 52,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedPlayCircle,
-                        size: 20,
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                0,
+                kcSpaceLg,
+                kcSpaceSm,
+              ),
+              child: KcPressScale(
+                pressedScale: 0.98,
+                child: Material(
+                  color: cs.onSurface,
+                  borderRadius: BorderRadius.circular(kcPillRadius),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: hasHistory ? continueRead : read,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: kcMinTapTarget,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                        ),
+                        child: Row(
+                          children: [
+                            KcIcon(
+                              Symbols.play_arrow_rounded,
+                              size: 20,
+                              filled: true,
+                              color: kcIsAmoled()
+                                  ? cs.surface
+                                  : kcAccentColor(context),
+                            ),
+                            const SizedBox(width: kcSpaceSm),
+                            Text(
+                              hasHistory ? "Continue".tl : "Read".tl,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w600,
+                                color: cs.surface,
+                              ),
+                            ),
+                            if (rightMeta != null) ...[
+                              const SizedBox(width: kcSpaceMd),
+                              Expanded(
+                                child: Text(
+                                  rightMeta,
+                                  textAlign: TextAlign.right,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: kcCaption,
+                                    fontWeight: FontWeight.w500,
+                                    color: cs.surface.withValues(alpha: 0.72),
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Text("Read".tl),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
+          // 手机端：去框图标在上、均分整行；桌面端维持原有横向描边胶囊。
+          if (isMobile)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              child: Row(
+                children: secondaryActions
+                    .map((action) => Expanded(child: action))
+                    .toList(),
+              ),
+            )
+          else
+            ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              children: secondaryActions,
+            ).fixHeight(48),
           // 桌面端已有「Continue」chip，不再重复大卡，只留一行进度注脚。
           if (!isMobile && hasHistory && history!.maxPage != null)
             _ReadProgressLine(
@@ -641,10 +766,18 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               onOpenQueue: () =>
                   showPopUpWidget(context, const DownloadingPage()),
             ).paddingHorizontal(16).paddingTop(8).paddingBottom(4),
-          const Divider(),
+          const SizedBox(height: kcSpaceSm),
         ],
-      ).paddingTop(16),
+      ).paddingTop(kcSpaceMd),
     );
+  }
+
+  /// 章节总数。章节表缺失（本地散图 / 源未返回）时返回 null，主按钮右侧
+  /// 就整段不画 —— 否则会剩一条孤零零的竖线加一个「0 章节」。
+  int? get _chapterTotal {
+    final c = comic.chapters;
+    if (c == null || c.length == 0) return null;
+    return c.length;
   }
 
   /// 「上次阅读」的章节文案。章节表缺失或索引越界时退回纯「上次阅读」。
@@ -697,30 +830,65 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     final needFold = painter.didExceedMaxLines;
     painter.dispose();
 
+    final cs = Theme.of(context).colorScheme;
     return SliverLazyToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          KcSectionHeader(title: "Description".tl),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
-            child: SelectableText(
-              desc,
-              style: const TextStyle(height: 1.5),
-              maxLines: _descExpanded || !needFold ? null : 4,
-            ).fixWidth(double.infinity),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceMd),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
           ),
-          if (needFold)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Button.text(
-                onPressed: () => setState(() => _descExpanded = !_descExpanded),
-                child: Text(_descExpanded ? "Collapse".tl : "Show more".tl),
-              ).paddingLeft(8),
+          child: Material(
+            color: kcTonalCard(context),
+            borderRadius: BorderRadius.circular(kcRadius22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(kcSpaceLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Description".tl,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: kcSpaceSm),
+                  AnimatedSize(
+                    duration: kcReduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: SelectableText(
+                      desc,
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        height: 1.55,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      maxLines: _descExpanded || !needFold ? null : 4,
+                    ).fixWidth(double.infinity),
+                  ),
+                  if (needFold)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Button.text(
+                        onPressed: () =>
+                            setState(() => _descExpanded = !_descExpanded),
+                        child: Text(
+                          _descExpanded ? "Collapse".tl : "Show more".tl,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          const SizedBox(height: 16),
-          const Divider(),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -737,50 +905,41 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     Widget buildTag({
       required String text,
       VoidCallback? onTap,
-      bool isTitle = false,
+      bool isAuthor = false,
     }) {
       final cs = Theme.of(context).colorScheme;
 
-      // 类目标题 chip：中性灰底，退到背景层，不与值 chip 抢色，建立「标签：值」层级
-      if (isTitle) {
-        final borderRadius = BorderRadius.circular(kcRadius10);
-        const padding = EdgeInsets.symmetric(horizontal: kcSpaceMd, vertical: kcSpaceSm);
-        final Widget titleWidget = Text(
-          text,
-          style: TextStyle(
-            color: cs.onSurfaceVariant,
-            fontSize: kcBody,
-            fontWeight: FontWeight.w600,
-          ),
-        ).padding(padding);
-        return Container(
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: borderRadius,
-          ),
-          child: titleWidget,
-        );
-      }
-
-      // 值 chip：按主题亮度/AMOLED 切换调色板，保持彩色区分（与分类页一致）
-      final brightness = Theme.of(context).brightness;
-      final amoled = appdata.isAmoledMode;
-      // 用标签文本的稳定哈希取色：同一标签在任何页面/任何启动都是同一颜色，
-      // 不再像旧版那样「按出现位置 i++ 取色」导致与卡片/分类页配色对不上。
-      final bgColor = kcTagColor(
-        kcStableHash(text.split(':').last),
-        brightness,
-        amoled: amoled,
-      );
-      final textColor = kcTagTextColor(bgColor);
-      final borderColor = bgColor.withValues(alpha: 0.35);
+      // 所有值 chip 保持统一克制的中性浅灰，不搞彩色底块破坏整体协调；
+      // 作者前保留一个极轻的中性人像小图标即可区分语义。
+      final bgColor = cs.surface;
+      final textColor = cs.onSurface;
+      final borderColor = kcTonalBorder(context);
 
       final borderRadius = BorderRadius.circular(kcRadius10);
-      const padding = EdgeInsets.symmetric(horizontal: kcSpaceMd, vertical: kcSpaceSm);
+      const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 5);
 
-      Widget textWidget = Text(
-        text,
-        style: TextStyle(color: textColor, fontSize: kcBody),
+      Widget textWidget = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isAuthor) ...[
+            KcIcon(
+              Symbols.person_rounded,
+              size: 13,
+              color: cs.onSurfaceVariant,
+            ),
+            const SizedBox(width: kcSpaceXs),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: textColor,
+                fontSize: kcCaption,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ).padding(padding);
 
       if (onTap != null) {
@@ -797,12 +956,12 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             onSecondaryTapDown: (details) {
               showMenuX(context, details.globalPosition, [
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedEye, size: 18),
+                  icon: KcIcon(Symbols.visibility_rounded, size: 18),
                   text: "View".tl,
                   onClick: onTap,
                 ),
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+                  icon: KcIcon(Symbols.content_copy_rounded, size: 18),
                   text: "Copy".tl,
                   onClick: () {
                     Clipboard.setData(ClipboardData(text: text));
@@ -865,83 +1024,154 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return cleaned.isEmpty ? v : cleaned;
     }
 
-    Widget buildWrap({required List<Widget> children}) {
-      return Wrap(
-        runSpacing: 10,
-        spacing: 10,
-        children: children,
-      ).paddingHorizontal(16).paddingBottom(8);
+    // 两列对齐行：左侧固定宽度类目标签（如「作者」「标签」），右侧标签组自动换行
+    // 且第二行与第一行标签左对齐，彻底把「类目」和「标签值」在视觉上区分开。
+    Widget buildInfoRow({
+      required String label,
+      required List<Widget> chips,
+    }) {
+      final cs = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: kcSpaceMd),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 58,
+              child: Padding(
+                padding: const EdgeInsets.only(top: kcSpace6, right: kcSpaceSm),
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w500,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.78),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Wrap(
+                runSpacing: kcSpace6,
+                spacing: kcSpace6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: chips,
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     bool enableTranslation =
         App.locale.languageCode == 'zh' &&
         (comicSource?.enableTagsTranslate ?? false);
 
+    final cs = Theme.of(context).colorScheme;
     return SliverLazyToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          KcSectionHeader(title: "Information".tl),
-          if (comic.stars != null)
-            Row(
-              children: [
-                StarRating(value: comic.stars!, size: 24, onTap: starRating),
-                const SizedBox(width: 8),
-                Text(comic.stars!.toStringAsFixed(2)),
-              ],
-            ).paddingLeft(16).paddingVertical(8),
-          for (var e in comic.tags.entries)
-            buildWrap(
-              children: [
-                if (e.value.isNotEmpty)
-                  buildTag(
-                    text: e.key.ts(comicSource?.key ?? comic.sourceKey),
-                    isTitle: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceMd),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            boxShadow: kcClashCardShadow(context),
+          ),
+          child: Material(
+            color: kcTonalCard(context),
+            borderRadius: BorderRadius.circular(kcRadius22),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceLg, kcSpaceLg, kcSpaceSm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Information".tl,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
                   ),
-                for (var tag in e.value)
-                  buildTag(
-                    text: enableTranslation
-                        ? TagsTranslation.translationTagWithNamespace(
-                            stripTagPrefix(tag),
-                            e.key.toLowerCase(),
-                          )
-                        : stripTagPrefix(tag),
-                    // 点按传原值：源可能按原字符串匹配跳转目标。
-                    onTap: () => onTapTag(tag, e.key),
-                  ),
-              ],
+                  const SizedBox(height: kcSpaceSm),
+                  if (comic.stars != null)
+                    Row(
+                      children: [
+                        StarRating(
+                          value: comic.stars!,
+                          size: 20,
+                          onTap: starRating,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          comic.stars!.toStringAsFixed(2),
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ).paddingBottom(kcSpaceSm),
+                  for (var e in comic.tags.entries)
+                    if (e.value.isNotEmpty)
+                      buildInfoRow(
+                        label: e.key.ts(comicSource?.key ?? comic.sourceKey),
+                        chips: [
+                          for (var tag in e.value)
+                            buildTag(
+                              text: enableTranslation
+                                  ? TagsTranslation.translationTagWithNamespace(
+                                      stripTagPrefix(tag),
+                                      e.key.toLowerCase(),
+                                    )
+                                  : stripTagPrefix(tag),
+                              isAuthor:
+                                  e.key.toLowerCase().contains('author') ||
+                                  e.key.toLowerCase().contains('artist') ||
+                                  e.key.contains('作者') ||
+                                  e.key.contains('画师') ||
+                                  e.key.contains('畫師'),
+                              // 点按传原值：源可能按原字符串匹配跳转目标。
+                              onTap: () => onTapTag(tag, e.key),
+                            ),
+                        ],
+                      ),
+                  if (comic.uploader != null)
+                    buildInfoRow(
+                      label: 'Uploader'.tl,
+                      chips: [buildTag(text: comic.uploader!)],
+                    ),
+                  if (comic.uploadTime != null)
+                    buildInfoRow(
+                      label: 'Upload Time'.tl,
+                      chips: [
+                        buildTag(
+                          text: stripTagPrefix(formatTime(comic.uploadTime!)),
+                        ),
+                      ],
+                    ),
+                  if (comic.updateTime != null)
+                    buildInfoRow(
+                      label: 'Update Time'.tl,
+                      chips: [
+                        buildTag(
+                          text: stripTagPrefix(formatTime(comic.updateTime!)),
+                        ),
+                      ],
+                    ),
+                  if (comic.maxPage != null)
+                    buildInfoRow(
+                      label: 'Pages'.tl,
+                      chips: [buildTag(text: comic.maxPage.toString())],
+                    ),
+                ],
+              ),
             ),
-          if (comic.uploader != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Uploader'.tl, isTitle: true),
-                buildTag(text: comic.uploader!),
-              ],
-            ),
-          if (comic.uploadTime != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Upload Time'.tl, isTitle: true),
-                buildTag(text: stripTagPrefix(formatTime(comic.uploadTime!))),
-              ],
-            ),
-          if (comic.updateTime != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Update Time'.tl, isTitle: true),
-                buildTag(text: stripTagPrefix(formatTime(comic.updateTime!))),
-              ],
-            ),
-          if (comic.maxPage != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Pages'.tl, isTitle: true),
-                buildTag(text: comic.maxPage.toString()),
-              ],
-            ),
-          const SizedBox(height: 12),
-          const Divider(),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -983,36 +1213,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     return _CommentsPart(comments: comic.comments!, showMore: showComments);
   }
 
-  void _showCopyMenu(BuildContext context) {
-    final renderBox = context.findRenderObject() as RenderBox?;
-    final offset = renderBox?.localToGlobal(
-      Offset(renderBox.size.width, renderBox.size.height),
-    );
-    showMenuX(
-      context,
-      offset ??
-          Offset(context.width - 16, kToolbarHeight + context.padding.top),
-      [
-        MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
-          text: "Copy Title".tl,
-          onClick: () {
-            Clipboard.setData(ClipboardData(text: comic.title));
-            context.showMessage(message: "Copied".tl);
-          },
-        ),
-        MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
-          text: "Copy ID".tl,
-          onClick: () {
-            Clipboard.setData(ClipboardData(text: comic.id));
-            context.showMessage(message: "Copied".tl);
-          },
-        ),
-      ],
-    );
-  }
-
   void _showCoverMenu(BuildContext context) {
     final renderBox = context.findRenderObject() as RenderBox?;
     final offset = renderBox?.localToGlobal(
@@ -1024,12 +1224,12 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           Offset(context.width - 16, kToolbarHeight + context.padding.top),
       [
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 18),
+          icon: KcIcon(Symbols.image_rounded, size: 18),
           text: "Local Image".tl,
           onClick: () => _changeCover(context),
         ),
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+          icon: KcIcon(Symbols.book_2_rounded, size: 18),
           text: "From Comic Pages".tl,
           onClick: () {
             read(1, 1, null, true);
@@ -1037,7 +1237,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         ),
         if (CustomCoverManager.hasCustomCover(comic.sourceKey, comic.id))
           MenuEntry(
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+            icon: KcIcon(Symbols.refresh_rounded, size: 18),
             text: "Restore Default Cover".tl,
             onClick: () => _restoreCover(context),
           ),
@@ -1113,6 +1313,7 @@ class _ActionButton extends StatelessWidget {
     this.isActive,
     this.isLoading,
     this.iconColor,
+    this.vertical = false,
   });
 
   final Widget icon;
@@ -1132,8 +1333,64 @@ class _ActionButton extends StatelessWidget {
 
   final void Function()? onLongPressed;
 
+  /// 手机端去框模式：透明底、图标在上 + 文字在下，仅点击/悬停浮现柔和圆角底。
+  final bool vertical;
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final active = isActive ?? false;
+    final tapHandler = onPressed == null
+        ? null
+        : () {
+            if (!(isLoading ?? false)) {
+              onPressed!();
+            }
+          };
+
+    if (vertical) {
+      final resolvedIconColor = active
+          ? kcBrandAdaptive(context)
+          : (iconColor ?? cs.onSurface);
+      final resolvedTextColor = active
+          ? kcBrandAdaptive(context)
+          : cs.onSurfaceVariant;
+      return InkWell(
+        onTap: tapHandler,
+        onLongPress: onLongPressed,
+        borderRadius: BorderRadius.circular(kcRadius10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: kcSpaceSm,
+            horizontal: kcSpaceXs,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconTheme.merge(
+                data: IconThemeData(size: 21, color: resolvedIconColor),
+                child: (isLoading ?? false)
+                    ? const KcInlineSpinner(size: 20)
+                    : (active ? (activeIcon ?? icon) : icon),
+              ),
+              const SizedBox(height: kcSpaceXs),
+              Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  fontWeight: FontWeight.w500,
+                  color: resolvedTextColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: kcSpaceXs, vertical: kcSpace6),
       decoration: BoxDecoration(
@@ -1144,13 +1401,7 @@ class _ActionButton extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        onTap: onPressed == null
-            ? null
-            : () {
-                if (!(isLoading ?? false)) {
-                  onPressed!();
-                }
-              },
+        onTap: tapHandler,
         onLongPress: onLongPressed,
         borderRadius: BorderRadius.circular(kcRadius18),
         child: IconTheme.merge(
@@ -1161,11 +1412,11 @@ class _ActionButton extends StatelessWidget {
               if (isLoading ?? false)
                 const KcInlineSpinner(size: 20)
               else
-                (isActive ?? false) ? (activeIcon ?? icon) : icon,
-              const SizedBox(width: 8),
+                active ? (activeIcon ?? icon) : icon,
+              const SizedBox(width: kcSpaceSm),
               Text(text),
             ],
-          ).paddingHorizontal(16),
+          ).paddingHorizontal(kcSpaceMd),
         ),
       ),
     );
@@ -1188,11 +1439,14 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // 居中浮层卡片已经铺了 surfaceContainerHigh，Scaffold 再刷默认底色会把
-      // 卡片色调盖掉。
-      backgroundColor: Colors.transparent,
-      body: Column(
+    // 不能用 Scaffold：浮层给的是**只带 maxHeight** 的宽松约束，Scaffold 会
+    // 直接吃掉 maxHeight（= 屏高 82%），于是只有 6 章的列表下面留出一大片
+    // 空白、底栏被顶到最底下。改成透明 Material + mainAxisSize.min，卡片
+    // 高度跟着内容走，超过上限才由内部列表滚动。
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 标题栏不再借用 Appbar：Appbar 的栏高是 `56 + context.padding.top`
@@ -1204,10 +1458,7 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
             child: Row(
               children: [
                 Button.icon(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCancel01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.close_rounded, size: 18),
                   color: context.colorScheme.onSurfaceVariant.withValues(
                     alpha: 0.85,
                   ),
@@ -1231,8 +1482,12 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
           ),
           const SizedBox(height: 8),
           _buildSummary(),
-          Expanded(
+          // loose + shrinkWrap：内容不满一屏时按内容高度收拢；超过浮层上限时
+          // 由外层 maxHeight 截住，列表自身滚动。
+          Flexible(
+            fit: FlexFit.loose,
             child: ListView.builder(
+              shrinkWrap: true,
               padding: EdgeInsets.zero,
               itemCount: widget.eps.length,
               itemBuilder: (context, i) {
@@ -1255,11 +1510,7 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedTick01,
-                          size: 14,
-                          color: cs.outline,
-                        ),
+                        KcIcon(Symbols.check_rounded, size: 14, color: cs.outline),
                         const SizedBox(width: 4),
                         Text(
                           "Downloaded".tl,
@@ -1299,17 +1550,27 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
             ),
           ),
           Container(
-            height: 50,
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceMd,
+              kcSpaceLg,
+              kcSpaceLg,
+            ),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: context.colorScheme.outlineVariant),
+                top: BorderSide(
+                  color: kcHairlineColor(context),
+                  width: kcHairline,
+                ),
               ),
             ),
             child: Row(
               children: [
-                const SizedBox(width: 16),
                 Expanded(
-                  child: Button.text(
+                  child: Button.normal(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                    color: context.colorScheme.surfaceContainerHigh,
                     onPressed: () {
                       var res = <int>[];
                       for (int i = 0; i < widget.eps.length; i++) {
@@ -1317,6 +1578,8 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                           res.add(i);
                         }
                       }
+                      // 整本已下完时 res 为空：不关面板、不建 0 章节的空任务。
+                      if (res.isEmpty) return;
                       widget.finishSelect(res);
                       context.pop();
                     },
@@ -1324,34 +1587,52 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                       "${"Download All".tl} (${widget.eps.length - widget.downloadedEps.length})",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        fontWeight: FontWeight.w500,
+                        color:
+                            (widget.eps.length - widget.downloadedEps.length) ==
+                                0
+                            ? context.colorScheme.onSurface.withValues(
+                                alpha: 0.38,
+                              )
+                            : context.colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: kcSpaceMd),
                 Expanded(
                   child: Button.filled(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
                     onPressed: () {
                       if (selected.isEmpty) return;
                       widget.finishSelect(selected);
                       context.pop();
                     },
                     color: selected.isEmpty
-                        ? context.colorScheme.surfaceContainerHighest
+                        ? context.colorScheme.onSurface.withValues(alpha: 0.08)
                         : null,
                     child: Text(
                       "${"Download Selected".tl} (${selected.length})",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        fontWeight: FontWeight.w600,
+                        color: selected.isEmpty
+                            ? context.colorScheme.onSurface.withValues(
+                                alpha: 0.38,
+                              )
+                            : kcOnAccentColor,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
               ],
             ),
           ),
-          // 卡片居中悬浮、四周本就有留白，不需要再让出系统导航栏高度；
-          // 原来这行会在底部凭空多出一段空白。
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1535,167 +1816,6 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
   }
 }
 
-/// 手机端阅读入口：主按钮与阅读进度合成的一张卡。
-///
-/// 历史形态在这里反复摇摆过三次：① 实心胶囊进度条 + 文字压在上面；② 满宽
-/// 实心按钮 + 下方独立进度卡片（播放圆钮 + 右箭头，看着像第二个按钮）；
-/// ③ 满宽实心按钮 + 无形状的进度注脚（视觉干净了，但进度不可点、信息也被
-/// 压成脚注）。
-///
-/// 现在回到「一个动作一张卡」：左侧播放圆钮是唯一的主色实心块，中间两行
-/// 分别是「上次阅读: 章节名」和「阅读进度 26% · P6/19」，右侧箭头暗示可进，
-/// 卡底压一条 3dp 进度线。整卡命中即继续阅读——只有一个入口，也就谈不上
-/// 和谁重复。
-class _ContinueReadingCard extends StatelessWidget {
-  const _ContinueReadingCard({
-    required this.ep,
-    required this.page,
-    required this.maxPage,
-    required this.onTap,
-  });
-
-  final ({String? prefix, String name}) ep;
-  final int page;
-  final int maxPage;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    // 与「Read」实心按钮同色：这个圆钮就是阅读入口的主色实心块，
-    // 暗色下若跟着 AMOLED 的灰阶走，会掉成一颗灰点、失去主入口分量。
-    final accent = kcAccentColor(context);
-    final pct = (page / maxPage).clamp(0.0, 1.0).toDouble();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(kcRadius16),
-      child: Material(
-        // 强调色轻染叠在低对比容器上：亮色走品牌红、暗色走中性灰，既有主入口的
-        // 分量，又不会像整块 primaryContainer 那样把下方内容压成背景。
-        color: kcAccentSurface(context, alpha: 0.10),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kcSpaceMd, 11, 10, 0),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        // 实心三角（不是 strokeRoundedPlay 的空心描边三角）：
-                        // 18dp 的空心三角在深色圆钮上只剩一圈细线，读不出「播放」。
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                if (ep.prefix != null)
-                                  TextSpan(
-                                    text: '${ep.prefix}: ',
-                                    style: TextStyle(
-                                      color: cs.onSurfaceVariant,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                TextSpan(
-                                  text: ep.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: kcBody,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            "Reading progress @progress · P@page".tlParams({
-                              'progress': "${(pct * 100).round()}%",
-                              'page': "$page/$maxPage",
-                            }),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              // 进度/页码属「正文辅助层」，按阶梯取 12sp（原 11sp 偏小）。
-                              fontSize: kcCaption,
-                              fontWeight: FontWeight.w500,
-                              color: cs.onSurfaceVariant,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowRight01,
-                      size: 18,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                    ),
-                  ],
-                ),
-              ),
-              // 进度线内缩 12dp 并圆头收尾，和卡片内文字左边缘对齐；不做通栏
-              // 出血，否则看起来像下拉刷新的边缘指示器而不是「这一话的进度」。
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kcSpaceMd, kcSpaceSm, kcSpaceMd, 10),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(kcPillRadius),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final full = constraints.maxWidth;
-                      return Stack(
-                        children: [
-                          Container(
-                            height: 3,
-                            width: full,
-                            color: cs.onSurface.withValues(alpha: 0.08),
-                          ),
-                          Container(
-                            height: 3,
-                            width: full * pct,
-                            color: accent,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 详情页的「下载中」任务卡。
 ///
 /// 旧实现是一条 11px 文字 + 通栏 4dp 进度线，线直接压在卡片下边框上：线色取
@@ -1775,10 +1895,10 @@ class _DownloadStatusCard extends StatelessWidget {
                     child: Center(
                       child: Icon(
                         failed
-                            ? Icons.priority_high_rounded
+                            ? Symbols.priority_high_rounded
                             : paused
-                            ? Icons.pause_rounded
-                            : Icons.download_rounded,
+                            ? Symbols.pause_rounded
+                            : Symbols.download_rounded,
                         size: 21,
                         color: failed
                             ? cs.onErrorContainer
@@ -1840,10 +1960,10 @@ class _DownloadStatusCard extends StatelessWidget {
                   // 只放"可逆"的暂停/继续；取消会删掉已下好的章节，不放这里。
                   _DownloadIconButton(
                     icon: failed
-                        ? Icons.refresh_rounded
+                        ? Symbols.refresh_rounded
                         : paused
-                        ? Icons.play_arrow_rounded
-                        : Icons.pause_rounded,
+                        ? Symbols.play_arrow_rounded
+                        : Symbols.pause_rounded,
                     tooltip: failed
                         ? 'Resume'.tl
                         : paused

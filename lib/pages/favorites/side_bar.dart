@@ -69,10 +69,7 @@ class _FolderSelectorDialog extends StatelessWidget {
                         ],
                       ),
                       IconButton(
-                        icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedCancel01,
-                          size: 18,
-                        ),
+                        icon: KcIcon(Symbols.close_rounded, size: 18),
                         color: scheme.onSurfaceVariant,
                         tooltip: 'Close'.tl,
                         onPressed: context.pop,
@@ -223,11 +220,7 @@ class _LeftBarState extends State<_LeftBar>
     if (networkFolders.isNotEmpty) {
       items.add(
         _sectionHeader(
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedGlobe02,
-            size: 18,
-            color: context.colorScheme.onSurfaceVariant,
-          ),
+          KcIcon(Symbols.language_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
           'Network'.tl,
         ),
       );
@@ -282,8 +275,8 @@ class _LeftBarState extends State<_LeftBar>
     required VoidCallback onTap,
     Widget? trailing,
 
-    /// HugeIcons 常量本身是路径数据（`List<List<dynamic>>`），不是 IconData。
-    List<List<dynamic>>? icon,
+    /// HugeIcons 常量本身是路径数据（`IconData`），不是 IconData。
+    IconData? icon,
   }) {
     final scheme = context.colorScheme;
     return Padding(
@@ -307,11 +300,7 @@ class _LeftBarState extends State<_LeftBar>
             ),
             child: Row(
               children: [
-                HugeIcon(
-                  icon: icon ?? HugeIcons.strokeRoundedFolder01,
-                  size: 19,
-                  color: isSelected ? kcOnAccentColor : scheme.onSurfaceVariant,
-                ),
+                KcIcon(icon ?? Symbols.folder_rounded, size: 19, color: isSelected ? kcOnAccentColor : scheme.onSurfaceVariant),
                 const SizedBox(width: kcSpaceSm),
                 Expanded(
                   child: Text(
@@ -394,11 +383,7 @@ class _LeftBarState extends State<_LeftBar>
 
   Widget _buildCategoryHeader(String name, int count, String id) {
     return _sectionHeader(
-      HugeIcon(
-        icon: HugeIcons.strokeRoundedFolder02,
-        size: 18,
-        color: context.colorScheme.onSurfaceVariant,
-      ),
+      KcIcon(Symbols.folder_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
       name,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -408,7 +393,7 @@ class _LeftBarState extends State<_LeftBar>
             color: context.colorScheme.onSurfaceVariant,
             entries: [
               MenuEntry(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedEdit01, size: 18),
+                icon: KcIcon(Symbols.edit_rounded, size: 18),
                 text: 'Rename'.tl,
                 onClick: () {
                   showInputDialog(
@@ -424,7 +409,7 @@ class _LeftBarState extends State<_LeftBar>
                 },
               ),
               MenuEntry(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 18),
+                icon: KcIcon(Symbols.delete_rounded, size: 18),
                 text: 'Delete'.tl,
                 onClick: () {
                   showConfirmDialog(
@@ -448,11 +433,7 @@ class _LeftBarState extends State<_LeftBar>
 
   Widget _buildGroupHeader(String title) {
     return _sectionHeader(
-      HugeIcon(
-        icon: HugeIcons.strokeRoundedFolder02,
-        size: 18,
-        color: context.colorScheme.onSurfaceVariant,
-      ),
+      KcIcon(Symbols.folder_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
       title,
     );
   }
@@ -466,19 +447,11 @@ class _LeftBarState extends State<_LeftBar>
         });
       },
       child: _sectionHeader(
-        HugeIcon(
-          icon: HugeIcons.strokeRoundedViewOff,
-          size: 18,
-          color: context.colorScheme.onSurfaceVariant,
-        ),
+        KcIcon(Symbols.visibility_off_rounded, size: 18, color: context.colorScheme.onSurfaceVariant),
         'Hidden'.tl,
-        trailing: HugeIcon(
-          icon: _hiddenExpanded
-              ? HugeIcons.strokeRoundedArrowUp01
-              : HugeIcons.strokeRoundedArrowDown01,
-          size: 18,
-          color: scheme.onSurfaceVariant,
-        ),
+        trailing: KcIcon(_hiddenExpanded
+              ? Symbols.keyboard_arrow_up_rounded
+              : Symbols.keyboard_arrow_down_rounded, size: 18, color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -513,11 +486,7 @@ class _LeftBarState extends State<_LeftBar>
                   ),
                 ),
                 IconButton(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedView,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  icon: KcIcon(Symbols.visibility_rounded, size: 18, color: scheme.onSurfaceVariant),
                   tooltip: 'Restore'.tl,
                   onPressed: () => BookshelfLayout.unhideFolder(name),
                 ),
@@ -552,18 +521,12 @@ class _LeftBarState extends State<_LeftBar>
                   : context.colorScheme.onSurfaceVariant,
               entries: [
                 MenuEntry(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedFolder02,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.folder_rounded, size: 18),
                   text: 'Set category'.tl,
                   onClick: () => _pickCategoryDialog(name),
                 ),
                 MenuEntry(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedViewOff,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.visibility_off_rounded, size: 18),
                   text: 'Hide'.tl,
                   onClick: () => BookshelfLayout.hideFolder(name),
                 ),
@@ -585,7 +548,7 @@ class _LeftBarState extends State<_LeftBar>
       count: 0,
       // 地球图标：与本地文件夹（Folder01）区分，也与 _GroupPills 网络胶囊
       // 同一语言。已并入本地列表尾部，不再依赖分组切换才能看到。
-      icon: HugeIcons.strokeRoundedGlobe02,
+      icon: Symbols.language_rounded,
       onTap: () {
         favPage.setFolder(true, key);
         widget.onSelected?.call();
@@ -665,9 +628,15 @@ class _LeftBarState extends State<_LeftBar>
 /// 分类 tab 同范式）；配合 [_SliverFolderChipsHeader] 常驻在顶栏下方，
 /// 滚到列表深处也不用滚回顶部才能换文件夹。
 class _GroupPills extends StatefulWidget {
-  const _GroupPills({required this.favPage});
+  const _GroupPills({
+    required this.favPage,
+    this.showNewButton = false,
+  });
 
   final _FavoritesPageState favPage;
+
+  /// 在末尾展示「+ 创建」浅灰胶囊，直接新建本地文件夹。
+  final bool showNewButton;
 
   @override
   State<_GroupPills> createState() => _GroupPillsState();
@@ -681,6 +650,9 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
 
   var _localFolders = <String>[];
   var _networkFolders = <String>[];
+  var _folderPreviews = <String, List<FavoriteItem>>{};
+  var _folderCounts = <String, int>{};
+  var _allPreviews = <FavoriteItem>[];
 
   String? _lastFolder;
   bool _lastIsNetwork = false;
@@ -689,7 +661,7 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
   void initState() {
     super.initState();
     _load();
-    // 建 / 删文件夹、改分类、增删收藏源后，胶囊要跟着变。
+    // 建 / 删文件夹、改分类、增删收藏源后，视觉书夹要跟着变。
     listen(LocalFavoritesManager(), _reload);
     listen(appdata.settings, _reload);
   }
@@ -706,6 +678,29 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
         .where((f) => !hidden.contains(f))
         .toList();
     _networkFolders = widget.favPage._computeNetworkFolders();
+
+    final manager = LocalFavoritesManager();
+    final nextPreviews = <String, List<FavoriteItem>>{};
+    final nextCounts = <String, int>{};
+    final allSeen = <(String, int)>{};
+    final allTop = <FavoriteItem>[];
+    for (final f in _localFolders) {
+      final shelf = manager.getFolderShelf(f, limit: 2);
+      nextPreviews[f] = shelf.comics;
+      nextCounts[f] = shelf.total;
+      if (allTop.length < 2) {
+        for (final item in shelf.comics) {
+          final key = (item.id, item.type.value);
+          if (allSeen.add(key)) {
+            allTop.add(item);
+            if (allTop.length == 2) break;
+          }
+        }
+      }
+    }
+    _folderPreviews = nextPreviews;
+    _folderCounts = nextCounts;
+    _allPreviews = allTop;
   }
 
   void _reload() {
@@ -741,63 +736,239 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
       });
     }
 
+    Widget miniCover(FavoriteItem item, {double width = 20, double height = 28}) {
+      final provider = comicCoverProvider(item);
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius4),
+          color: scheme.surfaceContainerHighest,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: provider == null
+            ? Center(
+                child: KcIcon(
+                  Symbols.book_2_rounded,
+                  size: 11,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            : Image(
+                image: provider,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.low,
+                errorBuilder: (_, __, ___) => Center(
+                  child: KcIcon(
+                    Symbols.book_2_rounded,
+                    size: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+      );
+    }
+
+    Widget coverStack({
+      required List<FavoriteItem> previews,
+      required bool network,
+      required bool selected,
+    }) {
+      if (previews.isEmpty || network) {
+        return Container(
+          width: 28,
+          height: 34,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kcRadius6),
+            color: selected
+                ? scheme.surface.withValues(alpha: 0.14)
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+          ),
+          child: Center(
+            child: KcIcon(
+              network ? Symbols.language_rounded : Symbols.folder_rounded,
+              size: 15,
+              color: selected ? scheme.surface : scheme.onSurfaceVariant,
+            ),
+          ),
+        );
+      }
+      if (previews.length == 1) {
+        return SizedBox(
+          width: 28,
+          height: 34,
+          child: Center(
+            child: miniCover(previews[0], width: 22, height: 30),
+          ),
+        );
+      }
+      return SizedBox(
+        width: 30,
+        height: 34,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: 0,
+              top: 3,
+              child: Transform.rotate(
+                angle: 0.09,
+                child: Opacity(
+                  opacity: 0.85,
+                  child: miniCover(previews[1]),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 1,
+              child: miniCover(previews[0]),
+            ),
+          ],
+        ),
+      );
+    }
+
     Widget cell({
       required String label,
       required bool selected,
       required VoidCallback onTap,
+      List<FavoriteItem> previews = const [],
       int? count,
       bool network = false,
     }) {
-      return Material(
-        // 选中的那颗挂 key，供切换后自动滚进视野。
+      // 方案 C：选中书夹使用墨黑反色（AMOLED 纯白反色），未选中纯白轻阴影卡；
+      // 避免大面积红胶囊与封面色彩争抢。
+      final bg = selected ? scheme.onSurface : scheme.surfaceContainerLow;
+      final fg = selected ? scheme.surface : scheme.onSurface;
+      final subFg = selected
+          ? scheme.surface.withValues(alpha: 0.68)
+          : scheme.onSurfaceVariant;
+      final borderColor = selected
+          ? Colors.transparent
+          : scheme.outlineVariant.withValues(alpha: 0.45);
+      final shadow = selected ? null : kcClashChipShadow(context);
+      return DecoratedBox(
+        // 选中的那张挂 key，供切换后自动滚进视野。
         key: selected ? _selectedKey : null,
-        color: selected ? kcAccentColor(context) : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kcPillRadius),
-          side: selected
-              ? BorderSide.none
-              : BorderSide(color: scheme.outlineVariant, width: kcHairline),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          boxShadow: shadow,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: selected ? null : onTap,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (network) ...[
-                  HugeIcon(
-                    icon: HugeIcons.strokeRoundedGlobe02,
-                    size: 13,
-                    color: selected ? kcOnAccentColor : scheme.onSurfaceVariant,
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kcRadius16),
+            side: BorderSide(color: borderColor, width: 0.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: selected ? null : onTap,
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.fromLTRB(
+                kcSpaceSm,
+                kcSpace6,
+                kcSpaceMd,
+                kcSpace6,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  coverStack(
+                    previews: previews,
+                    network: network,
+                    selected: selected,
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: kcSpaceSm),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          height: 1.2,
+                          color: fg,
+                        ),
+                      ),
+                      if (count != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          count.toString(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: kcFont11,
+                            fontWeight: FontWeight.w500,
+                            height: 1.15,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: subFg,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: kcCaption,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? kcOnAccentColor : scheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget newFolderChip() {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          boxShadow: kcClashChipShadow(context),
+        ),
+        child: Material(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kcRadius16),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+              width: 0.5,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => newFolder(),
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KcIcon(
+                    Symbols.add_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
                   ),
-                ),
-                if (count != null) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: kcSpaceXs),
                   Text(
-                    count.toString(),
+                    "Create".tl,
+                    maxLines: 1,
                     style: TextStyle(
                       fontSize: kcCaption,
-                      fontWeight: FontWeight.w500,
-                      color: selected
-                          ? kcOnAccentColor.withValues(alpha: 0.8)
-                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -810,7 +981,8 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
         cell(
           label: _displayName(f),
           selected: !fp.isNetwork && fp.folder == f,
-          count: LocalFavoritesManager().folderComics(f),
+          previews: _folderPreviews[f] ?? const [],
+          count: _folderCounts[f] ?? LocalFavoritesManager().folderComics(f),
           onTap: () => fp.setFolder(false, f),
         ),
       );
@@ -827,15 +999,16 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
     }
 
     return Container(
-      // 作为 pinned header 时会盖住滚动内容，底色必须与页面同源，否则封面透上来。
+      // 与页面底色完全拉通，不再产生白→灰→白硬切线。
       color: Theme.of(context).scaffoldBackgroundColor,
-      padding: const EdgeInsets.only(top: kcSpaceXs, bottom: 10),
+      padding: const EdgeInsets.only(top: kcSpaceXs, bottom: kcSpaceSm),
       child: SingleChildScrollView(
         // 不用 PageStorageKey：横向滚动位置无需持久化，也避开与纵向列表共用
         // PageStorage 标识导致的 `as double?` 崩溃（见 1.5.x 修复记录）。
         key: const ValueKey('favoriteFolderChips'),
         controller: _controller,
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
         padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
         child: Row(
           children: [
@@ -843,10 +1016,15 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
             cell(
               label: "All".tl,
               selected: !fp.isNetwork && fp.folder == _localAllFolderLabel,
+              previews: _allPreviews,
               count: LocalFavoritesManager().totalComics,
               onTap: () => fp.setFolder(false, _localAllFolderLabel),
             ),
-            for (final c in cells) ...[const SizedBox(width: 8), c],
+            for (final c in cells) ...[const SizedBox(width: kcSpaceSm), c],
+            if (widget.showNewButton) ...[
+              const SizedBox(width: kcSpaceSm),
+              newFolderChip(),
+            ],
           ],
         ),
       ),
@@ -854,15 +1032,15 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
   }
 }
 
-/// 把文件夹胶囊条钉在顶栏下方（pinned）。
+/// 把视觉书夹条钉在顶栏下方（pinned）。
 ///
-/// 高度必须与 [_GroupPills] 的实际高度一致：4(top) + 32(胶囊) + 10(bottom)。
+/// 高度必须与 [_GroupPills] 的实际高度一致：4(top) + 50(书夹卡) + 8(bottom)。
 class _SliverFolderChipsHeader extends SliverPersistentHeaderDelegate {
   const _SliverFolderChipsHeader(this.child);
 
   final Widget child;
 
-  static const double _height = 46;
+  static const double _height = 62;
 
   @override
   double get minExtent => _height;
@@ -884,7 +1062,7 @@ Widget _buildLocalMenu(BuildContext context) {
   return MenuButton(
     entries: [
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
+        icon: KcIcon(Symbols.add_circle_rounded, size: 18),
         text: 'Create Folder'.tl,
         onClick: () {
           // 弹窗里的 _LeftBar 监听 LocalFavoritesManager，建完会自动刷新列表。
@@ -892,14 +1070,14 @@ Widget _buildLocalMenu(BuildContext context) {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedArrange, size: 18),
+        icon: KcIcon(Symbols.swap_vert_rounded, size: 18),
         text: 'Sort'.tl,
         onClick: () {
           sortFolders();
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFolder02, size: 18),
+        icon: KcIcon(Symbols.folder_rounded, size: 18),
         text: 'New Category'.tl,
         onClick: () {
           showInputDialog(
@@ -917,7 +1095,7 @@ Widget _buildLocalMenu(BuildContext context) {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01, size: 18),
+        icon: KcIcon(Symbols.settings_rounded, size: 18),
         text: 'Manage Categories'.tl,
         onClick: () {
           _manageCategoriesDialog(context);
@@ -930,7 +1108,7 @@ Widget _buildLocalMenu(BuildContext context) {
 /// 弹窗头部的「网络」收藏源设置入口。
 Widget _buildNetworkMenu(BuildContext context) {
   return Button.icon(
-    icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01, size: 18),
+    icon: KcIcon(Symbols.settings_rounded, size: 18),
     color: context.colorScheme.onSurfaceVariant,
     tooltip: 'Settings'.tl,
     onPressed: () {
@@ -966,10 +1144,7 @@ void _manageCategoriesDialog(BuildContext context) {
                         final cat = cats[index];
                         return KcListTile(
                           key: ValueKey(cat['id']),
-                          leading: HugeIcon(
-                            icon: HugeIcons.strokeRoundedArrange,
-                            size: 18,
-                          ),
+                          leading: KcIcon(Symbols.swap_vert_rounded, size: 18),
                           title: Text(cat['name'] ?? ''),
                         );
                       },

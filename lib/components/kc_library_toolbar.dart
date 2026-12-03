@@ -24,7 +24,7 @@ part of 'components.dart';
 
 /// 底部动作面板里的一行动作。
 ///
-/// [icon] 是 HugeIcons 的路径数据（`List<List<dynamic>>`），不是 IconData。
+/// [icon] 是 HugeIcons 的路径数据（`IconData`），不是 IconData。
 /// [danger] 只改前景色为 error；置底由调用方在 sections 里排序保证。
 class KcActionEntry {
   const KcActionEntry({
@@ -134,11 +134,7 @@ Future<void> showKcActionDialog({
                   if (section.entries != null)
                     for (final entry in section.entries!)
                       KcListTile(
-                        leading: HugeIcon(
-                          icon: entry.icon,
-                          size: kcSpace18,
-                          color: entry.danger ? cs.error : null,
-                        ),
+                        leading: KcIcon(entry.icon, size: kcSpace18, color: entry.danger ? cs.error : null),
                         title: Text(
                           entry.title,
                           style: TextStyle(
@@ -272,7 +268,7 @@ class KcToolbarAction {
     this.enabled = true,
   });
 
-  /// HugeIcons 路径数据（`List<List<dynamic>>`），不是 IconData。
+  /// HugeIcons 路径数据（`IconData`），不是 IconData。
   final dynamic icon;
 
   /// 按钮 tooltip / 溢出菜单文字，共用同一条翻译。
@@ -287,7 +283,7 @@ class KcToolbarAction {
   final bool enabled;
 
   MenuEntry toMenuEntry() => MenuEntry(
-    icon: HugeIcon(icon: icon, size: kcSpace18, color: color),
+    icon: KcIcon(icon, size: kcSpace18, color: color),
     text: label,
     color: color,
     onClick: enabled ? onTap : () {},
@@ -337,10 +333,7 @@ class KcActionOverflowBar extends StatelessWidget {
         if (overflow.isNotEmpty)
           Builder(
             builder: (ctx) => IconButton(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedMoreVertical,
-                size: kcSpace18,
-              ),
+              icon: KcIcon(Symbols.more_vert_rounded, size: kcSpace18),
               color: Theme.of(ctx).colorScheme.onSurfaceVariant,
               tooltip: "More".tl,
               constraints: const BoxConstraints(
@@ -373,7 +366,7 @@ class _KcToolbarIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: HugeIcon(icon: action.icon, size: kcSpace18),
+      icon: KcIcon(action.icon, size: kcSpace18),
       color: action.color ?? Theme.of(context).colorScheme.onSurfaceVariant,
       tooltip: action.label,
       onPressed: action.enabled ? action.onTap : null,
@@ -404,6 +397,8 @@ class KcFilterChipRow extends StatelessWidget {
     this.onReset,
     this.actions = const <KcToolbarAction>[],
     this.fixedActions = const <Widget>[],
+    this.trailing,
+    this.softChips = false,
   });
 
   final List<KcFilterChipData> chips;
@@ -418,11 +413,34 @@ class KcFilterChipRow extends StatelessWidget {
   /// Flyout（自带 context）。
   final List<Widget> fixedActions;
 
+  /// 固定在筛选胶囊行最右侧的控件（如排序触发钮），与左侧横滑胶囊分槽排布，
+  /// 不会悬浮压住胶囊。
+  final Widget? trailing;
+
+  /// 启用分类页同款「中性灰底 + 柔光红选中态」胶囊样式（方案 B）。
+  final bool softChips;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final count = resultCount;
     final reset = onReset;
+    final chipList = ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: chips.length,
+      separatorBuilder: (_, __) =>
+          SizedBox(width: softChips ? kcSpace6 : kcSpaceXs),
+      itemBuilder: (_, i) => KcPillChip(
+        label: chips[i].label,
+        selected: chips[i].selected,
+        onTap: chips[i].onTap,
+        count: chips[i].count,
+        showArrow: chips[i].showArrow,
+        soft: softChips,
+        height: softChips ? 30 : 32,
+        horizontalPadding: softChips ? kcSpaceMd : 14,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: kcSpaceLg,
@@ -434,23 +452,21 @@ class KcFilterChipRow extends StatelessWidget {
         children: [
           SizedBox(
             height: kcMinTapTarget,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: chips.length,
-              separatorBuilder: (_, __) => const SizedBox(width: kcSpaceXs),
-              itemBuilder: (_, i) => KcPillChip(
-                label: chips[i].label,
-                selected: chips[i].selected,
-                onTap: chips[i].onTap,
-                count: chips[i].count,
-                showArrow: chips[i].showArrow,
-              ),
-            ),
+            child: trailing == null
+                ? chipList
+                : Row(
+                    children: [
+                      Expanded(child: chipList),
+                      const SizedBox(width: kcSpaceSm),
+                      trailing!,
+                    ],
+                  ),
           ),
           if (count != null ||
               reset != null ||
               actions.isNotEmpty ||
-              fixedActions.isNotEmpty)
+              fixedActions.isNotEmpty) ...[
+            if (softChips) const KcRowDivider(),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: kcSpaceXs),
               child: LayoutBuilder(
@@ -502,6 +518,8 @@ class KcFilterChipRow extends StatelessWidget {
                 },
               ),
             ),
+            if (softChips) const KcRowDivider(),
+          ],
         ],
       ),
     );
@@ -576,11 +594,7 @@ class KcDockedToolbar extends StatelessWidget {
                   ...actions,
                   if (onExit != null)
                     IconButton(
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedCancel01,
-                        size: kcSpace18,
-                        color: cs.onSurfaceVariant,
-                      ),
+                      icon: KcIcon(Symbols.close_rounded, size: kcSpace18, color: cs.onSurfaceVariant),
                       tooltip: "Exit Multi-Select".tl,
                       constraints: const BoxConstraints(
                         minWidth: kcMinTapTarget,

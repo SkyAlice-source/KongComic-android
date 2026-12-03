@@ -149,6 +149,11 @@ void main() {
 
     // 让一次性自动重试的 Timer 走完，避免测试结束时留下 pending timer。
     await tester.pump(const Duration(seconds: 2));
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsNothing,
+      reason: '封面进入失败态后应立即停转，只保留首字占位与重试入口',
+    );
     handle.dispose();
   });
 

@@ -84,15 +84,10 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
 
   var index = kHomeTabIndex; // 默认落在主页，页序见 kHomeTabIndex
 
-  /// 列表/网格切换只在真正用漫画网格渲染的根页出现。原先写死 3/4，
-  /// 页序一调就会错位；改成按页面类型判断，与页序解耦。
-  bool get _showLayoutToggle {
-    final page = _pages[index];
-    // 历史页已在自己的 ToolsPill 里放了 ToolsPillLayoutButton，
-    // 再挂一颗全局裸 IconButton 就是同一功能两个入口。只有发现页
-    // 还没有页内胶囊，保留全局项。
-    return page is ExplorePage;
-  }
+  /// 列表/网格切换放到全局顶栏，除主页外所有根页都能切换。
+  /// comicDisplayMode 本来就是全局设置，没必要每个源/每个页单独加入口。
+  /// 主页是轮播推荐、不是漫画网格，切换布局对它无意义，故排除。
+  bool get _showLayoutToggle => _pages[index] is! HomePage;
 
   /// 当前是否为详细列表模式（detailed）。否则为简洁网格（brief）。
   /// 读缓存值而不是直接读 settings：`_onSettingsChanged` 只在它真的变了才重建，
@@ -108,40 +103,28 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
       paneItems: [
         PaneItemEntry(
           label: 'Categories'.tl,
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedDashboardCircle,
-            size: 22,
-          ),
-          activeIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedDashboardCircle,
-            size: 22,
-          ),
+          icon: const KcIcon(Symbols.grid_view_rounded, size: 22),
+          activeIcon: const KcIcon(Symbols.grid_view_rounded, size: 22, filled: true),
         ),
         PaneItemEntry(
           label: 'Favorites'.tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 22),
-          activeIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedFavourite,
-            size: 22,
-          ),
+          icon: const KcIcon(Symbols.favorite_rounded, size: 22),
+          activeIcon: const KcIcon(Symbols.favorite_rounded, size: 22, filled: true),
         ),
         PaneItemEntry(
           label: 'Home'.tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedHome02, size: 22),
-          activeIcon: HugeIcon(icon: HugeIcons.strokeRoundedHome02, size: 22),
+          icon: const KcIcon(Symbols.home_rounded, size: 22),
+          activeIcon: const KcIcon(Symbols.home_rounded, size: 22, filled: true),
         ),
         PaneItemEntry(
           label: 'Explore'.tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedCompass01, size: 22),
-          activeIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedCompass01,
-            size: 22,
-          ),
+          icon: const KcIcon(Symbols.explore_rounded, size: 22),
+          activeIcon: const KcIcon(Symbols.explore_rounded, size: 22, filled: true),
         ),
         PaneItemEntry(
           label: 'History'.tl,
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedClock01, size: 22),
-          activeIcon: HugeIcon(icon: HugeIcons.strokeRoundedClock01, size: 22),
+          icon: const KcIcon(Symbols.schedule_rounded, size: 22),
+          activeIcon: const KcIcon(Symbols.schedule_rounded, size: 22, filled: true),
         ),
       ],
       onPageChanged: (i) {
@@ -166,14 +149,14 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
             },
           ),
         PaneActionEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedSearch02, size: 22),
+          icon: KcIcon(Symbols.search_rounded, size: 22),
           label: "Search".tl,
           onTap: () {
             to(() => const SearchPage(), preventDuplicate: true);
           },
         ),
         PaneActionEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedSettings01, size: 22),
+          icon: KcIcon(Symbols.settings_rounded, size: 22),
           label: "Settings".tl,
           onTap: () {
             to(() => const SettingsPage(), preventDuplicate: true);

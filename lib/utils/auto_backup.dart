@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:archive/archive.dart';
@@ -111,6 +112,24 @@ Future<void> performAutoBackup() async {
   final now = DateTime.now();
   final dateStr =
       "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+
+  // 读盘与 ZIP 压缩放进独立 isolate，避免手动触发「立即备份」时冻结 UI 线程。
+  final zipBytes = await Isolate.run<List<int>?>(() => _buildBackupZip(dataPath));
+  if (zipBytes == null) {
+    Log.warning("AutoBackup", "Nothing to back up");
+    return;
+  }
+
+  // 同一天多次备份：在「日期」与扩展名之间追加短随机后缀，避免覆盖已有文件。
+  var fileName = "KongComic_auto_${dateStr}_${_randomSuffix()}.kongcomic";
+
+  final outFile = await _writeBackup(zipBytes, fileName);
+  Log.info("AutoBackup", "Backup written to ${outFile.path}");
+
+  await _cleanupOldBackups(outFile.parent.path);
+}
+
+List<int>? _buildBackupZip(String dataPath) {
   final archive = Archive();
 
   void addFile(String relative, String absolute) {
@@ -128,7 +147,7 @@ Future<void> performAutoBackup() async {
       if (entity is File) {
         final rel = entity.path
             .substring(absolute.length)
-            .replaceFirst('/', '');
+            .replaceFirst(RegExp(r'^[/\\]'), '');
         addFile("$relative/$rel", entity.path);
       }
     }
@@ -144,19 +163,9 @@ Future<void> performAutoBackup() async {
   addFile("local_path", FilePath.join(dataPath, "local_path"));
 
   if (archive.files.isEmpty) {
-    Log.warning("AutoBackup", "Nothing to back up");
-    return;
+    return null;
   }
-
-  final zipBytes = ZipEncoder().encode(archive);
-
-  // 同一天多次备份：在「日期」与扩展名之间追加短随机后缀，避免覆盖已有文件。
-  var fileName = "KongComic_auto_${dateStr}_${_randomSuffix()}.kongcomic";
-
-  final outFile = await _writeBackup(zipBytes, fileName);
-  Log.info("AutoBackup", "Backup written to ${outFile.path}");
-
-  await _cleanupOldBackups(outFile.parent.path);
+  return ZipEncoder().encode(archive);
 }
 
 /// 备份目录候选，按「用户越容易找到越优先」排序。

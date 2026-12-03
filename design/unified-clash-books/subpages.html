@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 主页四大子页面统一设计稿 — 追更 / 本地 / 图片收藏 / 漫画源</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+    --canvas: #F3F5F8;
+    --card: #FFFFFF;
+    --chip-idle: #E8ECF2;
+    --ink: #16181D;
+    --ink-2: #666E7A;
+    --ink-3: #959DA8;
+    --brand: #D4381B;
+    --brand-soft: rgba(212, 56, 27, 0.11);
+    --on-brand: #FFFFFF;
+    --hairline: rgba(22, 24, 29, 0.06);
+    --card-shadow: 0 6px 22px rgba(15, 23, 42, 0.045);
+    --chip-shadow: 0 2px 6px rgba(15, 23, 42, 0.035);
+    --ok: #22A05B;
+    --ok-soft: rgba(34, 160, 91, 0.12);
+  }
+
+  body {
+    font-family: var(--font);
+    background: #101216;
+    color: #F4F6F9;
+    padding: 26px 26px 32px;
+    width: 1680px;
+  }
+
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    padding: 0 6px;
+  }
+  .header h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.3px; color: #FFFFFF; }
+  .header p { font-size: 13px; color: #9BA3B0; }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  .col { display: flex; flex-direction: column; align-items: center; gap: 11px; }
+  .col-head { width: 390px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .col-title { font-size: 15px; font-weight: 700; color: #FFFFFF; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+    background: rgba(212, 56, 27, 0.22); color: #FF9C8A;
+  }
+  .badge.cool { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+  .col-note { width: 390px; font-size: 12px; color: #98A1AE; line-height: 1.5; padding: 0 4px; }
+
+  .phone {
+    width: 390px;
+    height: 792px;
+    background: var(--canvas);
+    color: var(--ink);
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 5px #262A32;
+  }
+
+  .status {
+    height: 36px; padding: 10px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 600; color: var(--ink); flex-shrink: 0;
+  }
+  .status-r { display: flex; align-items: center; gap: 5px; }
+
+  .topbar {
+    height: 50px; padding: 0 16px 0 14px;
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .topbar-l { display: flex; align-items: center; gap: 6px; }
+  .topbar h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: var(--ink); }
+  .topbar-icons { display: flex; align-items: center; gap: 8px; }
+  .top-circle {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--card); box-shadow: var(--chip-shadow);
+    display: grid; place-items: center; color: var(--ink);
+  }
+  .top-pill-btn {
+    height: 32px; padding: 0 12px; border-radius: 999px;
+    background: var(--card); box-shadow: var(--chip-shadow);
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+
+  .body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* Clash-style 22dp White Cards */
+  .fc-card {
+    margin: 4px 16px 12px;
+    background: var(--card);
+    border-radius: 22px;
+    padding: 15px 16px;
+    box-shadow: var(--card-shadow);
+  }
+
+  .sec-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 20px 10px;
+  }
+  .sec-title { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .sec-link { font-size: 12px; font-weight: 600; color: var(--brand); }
+
+  .pill-row { display: flex; align-items: center; gap: 7px; padding: 2px 16px 10px; }
+  .pill {
+    height: 32px; padding: 0 14px; border-radius: 999px;
+    background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 600;
+    box-shadow: var(--chip-shadow); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .pill.active {
+    background: var(--brand); color: var(--on-brand); font-weight: 700;
+    box-shadow: 0 4px 12px rgba(212, 56, 27, 0.24);
+  }
+  .pill.soft { background: var(--canvas); box-shadow: none; color: var(--ink-2); }
+  .pill .cnt { font-size: 11px; opacity: 0.82; }
+
+  .btn-brand {
+    height: 36px; padding: 0 16px; border-radius: 999px;
+    background: var(--brand); color: #fff; font-size: 12.5px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    box-shadow: 0 5px 14px rgba(212, 56, 27, 0.24);
+  }
+  .btn-soft {
+    height: 36px; padding: 0 14px; border-radius: 999px;
+    background: var(--canvas); color: var(--ink); font-size: 12.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+
+  .status-pill {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+    background: var(--ok-soft); color: var(--ok); display: inline-flex; align-items: center; gap: 5px;
+  }
+  .ok-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: inline-block; }
+
+  /* Follow Updates List Card */
+  .upd-row {
+    display: flex; align-items: center; gap: 12px; padding: 10px 0; position: relative;
+  }
+  .upd-row + .upd-row::before {
+    content: ""; position: absolute; top: 0; left: 62px; right: 0; height: 0.8px; background: var(--hairline);
+  }
+  .upd-thumb {
+    width: 50px; height: 68px; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+  }
+  .upd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .new-tag {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+    background: var(--brand-soft); color: var(--brand);
+  }
+
+  /* 3-Column Cover Grid */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding: 2px 16px; }
+  .book { display: flex; flex-direction: column; min-width: 0; }
+  .cover {
+    width: 100%; height: 146px; border-radius: 13px; overflow: hidden; position: relative;
+    background: var(--chip-idle); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, 0.24); }
+  .prog > i { display: block; height: 100%; background: var(--brand); }
+  .b-title {
+    font-size: 12.5px; font-weight: 600; color: var(--ink); margin-top: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .b-sub { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+
+  /* Image Favorites Gallery Card */
+  .img-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .panel-thumb {
+    height: 116px; border-radius: 11px; overflow: hidden; position: relative; background: var(--chip-idle);
+  }
+  .panel-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .page-chip {
+    position: absolute; right: 5px; bottom: 5px;
+    background: rgba(16, 18, 22, 0.65); color: #fff; font-size: 9.5px; font-weight: 600;
+    padding: 1.5px 6px; border-radius: 99px;
+  }
+
+  /* Sources Card */
+  .url-input {
+    height: 40px; border-radius: 13px; background: var(--canvas);
+    padding: 0 12px; display: flex; align-items: center; gap: 8px;
+    color: var(--ink-3); font-size: 12.5px; margin: 10px 0;
+  }
+  .btn-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .switch {
+    width: 42px; height: 24px; border-radius: 99px; background: var(--brand); position: relative; flex-shrink: 0;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff;
+  }
+  .cap-chip {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 8px;
+    background: var(--canvas); color: var(--ink-2);
+  }
+  .cap-chip.brand { background: var(--brand-soft); color: var(--brand); }
+  .src-foot {
+    margin-top: 11px; padding-top: 10px; border-top: 0.8px solid var(--hairline);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .mini-act {
+    height: 28px; padding: 0 11px; border-radius: 99px; background: var(--canvas);
+    color: var(--ink); font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .dl-bar { height: 5px; border-radius: 99px; background: var(--canvas); overflow: hidden; margin-top: 9px; }
+  .dl-bar > i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+
+  .gesture-pill {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 4px; border-radius: 99px; background: rgba(22, 24, 29, 0.22);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic 主页 4 大子页面统一设计稿 · 追更 / 本地 / 图片收藏 / 漫画源</h1>
+    <p>完全延续 Clash 冷净灰画布 #F3F5F8 + 纯白 22dp 大圆角卡 + 实心品牌红 #D4381B</p>
+  </div>
+
+  <div class="grid-4">
+    <!-- ==================== 1. FOLLOW UPDATES (追更) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">01 追更 <span class="badge">Clash 状态卡</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>追更</h2>
+          </div>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <!-- Clash-style Follow Status Dashboard Card -->
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="status-pill"><i class="ok-dot"></i>自动追更已开启</span>
+              <span style="font-size:11.5px;color:var(--ink-3);">20:30 检查过</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;">
+              <div style="background:var(--canvas);border-radius:14px;padding:10px 12px;">
+                <div style="font-size:11px;color:var(--ink-2);">追更范围</div>
+                <div style="font-size:14px;font-weight:700;margin-top:2px;">全部文件夹</div>
+              </div>
+              <div style="background:var(--canvas);border-radius:14px;padding:10px 12px;">
+                <div style="font-size:11px;color:var(--ink-2);">检查频率</div>
+                <div style="font-size:14px;font-weight:700;margin-top:2px;">每天 1 次</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span class="btn-brand" style="flex:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> 立即检查更新</span>
+              <span class="btn-soft">选文件夹</span>
+            </div>
+          </div>
+
+          <div class="sec-row">
+            <span class="sec-title">有新更新 · 3 部</span>
+            <span class="sec-link">全部标为已读</span>
+          </div>
+
+          <div class="fc-card" style="padding:6px 15px;">
+            <div class="upd-row">
+              <div class="upd-thumb"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /></div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">青丘女帝：夫君要造反</div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">更新至 第124话 · 今天</div>
+                <div style="margin-top:5px;"><span class="new-tag">+2 新话</span></div>
+              </div>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+            <div class="upd-row">
+              <div class="upd-thumb"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">星渊机甲录：零号机师</div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">更新至 第38话 · 昨天</div>
+                <div style="margin-top:5px;"><span class="new-tag">+1 新话</span></div>
+              </div>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+            <div class="upd-row">
+              <div class="upd-thumb"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">无限细菌死灵法师</div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:3px;">更新至 第86话 · 2 天前</div>
+                <div style="margin-top:5px;"><span class="new-tag">+1 新话</span></div>
+              </div>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+
+          <div class="fc-card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:13.5px;font-weight:600;">展开全部追更作品（12 部）</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">顶部做成 Clash 风格「追更状态控制卡」（状态绿标 + 范围/频率双块 + 实心红检查按钮），下方新更新收进纯白列表卡。</div>
+    </div>
+
+    <!-- ==================== 2. LOCAL COMICS (本地) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">02 本地 <span class="badge cool">下载进度卡 + 书架</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>本地</h2>
+          </div>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <!-- Clash-style Live Download Manager Card -->
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:36px;height:36px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </div>
+                <div>
+                  <div style="font-size:14.5px;font-weight:700;">下载管理</div>
+                  <div style="font-size:11.5px;color:var(--ink-2);margin-top:1px;">正在下载：青丘女帝 第12话</div>
+                </div>
+              </div>
+              <span class="pill active" style="height:26px;padding:0 10px;font-size:11.5px;">2 任务</span>
+            </div>
+            <div class="dl-bar"><i style="width:62%"></i></div>
+          </div>
+
+          <div class="sec-row">
+            <span class="sec-title">已缓存与导入 · 12 部</span>
+            <span class="top-pill-btn" style="height:26px;font-size:11.5px;">按时间排序 ▾</span>
+          </div>
+
+          <div class="grid-3">
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /><div class="prog"><i style="width:45%"></i></div></div>
+              <div class="b-title">青丘女帝：夫君要造反</div>
+              <div class="b-sub">已下 12 话 · CBZ</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /><div class="prog"><i style="width:80%"></i></div></div>
+              <div class="b-title">无限细菌死灵法师</div>
+              <div class="b-sub">已下 48 话</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /><div class="prog"><i style="width:20%"></i></div></div>
+              <div class="b-title">星渊机甲录</div>
+              <div class="b-sub">本地导入 · ZIP</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /><div class="prog"><i style="width:100%"></i></div></div>
+              <div class="b-title">叫我森先生</div>
+              <div class="b-sub">全本已缓存</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /></div>
+              <div class="b-title">白夜行歌</div>
+              <div class="b-sub">已下 68 话</div>
+            </div>
+            <div class="book">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /></div>
+              <div class="b-title">龙女回归了</div>
+              <div class="b-sub">已下 24 话</div>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">顶部「下载管理」升级为纯白 22dp 进度卡（有下载时实时展示进度条与任务数），下方直接衔接 3 列本地书架，导入收进右上角 `+`。</div>
+    </div>
+
+    <!-- ==================== 3. IMAGE FAVORITES (图片收藏) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">03 图片收藏 <span class="badge cool">分组画廊卡</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>图片收藏</h2>
+          </div>
+          <div class="topbar-icons">
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+            <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+          </div>
+        </div>
+        <div class="body">
+          <div class="pill-row">
+            <span class="pill active">全部 <span class="cnt">28</span></span>
+            <span class="pill">近 7 天</span>
+            <span class="pill">近 30 天</span>
+            <span class="pill" style="margin-left:auto;">按数量 ▾</span>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:14.5px;font-weight:700;">青丘女帝：夫君要造反</div>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">收藏 6 张分镜 · 今天</div>
+              </div>
+              <span class="sec-link" style="font-size:12px;">详情 ›</span>
+            </div>
+            <div class="img-grid-3">
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_fox.jpg" style="object-position:center 15%;" alt="" /><span class="page-chip">P12</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_fox.jpg" style="object-position:center 55%;" alt="" /><span class="page-chip">P28</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_fox.jpg" style="object-position:center 88%;" alt="" /><span class="page-chip">P41</span></div>
+            </div>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:14.5px;font-weight:700;">星渊机甲录：零号机师</div>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">收藏 9 张分镜 · 昨天</div>
+              </div>
+              <span class="sec-link" style="font-size:12px;">详情 ›</span>
+            </div>
+            <div class="img-grid-3">
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" style="object-position:center 15%;" alt="" /><span class="page-chip">P04</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" style="object-position:center 55%;" alt="" /><span class="page-chip">P19</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" style="object-position:center 35%;" alt="" /><span class="page-chip">P33</span></div>
+            </div>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:14.5px;font-weight:700;">白夜行歌：朱日孤松</div>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">收藏 3 张分镜 · 11-28</div>
+              </div>
+              <span class="sec-link" style="font-size:12px;">详情 ›</span>
+            </div>
+            <div class="img-grid-3">
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_crane.svg" alt="" /><span class="page-chip">P08</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_cafe.svg" alt="" /><span class="page-chip">P15</span></div>
+              <div class="panel-thumb"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /><span class="page-chip">P22</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">顶部收敛为单行实心红/白胶囊筛选，按漫画归入纯白 22dp 画廊卡，卡内 3 列圆角分镜缩略图 + 页码角标，浏览体验极佳。</div>
+    </div>
+
+    <!-- ==================== 4. COMIC SOURCES (漫画源) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">04 漫画源 <span class="badge">Clash 源卡片</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>漫画源</h2>
+          </div>
+          <div class="topbar-icons">
+            <span class="top-pill-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> 更新全部</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="fc-card">
+            <div style="font-size:14px;font-weight:700;">添加漫画源</div>
+            <div class="url-input">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>输入漫画源配置 URL…</span>
+            </div>
+            <div class="btn-trio">
+              <span class="btn-brand" style="height:34px;font-size:12px;">源仓库</span>
+              <span class="btn-soft" style="height:34px;font-size:12px;">配置文件</span>
+              <span class="btn-soft" style="height:34px;font-size:12px;">帮助</span>
+            </div>
+          </div>
+
+          <div class="pill-row">
+            <span class="pill active">全部 <span class="cnt">2</span></span>
+            <span class="pill">已启用 <span class="cnt">2</span></span>
+            <span class="pill">未连通</span>
+            <span class="pill">有更新</span>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:7px;">
+                  51漫画 <span style="font-size:11px;font-weight:600;color:var(--ink-2);background:var(--canvas);padding:1.5px 7px;border-radius:6px;">v1.2.0</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-3);margin-top:2px;">cdn.jsdelivr.net</div>
+              </div>
+              <div class="switch"></div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;">
+              <span class="cap-chip brand">发现 2/2</span>
+              <span class="cap-chip brand">分类 1/1</span>
+              <span class="cap-chip">搜索</span>
+            </div>
+            <div class="src-foot">
+              <span style="font-size:11.5px;font-weight:600;color:var(--ok);display:inline-flex;align-items:center;gap:5px;"><i class="ok-dot"></i>连通 · 128 ms</span>
+              <div style="display:flex;gap:6px;">
+                <span class="mini-act">测试</span>
+                <span class="mini-act">更新</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="fc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:7px;">
+                  18漫画 <span style="font-size:11px;font-weight:600;color:var(--ink-2);background:var(--canvas);padding:1.5px 7px;border-radius:6px;">v1.0.0</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-3);margin-top:2px;">cdn.jsdelivr.net</div>
+              </div>
+              <div class="switch"></div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:10px;">
+              <span class="cap-chip brand">发现 1/1</span>
+              <span class="cap-chip brand">分类 1/1</span>
+              <span class="cap-chip">搜索</span>
+            </div>
+            <div class="src-foot">
+              <span style="font-size:11.5px;font-weight:600;color:var(--ok);display:inline-flex;align-items:center;gap:5px;"><i class="ok-dot"></i>连通 · 164 ms</span>
+              <div style="display:flex;gap:6px;">
+                <span class="mini-act">测试</span>
+                <span class="mini-act">更新</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">彻底理顺旧版「5 个小标签 + 3 个大按钮挤一团」：右上角直接用开关控启停，绿色延迟点与测试/更新分居底部两侧。</div>
+    </div>
+  </div>
+</body>
+</html>

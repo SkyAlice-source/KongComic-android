@@ -139,7 +139,6 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      resizeToAvoidBottomInset: false,
       appBar: Appbar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,11 +349,7 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
                     });
                   }
                 },
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSent02,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
+                icon: KcIcon(Symbols.send_rounded, size: 18, color: Theme.of(context).colorScheme.secondary),
               ),
           ],
         ).paddingLeft(16).paddingRight(4),
@@ -486,26 +481,57 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
       child: InkWell(
         borderRadius: BorderRadius.circular(kcRadius16),
         onTap: () {
-          // Get the parent page's widget to access comicTitle and chapterTitle
           var parentState = context
               .findAncestorStateOfType<_ChapterCommentsPageState>();
-          showSideBar(
-            context,
-            ChapterCommentsPage(
-              comicId: widget.comicId,
-              epId: widget.epId,
-              source: widget.source,
-              comicTitle: parentState?.widget.comicTitle ?? '',
-              chapterTitle: parentState?.widget.chapterTitle ?? '',
-              replyComment: widget.comment,
-            ),
-            showBarrier: false,
+          final theme = Theme.of(context);
+          final replyPage = ChapterCommentsPage(
+            comicId: widget.comicId,
+            epId: widget.epId,
+            source: widget.source,
+            comicTitle: parentState?.widget.comicTitle ?? '',
+            chapterTitle: parentState?.widget.chapterTitle ?? '',
+            replyComment: widget.comment,
+          );
+          // 沿用当前暗色毛玻璃面板主题，避免在暗色阅读器中弹出浅色抽屉闪白。
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            barrierColor: Colors.black54,
+            builder: (sheetCtx) {
+              final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
+              final maxH = MediaQuery.sizeOf(sheetCtx).height - bottomInset;
+              final targetH = (MediaQuery.sizeOf(sheetCtx).height * 0.78)
+                  .clamp(220.0, maxH.clamp(220.0, double.infinity));
+              return Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: SizedBox(
+                  height: targetH,
+                  child: MediaQuery.removePadding(
+                    context: sheetCtx,
+                    removeTop: true,
+                    child: Theme(
+                      data: theme,
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(kcSurfaceRadius),
+                        ),
+                        child: Container(
+                          color: kcReaderHudBg.withValues(alpha: 0.96),
+                          child: replyPage,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           );
         },
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const HugeIcon(icon: HugeIcons.strokeRoundedComment01, size: 16),
+            const KcIcon(Symbols.chat_bubble_rounded, size: 16),
             const SizedBox(width: 8),
             Text(widget.comment.replyCount.toString()),
           ],
@@ -572,13 +598,9 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
             if (isLiking)
               const KcInlineSpinner(size: 16)
             else if (isLiked)
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedFavourite,
-                size: 16,
-                color: kcBrandAdaptive(context),
-              )
+              KcIcon(Symbols.favorite_rounded, size: 16, color: kcBrandAdaptive(context))
             else
-              HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 16),
+              KcIcon(Symbols.favorite_rounded, size: 16),
             const SizedBox(width: 8),
             Text(likes.toString()),
           ],
@@ -669,7 +691,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
         children: [
           Button.icon(
             isLoading: isVotingUp,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowUp01, size: 18),
+            icon: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
             size: 18,
             color: upColor,
             onPressed: () => vote(true),
@@ -679,7 +701,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
           const SizedBox(width: 4),
           Button.icon(
             isLoading: isVotingDown,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowDown01, size: 18),
+            icon: KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
             size: 18,
             color: downColor,
             onPressed: () => vote(false),
@@ -863,14 +885,14 @@ class _EmbeddedChapterCommentsPageState
       child: Row(
         children: [
           IconButton(
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 18),
+            icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
             onPressed: () {
               Navigator.of(context).pop();
             },
             tooltip: "Exit".tl,
           ),
           const SizedBox(width: 4),
-          HugeIcon(icon: HugeIcons.strokeRoundedComment01, size: 24),
+          KcIcon(Symbols.chat_bubble_rounded, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1044,11 +1066,7 @@ class _EmbeddedChapterCommentsPageState
                     });
                   }
                 },
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedSent02,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
+                icon: KcIcon(Symbols.send_rounded, size: 18, color: Theme.of(context).colorScheme.secondary),
               ),
           ],
         ).paddingLeft(16).paddingRight(4),

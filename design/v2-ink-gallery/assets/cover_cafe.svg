@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 820" width="600" height="820">
+  <defs>
+    <linearGradient id="sunWall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF2D6"/>
+      <stop offset="55%" stop-color="#F6CE95"/>
+      <stop offset="100%" stop-color="#DF9A62"/>
+    </linearGradient>
+    <linearGradient id="windowSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8FD3E8"/>
+      <stop offset="65%" stop-color="#E7F3D8"/>
+      <stop offset="100%" stop-color="#FFE8B6"/>
+    </linearGradient>
+    <linearGradient id="sunbeam" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFFBE6" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#FFD88A" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="820" fill="url(#sunWall)"/>
+  <!-- Large wooden window -->
+  <rect x="64" y="64" width="356" height="410" rx="14" fill="url(#windowSky)" stroke="#6B442A" stroke-width="16"/>
+  <line x1="242" y1="64" x2="242" y2="474" stroke="#6B442A" stroke-width="10"/>
+  <line x1="64" y1="268" x2="420" y2="268" stroke="#6B442A" stroke-width="10"/>
+  <!-- Foliage outside window -->
+  <circle cx="118" cy="145" r="68" fill="#5D9B6B" opacity="0.85"/>
+  <circle cx="184" cy="115" r="54" fill="#7AB874" opacity="0.85"/>
+  <circle cx="366" cy="155" r="62" fill="#4E8A5E" opacity="0.8"/>
+  <!-- Diagonal warm sunbeam -->
+  <polygon points="72,72 412,72 600,680 200,820" fill="url(#sunbeam)"/>
+  <!-- Bookshelf on right -->
+  <rect x="454" y="54" width="146" height="480" fill="#7C4E30"/>
+  <rect x="468" y="88" width="132" height="12" fill="#5B351D"/>
+  <rect x="468" y="218" width="132" height="12" fill="#5B351D"/>
+  <rect x="468" y="348" width="132" height="12" fill="#5B351D"/>
+  <!-- Books -->
+  <rect x="478" y="130" width="22" height="88" rx="3" fill="#D4381B"/>
+  <rect x="504" y="142" width="20" height="76" rx="3" fill="#3D7268"/>
+  <rect x="528" y="122" width="26" height="96" rx="3" fill="#E6B24E"/>
+  <rect x="558" y="138" width="22" height="80" rx="3" fill="#52658F"/>
+  <rect x="480" y="264" width="24" height="84" rx="3" fill="#B55B48"/>
+  <rect x="508" y="252" width="22" height="96" rx="3" fill="#F2E4CB"/>
+  <rect x="534" y="272" width="28" height="76" rx="3" fill="#497D67"/>
+  <!-- Warm wooden cafe table -->
+  <rect x="0" y="560" width="600" height="260" fill="#8E5835"/>
+  <rect x="0" y="560" width="600" height="24" fill="#B4764B"/>
+  <!-- Stack of manga volumes on table -->
+  <rect x="70" y="520" width="220" height="42" rx="6" fill="#FBF5EA" stroke="#6B442A" stroke-width="4"/>
+  <rect x="70" y="520" width="38" height="42" rx="4" fill="#D4381B"/>
+  <rect x="92" y="482" width="194" height="38" rx="6" fill="#F4EAD7" stroke="#6B442A" stroke-width="4"/>
+  <rect x="92" y="482" width="34" height="38" rx="4" fill="#3C7667"/>
+  <!-- Sleeping orange tabby cat on books -->
+  <ellipse cx="195" cy="458" rx="74" ry="38" fill="#E99746"/>
+  <circle cx="248" cy="442" r="34" fill="#F2A858"/>
+  <polygon points="224,420 232,392 248,414" fill="#E08B3C"/>
+  <polygon points="256,412 274,394 276,422" fill="#E08B3C"/>
+  <!-- Cat stripes & sleeping eyes -->
+  <path d="M160 434 Q168 446 160 458 M182 426 Q190 442 182 456 M204 428 Q212 442 204 456" stroke="#B66220" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M236 444 Q243 450 250 444 M258 444 Q264 450 270 444" stroke="#53301A" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M122 465 C92 478 96 512 135 504" stroke="#E08B3C" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <!-- Coffee cup with gentle steam -->
+  <path d="M398 486 L496 486 L486 558 C484 568 474 574 447 574 C420 574 410 568 408 558 Z" fill="#FFFDF8" stroke="#6B442A" stroke-width="4"/>
+  <path d="M494 500 C524 500 524 544 490 544" stroke="#FFFDF8" stroke-width="10" fill="none"/>
+  <path d="M494 500 C524 500 524 544 490 544" stroke="#6B442A" stroke-width="3.5" fill="none"/>
+  <path d="M428 468 Q420 444 432 424 Q444 404 432 384" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.72"/>
+  <path d="M460 464 Q452 442 464 422 Q476 402 466 386" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.6"/>
+  <!-- Potted plant -->
+  <path d="M350 474 C330 434 338 398 366 376 C378 410 374 442 362 474 Z" fill="#4E8B5F"/>
+  <path d="M362 474 C368 424 396 392 426 390 C412 426 392 454 370 474 Z" fill="#6AA86D"/>
+</svg>

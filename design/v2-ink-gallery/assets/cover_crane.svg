@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 820" width="600" height="820">
+  <defs>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ECE7DF"/>
+      <stop offset="48%" stop-color="#D7D0C5"/>
+      <stop offset="100%" stop-color="#8B8D92"/>
+    </linearGradient>
+    <linearGradient id="mt1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D323B"/>
+      <stop offset="100%" stop-color="#14171D"/>
+    </linearGradient>
+    <linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#58606E"/>
+      <stop offset="100%" stop-color="#292E37"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="820" fill="url(#mist)"/>
+  <!-- Crimson sun seal -->
+  <circle cx="385" cy="215" r="88" fill="#D4381B" opacity="0.92"/>
+  <circle cx="385" cy="215" r="102" fill="none" stroke="#D4381B" stroke-width="2" opacity="0.28"/>
+  <!-- Far ink mountains -->
+  <path d="M0 440 Q95 320 190 390 T380 350 T600 410 L600 820 L0 820 Z" fill="url(#mt2)" opacity="0.62"/>
+  <!-- Mid mist band -->
+  <ellipse cx="300" cy="495" rx="390" ry="62" fill="#F2EDE6" opacity="0.58"/>
+  <!-- Foreground craggy ink cliffs -->
+  <path d="M0 540 L78 465 L142 520 L235 455 L322 578 L420 518 L512 440 L600 505 L600 820 L0 820 Z" fill="url(#mt1)"/>
+  <!-- Lone pine silhouette on left cliff -->
+  <path d="M88 470 L94 375 M92 405 L54 388 M93 390 L134 378 M92 428 L128 418" stroke="#181A1F" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="56" cy="382" rx="34" ry="12" fill="#1E2229"/>
+  <ellipse cx="132" cy="374" rx="38" ry="13" fill="#1E2229"/>
+  <ellipse cx="94" cy="364" rx="44" ry="14" fill="#1E2229"/>
+  <!-- Red-crowned crane flying across crimson sun -->
+  <g transform="translate(275,180) scale(1.1)">
+    <path d="M22 46 C48 24 84 18 118 28 C94 34 74 44 58 58 Z" fill="#FAF7F2"/>
+    <path d="M58 58 C92 54 128 64 156 88 C122 84 94 78 66 72 Z" fill="#FAF7F2"/>
+    <path d="M40 52 C14 38 -8 24 -26 6 C-4 28 16 44 36 60 Z" fill="#FAF7F2"/>
+    <path d="M112 28 L138 22" stroke="#1A1A1A" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="118" cy="24" r="4" fill="#D4381B"/>
+    <path d="M50 56 C38 64 26 70 12 72" stroke="#1A1A1A" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- Water reflection lines -->
+  <g stroke="#FAF7F2" stroke-width="2" opacity="0.22">
+    <line x1="180" y1="670" x2="430" y2="670"/>
+    <line x1="220" y1="696" x2="390" y2="696"/>
+    <line x1="150" y1="726" x2="460" y2="726"/>
+    <line x1="240" y1="756" x2="365" y2="756"/>
+  </g>
+</svg>

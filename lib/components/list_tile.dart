@@ -36,13 +36,9 @@ class KcChevron extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return HugeIcon(
-      icon: down
-          ? HugeIcons.strokeRoundedArrowDown01
-          : HugeIcons.strokeRoundedArrowRight01,
-      size: size,
-      color: cs.onSurfaceVariant.withValues(alpha: 0.42),
-    );
+    return KcIcon(down
+          ? Symbols.keyboard_arrow_down_rounded
+          : Symbols.chevron_right_rounded, size: size, color: cs.onSurfaceVariant.withValues(alpha: 0.42));
   }
 }
 

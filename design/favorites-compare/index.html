@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 收藏页改造对比 — 方案 A vs 方案 B</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F6F5F3;
+    --phone-bg: #FFFFFF;
+    --surface: #F4F2F0;
+    --surface-2: #ECE9E6;
+    --ink: #1A1716;
+    --ink-2: #6E6764;
+    --ink-3: #9C9490;
+    --brand: #C83A22;
+    --brand-soft: #FBEAE6;
+    --hairline: rgba(26, 23, 22, 0.08);
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+  }
+
+  body {
+    font-family: var(--font);
+    background: #141315;
+    color: #F2EFF0;
+    padding: 28px 28px 34px;
+    width: 1320px;
+  }
+
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 22px;
+    padding: 0 6px;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
+  }
+  .header p {
+    font-size: 13px;
+    color: #A69FA3;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .col-head {
+    width: 390px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .col-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge-rec {
+    font-size: 11px;
+    font-weight: 700;
+    background: #D4381B;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+  .badge-sub {
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.10);
+    color: #D2CCD0;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+  .col-note {
+    width: 390px;
+    font-size: 12px;
+    color: #ADA6AA;
+    line-height: 1.5;
+    padding: 0 4px;
+  }
+
+  /* Phone Shell */
+  .phone {
+    width: 390px;
+    height: 780px;
+    background: var(--phone-bg);
+    color: var(--ink);
+    border-radius: 38px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55), 0 0 0 5px #2B282A;
+  }
+
+  /* Status Bar */
+  .status {
+    height: 36px;
+    padding: 10px 22px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .status-r { display: flex; align-items: center; gap: 5px; }
+
+  /* Topbar (UNCHANGED style) */
+  .topbar {
+    height: 50px;
+    padding: 0 16px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .topbar-l {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar h2 {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .topbar-icons {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--ink);
+  }
+
+  .body {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Chips — Matching Categories _FilterChip style */
+  .chip-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 18px;
+    flex-wrap: nowrap;
+  }
+  .chip {
+    height: 33px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .chip.active {
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .chip.dashed {
+    background: transparent;
+    border: 1px dashed rgba(26, 23, 22, 0.20);
+    color: var(--ink-2);
+  }
+  .chip .cnt {
+    font-size: 11.5px;
+    opacity: 0.78;
+  }
+
+  /* Sub-filter + Sort row */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 18px 8px;
+    gap: 8px;
+  }
+  .filter-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mini-chip {
+    height: 29px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .mini-chip.active {
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .sort-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+
+  /* Toolbar Row */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 18px 9px;
+    border-top: 0.8px solid var(--hairline);
+    border-bottom: 0.8px solid var(--hairline);
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--ink-2);
+  }
+
+  /* 3-Column Clean Cover Grid (Plan A) */
+  .cover-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 10px;
+    padding: 14px 18px;
+  }
+  .book-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .cover {
+    width: 100%;
+    aspect-ratio: 3 / 4.15;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    background: var(--surface);
+    border: 0.8px solid var(--hairline);
+  }
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .prog-track {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .prog-fill {
+    height: 100%;
+    background: #D4381B;
+  }
+  .upd-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: #D4381B;
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 99px;
+  }
+  .book-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 6px;
+    line-height: 1.32;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .book-sub {
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+
+  /* Plan B-1: Compact All-Favorites Strip + Clean Folder Shelf */
+  .compact-all-card {
+    margin: 4px 18px 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .compact-all-l {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .heart-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    display: grid;
+    place-items: center;
+  }
+  .compact-all-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .compact-all-sub {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 1px;
+  }
+  .count-pill {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 99px;
+    background: #FFFFFF;
+    border: 0.8px solid var(--hairline);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+  }
+  .shelf-head {
+    padding: 6px 18px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .shelf-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .shelf-cnt {
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--surface);
+    color: var(--ink-2);
+    padding: 1px 8px;
+    border-radius: 99px;
+  }
+  .shelf-row {
+    display: flex;
+    gap: 11px;
+    padding: 0 18px 16px;
+  }
+  .shelf-item {
+    width: 112px;
+    flex-shrink: 0;
+  }
+
+  /* Plan B-2: Refined List View (No Rainbow Tags!) */
+  .list-wrap {
+    padding: 8px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .list-item {
+    display: flex;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 0.8px solid var(--hairline);
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-cover {
+    width: 78px;
+    height: 108px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 0.8px solid var(--hairline);
+    position: relative;
+  }
+  .list-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .list-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+  .list-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .list-meta {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 3px;
+  }
+  .neutral-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .n-tag {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2.5px 8px;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink-2);
+  }
+
+  /* Bottom Dock (UNCHANGED style matching user's app) */
+  .dock-wrap {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    height: 58px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 0.8px solid rgba(26, 23, 22, 0.08);
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 4px;
+    align-items: center;
+  }
+  .dock-item {
+    height: 48px;
+    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .dock-item.active {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+
+  .callout {
+    margin: 0 18px 8px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: #FFF7F5;
+    border: 0.8px solid rgba(200, 58, 34, 0.20);
+    font-size: 11.5px;
+    color: #9A2B18;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic 收藏页改造对比 · 对齐分类页极简柔光风格</h1>
+    <p>上下导航栏完全保持原样 · 中性灰胶囊 + 柔光红选中态 · 去除彩虹标签 / 脏角标 / 悬浮遮挡</p>
+  </div>
+
+  <div class="grid">
+    <!-- ==================== PHONE 1: PLAN A (Single-Page Shelf) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">方案 A · 单页合并书架 <span class="badge-rec">推荐</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <div class="topbar">
+          <h2>收藏</h2>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- Folder Chips -->
+          <div class="chip-row">
+            <span class="chip active">全部 <span class="cnt">4</span></span>
+            <span class="chip">222 <span class="cnt">4</span></span>
+            <span class="chip dashed">+ 新建</span>
+          </div>
+
+          <!-- Status Filter + Integrated Sort -->
+          <div class="filter-bar">
+            <div class="filter-tabs">
+              <span class="mini-chip active">全部</span>
+              <span class="mini-chip">未读</span>
+              <span class="mini-chip">未读完</span>
+              <span class="mini-chip">已读完</span>
+            </div>
+            <span class="sort-link">最近更新 ▾</span>
+          </div>
+
+          <!-- Compact Toolbar -->
+          <div class="toolbar">
+            <span>共 4 部</span>
+            <div class="toolbar-actions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+          </div>
+
+          <!-- Direct 3-Column Cover Grid (No N/A or ?? stickers!) -->
+          <div class="cover-grid-3">
+            <div class="book-card">
+              <div class="cover">
+                <img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" />
+                <span class="upd-dot">更新</span>
+                <div class="prog-track"><div class="prog-fill" style="width:64%"></div></div>
+              </div>
+              <div class="book-title">无限细菌死灵法师</div>
+              <div class="book-sub">读至 64%</div>
+            </div>
+            <div class="book-card">
+              <div class="cover">
+                <img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" />
+                <div class="prog-track"><div class="prog-fill" style="width:32%"></div></div>
+              </div>
+              <div class="book-title">描绘地下城的画家</div>
+              <div class="book-sub">读至 32%</div>
+            </div>
+            <div class="book-card">
+              <div class="cover">
+                <img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" />
+                <span class="upd-dot">更新</span>
+              </div>
+              <div class="book-title">事业女和狼</div>
+              <div class="book-sub">未读</div>
+            </div>
+            <div class="book-card">
+              <div class="cover">
+                <img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" />
+                <div class="prog-track"><div class="prog-fill" style="width:12%"></div></div>
+              </div>
+              <div class="book-title">青丘女帝：夫君要造反</div>
+              <div class="book-sub">第1话 · 12%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock-wrap">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">打开即直接看书、切文件夹、按状态筛选和排序，少一层跳转；封面自动隐藏 N/A、?? 脏角标，底部极细进度线一目了然。</div>
+    </div>
+
+    <!-- ==================== PHONE 2: PLAN B-1 (Overview Refined) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">方案 B · 收藏总览（微调） <span class="badge-sub">第 1 层</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <div class="topbar">
+          <h2>收藏</h2>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- Compacted All Favorites Card -->
+          <div class="compact-all-card">
+            <div class="compact-all-l">
+              <div class="heart-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              </div>
+              <div>
+                <div class="compact-all-title">全部收藏</div>
+                <div class="compact-all-sub">本地 · 1 个文件夹</div>
+              </div>
+            </div>
+            <span class="count-pill">4</span>
+          </div>
+
+          <div class="shelf-head">
+            <div class="shelf-title">222 <span class="shelf-cnt">4</span></div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A827E" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+
+          <div class="shelf-row">
+            <div class="shelf-item">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+              <div class="book-title">无限细菌死灵法师</div>
+            </div>
+            <div class="shelf-item">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+              <div class="book-title">描绘地下城的画家</div>
+            </div>
+            <div class="shelf-item">
+              <div class="cover"><img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" /></div>
+              <div class="book-title">事业女和狼</div>
+            </div>
+          </div>
+
+          <div class="callout">已过滤封面左上角 N/A、?? 等无效来源角标，保留清爽封面画面</div>
+        </div>
+
+        <div class="dock-wrap">
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg><span>分类</span></div>
+          <div class="dock-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20v-9.5z"/></svg><span>主页</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span>发现</span></div>
+          <div class="dock-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>历史</span></div>
+        </div>
+      </div>
+      <div class="col-note">保留现有两级目录结构：只把顶部「全部收藏」卡片压紧凑、图标改为柔和风格，清理封面脏角标。</div>
+    </div>
+
+    <!-- ==================== PHONE 3: PLAN B-2 (Folder Detail Refined) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">方案 B · 文件夹内页（微调） <span class="badge-sub">第 2 层</span></div>
+      </div>
+      <div class="phone">
+        <div class="status">
+          <span>20:38</span>
+          <div class="status-r">
+            <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.6"/><rect x="4.2" y="5" width="2.5" height="7" rx="0.6"/><rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.6"/><rect x="12.6" y="0" width="2.5" height="12" rx="0.6"/></svg>
+            <svg width="19" height="10" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.6" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="3.2" width="13" height="5.6" rx="1" fill="currentColor"/><rect x="21.5" y="4" width="1.6" height="4" rx="0.6" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <div class="topbar">
+          <div class="topbar-l">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <h2>222</h2>
+          </div>
+          <div class="topbar-icons">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- Soft Folder Chips (No harsh double solid red!) -->
+          <div class="chip-row">
+            <span class="chip">全部 <span class="cnt">4</span></span>
+            <span class="chip active">222 <span class="cnt">4</span></span>
+          </div>
+
+          <!-- Soft Status Filter + Integrated Sort (No floating overlap!) -->
+          <div class="filter-bar">
+            <div class="filter-tabs">
+              <span class="mini-chip active">全部</span>
+              <span class="mini-chip">未读</span>
+              <span class="mini-chip">未读完</span>
+              <span class="mini-chip">已读完</span>
+            </div>
+            <span class="sort-link">最近更新 ▾</span>
+          </div>
+
+          <div class="toolbar">
+            <span>显示 4 项</span>
+            <div class="toolbar-actions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C83A22" stroke-width="1.8" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            </div>
+          </div>
+
+          <!-- Refined List View: Neutral Gray Tags! -->
+          <div class="list-wrap">
+            <div class="list-item">
+              <div class="list-cover">
+                <img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" />
+                <div class="prog-track"><div class="prog-fill" style="width:64%"></div></div>
+              </div>
+              <div class="list-info">
+                <div>
+                  <div class="list-title">无限细菌死灵法师</div>
+                  <div class="list-meta">读至 第42话 · 64%</div>
+                </div>
+                <div class="neutral-tags">
+                  <span class="n-tag">韩漫</span>
+                  <span class="n-tag">幻想</span>
+                  <span class="n-tag">魔法</span>
+                  <span class="n-tag">机翻</span>
+                  <span class="n-tag">中文</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="list-item">
+              <div class="list-cover">
+                <img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" />
+                <div class="prog-track"><div class="prog-fill" style="width:32%"></div></div>
+              </div>
+              <div class="list-info">
+                <div>
+                  <div class="list-title">描绘地下城的画家</div>
+                  <div class="list-meta">读至 第18话 · 32%</div>
+                </div>
+                <div class="neutral-tags">
+                  <span class="n-tag">奇幻</span>
+                  <span class="n-tag">冒险</span>
+                  <span class="n-tag">连载中</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="list-item">
+              <div class="list-cover">
+                <img src="../v2-ink-gallery/assets/cover_dragon.svg" alt="" />
+              </div>
+              <div class="list-info">
+                <div>
+                  <div class="list-title">事业女和狼</div>
+                  <div class="list-meta">尚未开始阅读</div>
+                </div>
+                <div class="neutral-tags">
+                  <span class="n-tag">都市</span>
+                  <span class="n-tag">恋爱</span>
+                  <span class="n-tag">韩漫</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="list-item">
+              <div class="list-cover">
+                <img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" />
+                <div class="prog-track"><div class="prog-fill" style="width:12%"></div></div>
+              </div>
+              <div class="list-info">
+                <div>
+                  <div class="list-title">青丘女帝：夫君要造反</div>
+                  <div class="list-meta">读至 第1话 · 12%</div>
+                </div>
+                <div class="neutral-tags">
+                  <span class="n-tag">古风</span>
+                  <span class="n-tag">仙侠</span>
+                  <span class="n-tag">国漫</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-note">两排胶囊统一改成分类页同款柔光选中态；右侧悬浮排序钮移进筛选行消除遮挡；列表彩虹标签统一收为中性浅灰。</div>
+    </div>
+  </div>
+</body>
+</html>

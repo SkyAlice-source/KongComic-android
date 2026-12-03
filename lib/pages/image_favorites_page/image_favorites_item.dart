@@ -71,24 +71,21 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
   void showMenu(Offset location, BuildContext context) {
     showMenuX(App.rootContext, location, [
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+        icon: KcIcon(Symbols.book_2_rounded, size: 18),
         text: 'Details'.tl,
         onClick: () {
           goComicInfo(widget.imageFavoritesComic);
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+        icon: KcIcon(Symbols.content_copy_rounded, size: 18),
         text: 'Copy Title'.tl,
         onClick: () {
           copyTitle();
         },
       ),
       MenuEntry(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-          size: 18,
-        ),
+        icon: KcIcon(Symbols.check_circle_rounded, size: 18),
         text: 'Select All'.tl,
         onClick: () {
           for (var ele in imageFavorites) {
@@ -97,7 +94,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedBookOpen01, size: 18),
+        icon: KcIcon(Symbols.auto_stories_rounded, size: 18),
         text: 'Photo View'.tl,
         onClick: () {
           if (imageFavorites.isNotEmpty) {
@@ -106,7 +103,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
+        icon: KcIcon(Symbols.download_rounded, size: 18),
         text: 'Cache All Images'.tl,
         onClick: () async {
           final images = imageFavorites.toList();
@@ -135,16 +132,33 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [_buildHeader(context), if (_expanded) _buildGrid(context)],
-    ).paddingHorizontal(8).paddingVertical(4);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceMd),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius22),
+          boxShadow: kcClashCardShadow(context),
+        ),
+        child: Material(
+          color: kcTonalCard(context),
+          borderRadius: BorderRadius.circular(kcRadius22),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kcSpaceSm, kcSpaceXs, kcSpaceSm, kcSpaceSm),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [_buildHeader(context), if (_expanded) _buildGrid(context)],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHeader(BuildContext context) {
     final comicSource = ComicSource.find(widget.imageFavoritesComic.sourceKey);
     final time = DateFormat(
-      'yyyy-MM-dd',
+      'MM-dd',
     ).format(widget.imageFavoritesComic.time);
     final cs = Theme.of(context).colorScheme;
     return Material(
@@ -156,14 +170,21 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
               widget.addSelected(ele);
             }
           } else {
-            goComicInfo(widget.imageFavoritesComic);
+            setState(() {
+              _expanded = !_expanded;
+            });
           }
         },
         onLongPress: () => showMenu(_menuLocation(context), context),
         onSecondaryTapDown: onSecondaryTap,
-        borderRadius: BorderRadius.circular(kcRadius8),
+        borderRadius: BorderRadius.circular(kcRadius10),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: kcSpaceSm),
+          padding: const EdgeInsets.fromLTRB(
+            kcSpaceSm,
+            kcSpaceSm,
+            kcSpaceXs,
+            kcSpaceSm,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -172,44 +193,70 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                   children: [
                     Text(
                       widget.imageFavoritesComic.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
                         fontSize: kcSubtitle,
+                        color: cs.onSurface,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      softWrap: true,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      "$time | ${comicSource?.name ?? "Unknown".tl}",
-                      style: const TextStyle(fontSize: kcCaption),
+                      "$time · ${comicSource?.name ?? "Unknown".tl} · ${imageFavorites.length}/${widget.imageFavoritesComic.maxPageFromEp}",
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
-                decoration: BoxDecoration(
-                  color: cs.secondaryContainer,
-                  borderRadius: BorderRadius.circular(kcRadius8),
+              const SizedBox(width: kcSpaceSm),
+              if (!widget.multiSelectMode)
+                Material(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => goComicInfo(widget.imageFavoritesComic),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceSm,
+                        vertical: kcSpaceXs,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "Details".tl,
+                            style: TextStyle(
+                              fontSize: kcFont11,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          KcIcon(
+                            Symbols.chevron_right_rounded,
+                            size: 13,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                child: Text(
-                  "${imageFavorites.length}/${widget.imageFavoritesComic.maxPageFromEp}",
-                  style: TextStyle(fontSize: kcCaption),
-                ),
-              ),
-              const SizedBox(width: 4),
               IconButton(
                 icon: AnimatedRotation(
                   turns: _expanded ? 0.5 : 0,
                   duration: kcReduceMotion(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 200),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowDown01,
-                    size: 18,
-                  ),
+                  child: KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
                 ),
                 color: cs.onSurfaceVariant,
                 tooltip: 'Collapse'.tl,
@@ -235,9 +282,9 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
       padding: const EdgeInsets.fromLTRB(kcSpaceSm, kcSpaceXs, kcSpaceSm, kcSpaceSm),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cross,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 96 / 128,
+        mainAxisSpacing: kcSpaceSm,
+        crossAxisSpacing: kcSpaceSm,
+        childAspectRatio: 3 / 4.1,
       ),
       itemCount: imageFavorites.length,
       itemBuilder: (c, i) => _buildThumb(c, imageFavorites[i]),
@@ -250,7 +297,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
     final curPage = image.page;
     final pageText = curPage == firstPage
         ? '@a Cover'.tlParams({"a": image.epName})
-        : curPage.toString();
+        : 'P.$curPage';
     return InkWell(
       onTap: () {
         if (widget.multiSelectMode) {
@@ -261,11 +308,11 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
       },
       onLongPress: () => showMenu(_menuLocation(context), context),
       onSecondaryTapDown: onSecondaryTap,
-      borderRadius: BorderRadius.circular(kcRadius8),
+      borderRadius: BorderRadius.circular(kcRadius10),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kcRadius8),
-          color: cs.secondaryContainer,
+          borderRadius: BorderRadius.circular(kcRadius10),
+          color: cs.surfaceContainerHigh,
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -279,10 +326,12 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                   ),
                   image: ImageFavoritesProvider(image),
                   fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
                   filterQuality: FilterQuality.medium,
-                  cacheWidth: (96 * MediaQuery.of(context).devicePixelRatio)
-                      .round(),
-                  cacheHeight: (128 * MediaQuery.of(context).devicePixelRatio)
+                  // 只传 cacheWidth、不传 cacheHeight：同时传宽高会让 ResizeImage
+                  // 按 exact 策略强制拉伸，导致条漫长图被压扁变形；仅限宽度则严格
+                  // 保持原图宽高比，再由 BoxFit.cover + topCenter 自然裁切顶部画面。
+                  cacheWidth: (160 * MediaQuery.of(context).devicePixelRatio)
                       .round(),
                 ),
               ),
@@ -296,17 +345,13 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                 return Align(
                   alignment: Alignment.topRight,
                   child: Container(
-                    margin: const EdgeInsets.all(kcSpaceXs),
+                    margin: const EdgeInsets.all(kcSpace6),
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       color: kcBrandAdaptive(context),
                       shape: BoxShape.circle,
                     ),
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                      size: 12,
-                      color: kcOnAccentColor,
-                    ),
+                    child: KcIcon(Symbols.check_circle_rounded, size: 11, color: kcOnAccentColor),
                   ),
                 );
               },
@@ -319,12 +364,12 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                       : const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(kcRadius8),
+                    borderRadius: BorderRadius.circular(kcRadius10),
                     border: Border.all(
                       color: isSelected
                           ? kcBrandAdaptive(context)
                           : kcHairlineColor(context),
-                      width: isSelected ? 2.5 : 1,
+                      width: isSelected ? 2 : 1,
                     ),
                     color: isSelected
                         ? cs.onSurface.withValues(alpha: 0.25)
@@ -335,38 +380,43 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                           child: Container(
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                              // 选中勾是「面」不是前景图标：AMOLED 下
-                              // kcBrandAdaptive 会返回亮灰 primary，叠白勾
-                              // 对比度不足（~1.3:1）；kcAccentColor 在
-                              // AMOLED 走 surfaceContainerHigh 深灰，白勾可辨。
                               color: kcAccentColor(context),
                               shape: BoxShape.circle,
                             ),
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedTick01,
-                              color: Colors.white,
-                              size: 18,
-                            ),
+                            child: KcIcon(Symbols.check_rounded, color: Colors.white, size: 18),
                           ),
                         )
                       : null,
                 ),
               ),
+            // 方案 B：去掉遮挡画面的整条泥灰底栏，改为左下角微磨砂小标签。
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                color: Colors.black.withValues(alpha: 0.45),
-                child: Text(
-                  pageText,
-                  style: TextStyle(
-                    fontSize: kcCaption,
-                  ).copyWith(color: Colors.white),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              left: kcSpace6,
+              bottom: kcSpace6,
+              right: kcSpace6,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kcSpace6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.66),
+                    borderRadius: BorderRadius.circular(kcRadius6),
+                  ),
+                  child: Text(
+                    pageText,
+                    style: const TextStyle(
+                      fontSize: kcFont11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      height: 1.15,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),

@@ -1,5 +1,102 @@
 part of 'settings_page.dart';
 
+/// 设置搜索跳转后的定位高亮作用域：命中 [highlightTitle] 的设置行自动滚入视野并柔和闪烁。
+class _SettingHighlightScope extends InheritedWidget {
+  const _SettingHighlightScope({
+    required this.highlightTitle,
+    required super.child,
+  });
+
+  final String? highlightTitle;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SettingHighlightScope>()?.highlightTitle;
+
+  @override
+  bool updateShouldNotify(covariant _SettingHighlightScope oldWidget) =>
+      oldWidget.highlightTitle != highlightTitle;
+}
+
+class _SettingHighlightBox extends StatefulWidget {
+  const _SettingHighlightBox({
+    required this.matchText,
+    required this.borderRadius,
+    required this.child,
+  });
+
+  final String? matchText;
+  final double borderRadius;
+  final Widget child;
+
+  @override
+  State<_SettingHighlightBox> createState() => _SettingHighlightBoxState();
+}
+
+class _SettingHighlightBoxState extends State<_SettingHighlightBox> {
+  bool _highlighted = false;
+  bool _didTrigger = false;
+
+  void _checkHighlight(BuildContext context) {
+    if (_didTrigger) return;
+    final target = _SettingHighlightScope.of(context);
+    final label = widget.matchText;
+    if (target == null || label == null || target.isEmpty) return;
+    if (label.toLowerCase() == target.toLowerCase() ||
+        label.toLowerCase().contains(target.toLowerCase())) {
+      _didTrigger = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Scrollable.ensureVisible(
+          context,
+          duration: kcReduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.28,
+        );
+        setState(() => _highlighted = true);
+        Future.delayed(const Duration(milliseconds: 1600), () {
+          if (mounted) setState(() => _highlighted = false);
+        });
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _checkHighlight(context);
+    return AnimatedContainer(
+      duration: kcReduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        border: Border.all(
+          color: _highlighted
+              ? kcAccentColor(context).withValues(alpha: 0.65)
+              : Colors.transparent,
+          width: 1.5,
+        ),
+        boxShadow: kcClashChipShadow(context),
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+String? _extractTitleText(Widget title) {
+  if (title is Text) return title.data;
+  if (title is Row) {
+    for (final c in title.children) {
+      if (c is Text && c.data != null) return c.data;
+      if (c is Flexible && c.child is Text) return (c.child as Text).data;
+      if (c is Expanded && c.child is Text) return (c.child as Text).data;
+    }
+  }
+  return null;
+}
+
 // ════════════════════════════════════════════════════════════════════
 // 设置页统一视觉元件（2026-10-19 重做）
 //
@@ -70,13 +167,9 @@ class _KcChevron extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return HugeIcon(
-      icon: down
-          ? HugeIcons.strokeRoundedArrowDown01
-          : HugeIcons.strokeRoundedArrowRight01,
-      size: _size,
-      color: cs.onSurfaceVariant.withValues(alpha: 0.42),
-    );
+    return KcIcon(down
+          ? Symbols.keyboard_arrow_down_rounded
+          : Symbols.chevron_right_rounded, size: _size, color: cs.onSurfaceVariant.withValues(alpha: 0.42));
   }
 }
 
@@ -172,83 +265,98 @@ class _KcSettingTile extends StatelessWidget {
       color: cs.onSurfaceVariant.withValues(alpha: 0.8),
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            // 整行是点击区：不用默认的圆形水波（大面积灰色水波在暗色下发脏），
-            // 改成极淡的整行高亮，点按像是「纸面被压了一下」。
-            splashFactory: NoSplash.splashFactory,
-            highlightColor: isDark
-                ? Colors.white.withValues(alpha: 0.035)
-                : Colors.black.withValues(alpha: 0.025),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: kcRowInsetH,
-                // 56dp 行是「有右侧控件」的舒适高度；紧凑模式下行高交给外层网格。
-                vertical: compact ? 6 : 12,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: compact ? 36 : 32),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: DefaultTextStyle.merge(
-                        style: titleStyle,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            title,
-                            if (subtitle != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: Text(
-                                  subtitle!,
-                                  maxLines: subtitleMaxLines,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: captionStyle,
-                                ),
-                              ),
-                            if (stackValue)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: Text(
-                                  value!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: captionStyle,
-                                ),
-                              ),
-                          ],
+    final tileContent = InkWell(
+      onTap: onTap,
+      // 整行是点击区：不用默认的圆形水波（大面积灰色水波在暗色下发脏），
+      // 改成极淡的整行高亮，点按像是「纸面被压了一下」。
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: isDark
+          ? Colors.white.withValues(alpha: 0.035)
+          : Colors.black.withValues(alpha: 0.025),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? kcRowInsetH : kcSpaceLg,
+          // 56dp 行是「有右侧控件」的舒适高度；紧凑模式下行高交给外层网格。
+          vertical: compact ? 6 : 12,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: compact ? 36 : 32),
+          child: Row(
+            children: [
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: titleStyle,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            subtitle!,
+                            maxLines: subtitleMaxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: captionStyle,
+                          ),
                         ),
-                      ),
-                    ),
-                    if (value != null && !stackValue) ...[
-                      const SizedBox(width: 12),
-                      ConstrainedBox(
-                        // 值最多占屏幕的 42%，超长时省略，标题始终有位置。
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+                      if (stackValue)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            value!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: captionStyle,
+                          ),
                         ),
-                        child: KcValueChip(value!),
-                      ),
                     ],
-                    if (trailing != null) ...[
-                      const SizedBox(width: 8),
-                      trailing!,
-                    ],
-                  ],
+                  ),
                 ),
               ),
-            ),
+              if (value != null && !stackValue) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  // 值最多占屏幕的 42%，超长时省略，标题始终有位置。
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+                  ),
+                  child: KcValueChip(value!),
+                ),
+              ],
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
           ),
         ),
-        if (showDivider) const KcRowDivider(),
-      ],
+      ),
+    );
+
+    if (compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(color: Colors.transparent, child: tileContent),
+          if (showDivider) const KcRowDivider(),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceXs),
+      child: _SettingHighlightBox(
+        matchText: _extractTitleText(title),
+        borderRadius: kcRadius16,
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcRadius16),
+          clipBehavior: Clip.antiAlias,
+          child: tileContent,
+        ),
+      ),
     );
   }
 }
@@ -264,11 +372,7 @@ class _KcHelpButton extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Button.icon(
       size: 18,
-      icon: HugeIcon(
-        icon: HugeIcons.strokeRoundedHelpCircle,
-        size: 18,
-        color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-      ),
+      icon: KcIcon(Symbols.help_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.55)),
       onPressed: () {
         showDialog(
           context: context,
@@ -523,11 +627,7 @@ class _SelectSettingState extends State<SelectSetting> {
               SizedBox(
                 width: 24,
                 child: selected
-                    ? HugeIcon(
-                        icon: HugeIcons.strokeRoundedTick02,
-                        size: 18,
-                        color: accentText,
-                      )
+                    ? KcIcon(Symbols.check_rounded, size: 18, color: accentText)
                     : null,
               ),
               Expanded(
@@ -664,62 +764,69 @@ class _SliderSettingState extends State<_SliderSetting> {
         ? raw.toDouble()
         : (raw == null ? widget.min : double.tryParse(raw.toString()) ?? widget.min);
 
-    return Material(
-      color: Colors.transparent,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kcRowInsetH, kcSpaceMd, kcRowInsetH, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: kcBody,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
-                      color: cs.onSurface,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceXs),
+      child: _SettingHighlightBox(
+        matchText: widget.title,
+        borderRadius: kcRadius16,
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcRadius16),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcBody,
+                          height: 1.35,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurface,
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 12),
+                    _KcValuePill('${_formatValue(value)}${widget.valueSuffix}'),
+                  ],
+                ),
+              ),
+              Padding(
+                // 轨道两端与标题文字对齐并留出卡内缩进，避免滑块圆点贴边被裁切。
+                padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
+                child: SliderTheme(
+                  data: _kcSliderThemeData(context),
+                  child: Slider(
+                    value: value.clamp(widget.min, widget.max),
+                    padding: EdgeInsets.zero,
+                    onChanged: (value) {
+                      final v = widget.roundToInt
+                          ? value.round()
+                          : (value.toInt() == value ? value.toInt() : value);
+                      setState(() {
+                        _write(v);
+                      });
+                      _commit();
+                    },
+                    divisions:
+                        widget.divisions ??
+                        ((widget.max - widget.min) / widget.interval).toInt(),
+                    min: widget.min,
+                    max: widget.max,
                   ),
                 ),
-                const SizedBox(width: 12),
-                _KcValuePill('${_formatValue(value)}${widget.valueSuffix}'),
-              ],
-            ),
-          ),
-          Padding(
-            // 轨道两端与标题文字对齐（左 20 / 右 20）。Slider 默认还会再
-            // 自带 24dp 水平内边距，因此内部再清零，避免二次缩进或溢出到屏幕边缘。
-            padding: const EdgeInsets.symmetric(horizontal: kcRowInsetH),
-            child: SliderTheme(
-              data: _kcSliderThemeData(context),
-              child: Slider(
-                value: value.clamp(widget.min, widget.max),
-                padding: EdgeInsets.zero,
-                onChanged: (value) {
-                  final v = widget.roundToInt
-                      ? value.round()
-                      : (value.toInt() == value ? value.toInt() : value);
-                  setState(() {
-                    _write(v);
-                  });
-                  _commit();
-                },
-                divisions:
-                    widget.divisions ??
-                    ((widget.max - widget.min) / widget.interval).toInt(),
-                min: widget.min,
-                max: widget.max,
               ),
-            ),
+              const SizedBox(height: kcSpaceSm),
+            ],
           ),
-          const SizedBox(height: 6),
-          const KcRowDivider(),
-        ],
+        ),
       ),
     );
   }
@@ -849,7 +956,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                HugeIcon(icon: HugeIcons.strokeRoundedAddCircle, size: 18),
+                KcIcon(Symbols.add_circle_rounded, size: 18),
                 const SizedBox(width: 6),
                 Text("Add".tl),
               ],
@@ -874,11 +981,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
             keys.remove(key);
           });
         },
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedDelete01,
-          size: 18,
-          color: cs.onSurfaceVariant.withValues(alpha: 0.55),
-        ),
+        icon: KcIcon(Symbols.delete_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.55)),
       ),
     );
 
@@ -890,11 +993,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
         children: [
           removeButton,
           const SizedBox(width: 4),
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedMenu02,
-            size: 18,
-            color: cs.onSurfaceVariant.withValues(alpha: 0.42),
-          ),
+          KcIcon(Symbols.menu_rounded, size: 18, color: cs.onSurfaceVariant.withValues(alpha: 0.42)),
         ],
       ),
       compact: true,

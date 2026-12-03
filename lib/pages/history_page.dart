@@ -92,17 +92,17 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   /// 「多选」恢复为可见入口，长按任意一条历史同样能进，是两条并行路径。
   List<KcToolbarAction> _actionItems() => [
     KcToolbarAction(
-      icon: HugeIcons.strokeRoundedCheckList,
+      icon: Symbols.checklist_rounded,
       label: "Multi-Select".tl,
       onTap: () => setState(() => multiSelectMode = true),
     ),
     KcToolbarAction(
-      icon: HugeIcons.strokeRoundedRefresh,
+      icon: Symbols.refresh_rounded,
       label: "Refresh All Histories".tl,
       onTap: _refreshAllHistories,
     ),
     KcToolbarAction(
-      icon: HugeIcons.strokeRoundedDelete01,
+      icon: Symbols.delete_rounded,
       label: "Clear History".tl,
       color: context.colorScheme.error,
       onTap: _confirmClearHistory,
@@ -138,7 +138,8 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
       ],
       resultCount: _resultCount,
       onReset: _timeFilter == 'all' ? null : _resetTimeFilter,
-      // 与发现页右上角完全同一个组件；高频且本身不需要 ⋮，固定占位不收拢。
+      // 历史页顶栏隐藏了全局 paneActions（只留本页快速搜索），
+      // 故布局按钮放在内容区辅助行首位（右上角区域）。
       fixedActions: [const ToolsPillLayoutButton()],
       actions: _actionItems(),
     );
@@ -395,13 +396,9 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
                             return ComicSource.find(c.sourceKey)?.name;
                           },
                           badgeColorBuilder: (c) {
-                            final brightness = Theme.of(context).brightness;
-                            final amoled = appdata.isAmoledMode;
-                            return kcTagColor(
-                              kcStableHash(c.sourceKey),
-                              brightness,
-                              amoled: amoled,
-                            );
+                            return Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHigh;
                           },
                           menuBuilder: (c) => _tileMenu(c as History),
                         )
@@ -479,19 +476,19 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
     return [
       // 高频动作置顶：看到想收的漫画直接收藏，不用绕进详情页。
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 18),
+        icon: KcIcon(Symbols.favorite_rounded, size: 18),
         text: "Add to favorites".tl,
         onClick: () => addFavorite([h]),
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
+        icon: KcIcon(Symbols.refresh_rounded, size: 18),
         text: 'Refresh Info'.tl,
         onClick: () => _refreshHistory(h),
       ),
       // 破坏性操作用分隔线隔离，避免和普通动作连排误触。
       MenuEntry.divider(),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+        icon: KcIcon(Symbols.close_rounded, size: 18),
         text: 'Remove'.tl,
         color: context.colorScheme.error,
         onClick: () => _removeHistory(h),
@@ -707,7 +704,7 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   Widget _moreButton(List<MenuEntry> entries) {
     return Builder(
       builder: (ctx) => IconButton(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedMoreVertical, size: 22),
+        icon: KcIcon(Symbols.more_vert_rounded, size: 22),
         color: Theme.of(ctx).colorScheme.onSurfaceVariant,
         tooltip: "More".tl,
         constraints: const BoxConstraints(
@@ -732,7 +729,7 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   /// 重载走下拉刷新。
   List<Widget> _normalActions() => [
     ToolsPillButton(
-      icon: HugeIcons.strokeRoundedSearch02,
+      icon: Symbols.search_rounded,
       tooltip: "Search".tl,
       // 与收藏共用一个速搜浮层：搜的是「收藏 + 历史」整体，
       // 不再只覆盖当前这一页；网络搜索在浮层底部兜底。
@@ -744,24 +741,24 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   /// 「退出」由 [KcDockedToolbar.onExit] 统一提供，不再占一个坑位。
   List<Widget> _multiSelectActions() => [
     IconButton(
-      icon: HugeIcon(icon: HugeIcons.strokeRoundedCheckList, size: 22),
+      icon: KcIcon(Symbols.checklist_rounded, size: 22),
       tooltip: "Select All".tl,
       onPressed: selectAll,
     ),
     IconButton(
-      icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete01, size: 22),
+      icon: KcIcon(Symbols.delete_rounded, size: 22),
       color: context.colorScheme.error,
       tooltip: "Delete".tl,
       onPressed: _deleteSelected,
     ),
     _moreButton([
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFlipHorizontal, size: 18),
+        icon: KcIcon(Symbols.flip_rounded, size: 18),
         text: "Invert Selection".tl,
         onClick: invertSelection,
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+        icon: KcIcon(Symbols.close_rounded, size: 18),
         text: "Deselect".tl,
         onClick: deSelect,
       ),

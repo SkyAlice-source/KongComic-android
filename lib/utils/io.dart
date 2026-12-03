@@ -557,7 +557,11 @@ class Share {
       try {
         final path = paths[i];
         final data = await File(path).readAsBytes();
-        final name = path.split(Platform.pathSeparator).last;
+        // Windows 上路径可能混用 `\` 与 `/`（例如应用内相对路径、测试临时目录）。
+        // 只按 Platform.pathSeparator 切会把 `folder/page.jpg` 整个当成文件名，
+        // share_plus 再拼到临时 UUID 目录时就会因父目录不存在而写失败。
+        final parts = path.split(RegExp(r'[\\/]'));
+        final name = parts.where((e) => e.isNotEmpty).last;
         final declared =
             (mimeTypes != null &&
                 i < mimeTypes.length &&

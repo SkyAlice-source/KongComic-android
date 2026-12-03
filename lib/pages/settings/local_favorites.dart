@@ -1,7 +1,9 @@
 part of 'settings_page.dart';
 
 class LocalFavoritesSettings extends StatefulWidget {
-  const LocalFavoritesSettings({super.key});
+  const LocalFavoritesSettings({super.key, this.embed = false});
+
+  final bool embed;
 
   @override
   State<LocalFavoritesSettings> createState() => _LocalFavoritesSettingsState();
@@ -12,7 +14,7 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(title: Text("Local Favorites".tl)),
+        if (!widget.embed) SliverAppbar(title: Text("Local Favorites".tl)),
         _SwitchSetting(
           title: "Show local favorites before network favorites".tl,
           settingKey: "localFavoritesFirst",

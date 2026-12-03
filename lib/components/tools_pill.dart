@@ -62,7 +62,7 @@ class ToolsPillButton extends StatelessWidget {
     this.minSize = kcMinTapTarget,
   });
 
-  /// HugeIcons 常量（`List<List<dynamic>>` 形式的路径数据），不是 IconData。
+  /// HugeIcons 常量（`IconData` 形式的路径数据），不是 IconData。
   final dynamic icon;
 
   final VoidCallback? onPressed;
@@ -91,7 +91,7 @@ class ToolsPillButton extends StatelessWidget {
     // 通道，读屏与 uiautomator 都拿不到 content-desc（见 navigation_bar.buildTop
     // 的同款注释），胶囊条里的按钮会整体变成「无标签」。
     return IconButton(
-      icon: HugeIcon(icon: icon, size: size),
+      icon: KcIcon(icon, size: size),
       color: color ?? (active ? kcBrandAdaptive(context) : cs.onSurfaceVariant),
       tooltip: tooltip,
       constraints: BoxConstraints(minWidth: minSize, minHeight: minSize),
@@ -327,10 +327,7 @@ class ToolsPillMoreButton extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final btn = Builder(
       builder: (ctx) => IconButton(
-        icon: HugeIcon(
-          icon: icon ?? HugeIcons.strokeRoundedMoreHorizontal,
-          size: 18,
-        ),
+        icon: KcIcon(icon ?? Symbols.more_horiz_rounded, size: 18),
         color: cs.onSurfaceVariant,
         constraints: const BoxConstraints(
           minWidth: kcMinTapTarget,
@@ -424,11 +421,7 @@ class ToolsPillValueChip extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 1),
-                  HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowDown01,
-                    size: 13,
-                    color: cs.onSurfaceVariant,
-                  ),
+                  KcIcon(Symbols.keyboard_arrow_down_rounded, size: 13, color: cs.onSurfaceVariant),
                 ],
               ),
             ),

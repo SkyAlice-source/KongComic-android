@@ -366,6 +366,21 @@ String friendlyErrorMessage(String raw) {
         .tl;
   }
 
+  // 图片解码 / 源站返回非图片（如风控 HTML、空白响应）的人性化提示，
+  // 避免阅读器或封面直接暴露英文 `Could not decompress image`。
+  if (low.contains('expected image data, but got text')) {
+    return "Source returned invalid image data (may be blocked or expired)".tl;
+  }
+  if (low.contains('empty image data') ||
+      low.contains('empty response body')) {
+    return "Source returned empty image data".tl;
+  }
+  if (low.contains('could not decompress') ||
+      low.contains('invalid image data') ||
+      low.contains('failed to decode')) {
+    return "Image decoding failed, tap to retry".tl;
+  }
+
   // 源脚本自身出错：ReferenceError / SyntaxError、访问空对象的属性等。
   // 这类失败的重试与换网络都无效，唯一出路是更新（或删除）该源，所以文案
   // 必须明确指出「源脚本有问题」，而不是含糊地说不知道出了什么事。

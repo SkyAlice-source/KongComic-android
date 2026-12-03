@@ -38,9 +38,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
 
   bool get isAllFolder => widget.folder == _localAllFolderLabel;
 
-  /// Reused across flyout rebuilds so the select-page widget keeps its state.
-  final _selectUpdatePageNumKey = GlobalKey<_SelectUpdatePageNumState>();
-
   LocalFavoritesManager get manager => LocalFavoritesManager();
 
   late String readFilterSelect;
@@ -287,7 +284,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       // 文案用「取消收藏」而不是「删除」—— 这里只删收藏条目，不动已下载的文件，
       // 旧文案「Delete」会让人以为本地漫画也被删了。
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedFavourite, size: 18),
+        icon: KcIcon(Symbols.favorite_rounded, size: 18),
         text: "Remove from favorites".tl,
         color: context.colorScheme.error,
         onClick: () {
@@ -328,10 +325,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
         },
       ),
       MenuEntry(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-          size: 18,
-        ),
+        icon: KcIcon(Symbols.check_circle_rounded, size: 18),
         text: "Select".tl,
         onClick: () {
           setState(() {
@@ -349,7 +343,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
+        icon: KcIcon(Symbols.download_rounded, size: 18),
         text: "Download".tl,
         onClick: () {
           final ok = downloadComic(c as FavoriteItem);
@@ -360,7 +354,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       ),
       if (appdata.settings["onClickFavorite"] == "viewDetail")
         MenuEntry(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+          icon: KcIcon(Symbols.book_2_rounded, size: 18),
           text: "Read".tl,
           onClick: () {
             App.mainNavigatorKey?.currentContext?.to(
@@ -450,10 +444,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
   List<Widget> _multiSelectActions() {
     return [
       IconButton(
-        icon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-          size: 20,
-        ),
+        icon: KcIcon(Symbols.check_circle_rounded, size: 20),
         tooltip: "Select All".tl,
         constraints: const BoxConstraints(
           minWidth: kcMinTapTarget,
@@ -463,7 +454,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
         onPressed: selectAll,
       ),
       IconButton(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 20),
+        icon: KcIcon(Symbols.close_rounded, size: 20),
         tooltip: "Deselect".tl,
         constraints: const BoxConstraints(
           minWidth: kcMinTapTarget,
@@ -477,21 +468,18 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
               // ── 整理：换文件夹 / 调整选择 ──
               if (!isAllFolder)
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedMove01, size: 18),
+                  icon: KcIcon(Symbols.drive_file_move_rounded, size: 18),
                   text: "Move to folder".tl,
                   onClick: () => favoriteOption('move'),
                 ),
               if (!isAllFolder)
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+                  icon: KcIcon(Symbols.content_copy_rounded, size: 18),
                   text: "Copy to folder".tl,
                   onClick: () => favoriteOption('add'),
                 ),
               MenuEntry(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedFlipHorizontal,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.flip_rounded, size: 18),
                 text: "Invert Selection".tl,
                 onClick: invertSelection,
               ),
@@ -499,7 +487,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
               // ── 单项动作：只在选中 1 本时才有意义，多选时整组隐去 ──
               if (selectedComics.length == 1)
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+                  icon: KcIcon(Symbols.book_2_rounded, size: 18),
                   text: "Read".tl,
                   onClick: () {
                     final c = selectedComics.keys.first as FavoriteItem;
@@ -512,10 +500,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                 ),
               if (selectedComics.length == 1)
                 MenuEntry(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowRight01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.chevron_right_rounded, size: 18),
                   text: "Jump to Detail".tl,
                   onClick: () {
                     final c = selectedComics.keys.first as FavoriteItem;
@@ -526,7 +511,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                 ),
               if (selectedComics.length == 1)
                 MenuEntry(
-                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 18),
+                  icon: KcIcon(Symbols.content_copy_rounded, size: 18),
                   text: "Copy Title".tl,
                   onClick: () {
                     Clipboard.setData(
@@ -536,10 +521,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                   },
                 ),
               MenuEntry(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedDownload04,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.download_rounded, size: 18),
                 text: "Download".tl,
                 onClick: downloadSelected,
               ),
@@ -549,10 +531,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
               // 的行，只是后者不带确认 —— 合并成一项并统一加确认，同时避免
               // 「Delete Comic」被误解成连本地下载的文件一起删。
               MenuEntry(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedFavourite,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.favorite_rounded, size: 18),
                 text: "Remove from favorites".tl,
                 color: context.colorScheme.error,
                 onClick: () {
@@ -584,7 +563,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       leading = Tooltip(
         message: "Cancel".tl,
         child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+          icon: KcIcon(Symbols.close_rounded, size: 18),
           onPressed: () {
             setState(() {
               multiSelectMode = false;
@@ -598,42 +577,64 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       // 按钮仍保留，作为「退出多选」的第二条可见路径。
       actions = const <Widget>[];
     } else {
-      // 标题写当前文件夹名，而不是一律「收藏」。
-      //
-      // 顶栏是所有子页面共用的同一块区域，用户靠它认位置：进到「Reading」
-      // 里标题还写「收藏」，除了下面的胶囊条没有任何「我在哪」的锚点，多
-      // 文件夹来回切时尤其容易迷路。『全部』是跨表虚拟视图，用它的正式名字。
-      final titleText = isAllFolder
-          ? "All Favorites".tl
-          : (getFavoriteDataOrNull(widget.folder)?.title ?? widget.folder);
-      // 签名必须包含排序键：工具条上的「手动/最近/标题」是状态显示，
-      // 漏掉它就会出现「列表已按新排序重排、标签还停在旧值」。
-      // 也必须包含文件夹名，否则换个文件夹进来标题不更新。
+      // 方向 2 顶栏：左「收藏」，右保留 2 枚圆形白底按钮（排列方式 + 搜索），
+      // 其余低频操作（新建/选择/管理文件夹、多选、删除）收进下方筛选栏正中的 ⋯ 按钮。
+      final displayMode = appdata.settings['comicDisplayMode'] as String?;
+      final detailed = displayMode == 'detailed';
+      final folderCount = isAllFolder
+          ? manager.totalComics
+          : manager.folderComics(widget.folder);
       sig =
-          'n_${widget.folder}_${readFilterSelect}_${networkSource ?? 'l'}_$_sortKey';
-      leading = Tooltip(
-        message: "Favorites".tl,
-        child: IconButton(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 18),
-          onPressed: () => favPage.setFolder(false, null),
-        ),
+          'n_${widget.folder}_${folderCount}_${readFilterSelect}_${networkSource ?? 'l'}_${_sortKey}_$displayMode';
+      leading = null;
+      final cs = Theme.of(context).colorScheme;
+      title = Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Flexible(
+            child: Text(
+              "Favorites".tl,
+              style: TextStyle(
+                fontSize: kcTitleMain,
+                fontWeight: FontWeight.bold,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (folderCount > 0) ...[
+            const SizedBox(width: kcSpaceSm),
+            Text(
+              "$folderCount",
+              style: TextStyle(
+                fontSize: kcCaption,
+                fontWeight: FontWeight.w500,
+                color: cs.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ],
       );
-      title = Text(
-        titleText,
-        style: TextStyle(fontSize: kcTitleMain, fontWeight: FontWeight.bold),
-        overflow: TextOverflow.ellipsis,
-      );
-      // 顶栏只留一枚**裸搜索**：不套 [ToolsPill]，所以没有胶囊外壳，
-      // 也没有那圈发丝描边。其余入口按用途分置：
-      //   · 布局切换(发现页同款) / 同步(网络文件夹) → 辅助行固定位
-      //   · 多选 / 管理 / 删除 → 辅助行平铺 [_actionItems]（窄屏可收拢）
-      //   · 筛选 / 排序状态 → chip 行本身（有文字证据 + 结果数/重置）
-      //   · 进入多选 → 辅助行常驻按钮 / 长按任意漫画；动作 → 贴底工具条
-      //   · 重载当前文件夹 → 下拉刷新
       actions = [
-        favPage._toolIconButton(
-          context,
-          icon: HugeIcons.strokeRoundedSearch02,
+        _buildTopCircleWidgetButton(
+          tooltip: detailed ? "Brief mode".tl : "Detailed mode".tl,
+          onPressed: () {
+            appdata.settings['comicDisplayMode'] = detailed
+                ? 'brief'
+                : 'detailed';
+            appdata.saveData();
+          },
+          child: LayoutGlyphIcon(
+            detailed: detailed,
+            size: 18,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(width: kcSpaceSm),
+        _buildTopCircleButton(
+          icon: Symbols.search_rounded,
           tooltip: "Search".tl,
           onPressed: () => showQuickSearch(context),
         ),
@@ -650,120 +651,129 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
     );
   }
 
-  /// 内容区辅助行里**不参与收拢**的固定按钮：
-  ///   · [ToolsPillLayoutButton] —— 发现页右上角那颗全站共用的布局切换。
-  ///     图标表示当前布局、点一下即切换，高频且不必进 ⋮，固定占首位；
-  ///   · 「同步」(仅网络收藏文件夹) —— 要选同步页数，必须留在自带 context
-  ///     的 Flyout 里；菜单行放不下 Flyout，`context.pop()` 也不适合弹窗。
-  /// 其余普通动作全部走 [_actionItems] 平铺 / 窄屏收拢。
-  List<Widget> _fixedChipRowActions() {
-    return [
-      const ToolsPillLayoutButton(),
-      if (networkSource != null && !isAllFolder)
-        Tooltip(
-          message: "Sync".tl,
-          child: Flyout(
-            flyoutBuilder: (context) {
-              var updatePageWidget = _SelectUpdatePageNum(
-                networkSource: networkSource!,
-                networkFolder: networkFolder,
-                key: _selectUpdatePageNumKey,
-              );
-              return FlyoutContent(
-                title: "Sync".tl,
-                content: updatePageWidget,
-                actions: [
-                  Button.filled(
-                    child: Text("Update".tl),
-                    onPressed: () {
-                      context.pop();
-                      importNetworkFolder(
-                        networkSource!,
-                        _selectUpdatePageNumKey.currentState!.updatePageNum,
-                        widget.folder,
-                        networkFolder!,
-                      ).then((value) {
-                        updateComics();
-                      });
-                    },
-                  ),
-                ],
-              );
-            },
-            child: Builder(
-              builder: (context) {
-                return IconButton(
-                  tooltip: "Update Info".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedRefresh,
-                    size: 18,
-                  ),
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  constraints: const BoxConstraints(
-                    minWidth: kcMinTapTarget,
-                    minHeight: kcMinTapTarget,
-                  ),
-                  padding: EdgeInsets.zero,
-                  splashRadius: 20,
-                  onPressed: () {
-                    Flyout.of(context).show();
-                  },
-                );
-              },
+  Widget _buildTopCircleWidgetButton({
+    required Widget child,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: kcMinTapTarget,
+      height: kcMinTapTarget,
+      child: Center(
+        child: Tooltip(
+          message: tooltip,
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: SizedBox(width: 40, height: 40, child: Center(child: child)),
             ),
           ),
         ),
-    ];
+      ),
+    );
   }
 
-  /// 内容区辅助行的**全部**动作：默认一枚枚平铺成常驻裸图标按钮，
-  /// 不再藏进 ⋮ 菜单。顺序即优先级 —— 窄屏 / 大字号放不下时末尾的
-  /// 破坏性动作先被收拢，不会变成一排常驻红图标。
-  ///
-  /// 「全部收藏」是跨文件夹的虚拟视图，没有可管理 / 可删除的文件夹，
-  /// 这两枚不再按条件隐藏，而是置灰常驻：位置够就别藏，动作数量也
-  /// 不会随状态忽有忽无。筛选相关操作全部归第一行 chip 与「重置」。
-  List<KcToolbarAction> _actionItems() => [
-    KcToolbarAction(
-      icon: HugeIcons.strokeRoundedCheckList,
-      label: "Multi-Select".tl,
-      onTap: () => setState(() => multiSelectMode = true),
-    ),
-    KcToolbarAction(
-      icon: HugeIcons.strokeRoundedFolder01,
-      label: "Manage Folder".tl,
-      enabled: !isAllFolder,
-      onTap: _showFolderManageDialog,
-    ),
-    // 「清除筛选」不放这里：辅助行左侧的「重置」文字按钮与它完全等价，
-    // 而且只在真的有筛选时出现，再摆一枚常驻漏斗图标是重复 + 误导。
-    KcToolbarAction(
-      icon: HugeIcons.strokeRoundedDelete01,
-      label: "Delete Folder".tl,
-      enabled: !isAllFolder,
-      color: context.colorScheme.error,
-      onTap: _deleteFolder,
-    ),
-  ];
+  Widget _buildTopCircleButton({
+    required dynamic icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    return _buildTopCircleWidgetButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      child: KcIcon(icon, size: 18, color: cs.onSurface),
+    );
+  }
 
-  /// 布局切换不再有第二个入口：辅助行固定位直接复用发现页右上角那颗全站
-  /// 共用的 [ToolsPillLayoutButton]，读同一个
-  /// `appdata.settings['comicDisplayMode']`，点一下即切换，不再弹窗选择。
-  /// 阅读状态筛选、排序归第一行 chip，结果数与重置归辅助行左侧。
+  /// 筛选栏正中的 ⋯ 更多胶囊：收纳新建/选择/管理文件夹、批量多选、同步与删除。
+  Widget _buildCenterMoreButton(List<MenuEntry> entries) {
+    final cs = Theme.of(context).colorScheme;
+    return Builder(
+      builder: (btnCtx) => Tooltip(
+        message: "More".tl,
+        child: Material(
+          color: Colors.transparent,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              final rb = btnCtx.findRenderObject() as RenderBox;
+              showMenuX(
+                btnCtx,
+                rb.localToGlobal(Offset.zero),
+                entries,
+                anchorSize: rb.size,
+              );
+            },
+            child: SizedBox(
+              height: 30,
+              width: 36,
+              child: Center(
+                child: KcIcon(
+                  Symbols.more_horiz_rounded,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  /// 「显示 N 项」：分页视图查文件夹总数，其余视图用过滤后的全量。
-  ///
-  /// 分页时不能用 [_loadedComics] 的长度 —— 那是「已经滚动加载了几页」，
-  /// 首屏会显示 0、往下滚才慢慢涨，而 chip 行的语义是当前条件下的结果总数。
-  /// `getFolderComicCount` 是一条 `SELECT COUNT(*)`，比遍历廉价。
-  int get _visibleCount {
-    if (!_usePagination) return _visibleComics.length;
-    try {
-      return manager.getFolderComicCount(widget.folder);
-    } catch (_) {
-      // 网络文件夹 / 文件夹刚被删除时表可能还没建好，退回已加载数。
-      return _loadedComics.length;
-    }
+  /// 筛选栏右侧 ⋯ 菜单：收纳新建/选择/管理文件夹、批量多选、网络夹同步与删除。
+  List<MenuEntry> _topBarMenuEntries() {
+    return [
+      MenuEntry(
+        icon: KcIcon(Symbols.add_circle_rounded, size: 18),
+        text: "New Folder".tl,
+        onClick: () => newFolder(),
+      ),
+      MenuEntry(
+        icon: KcIcon(Symbols.folder_rounded, size: 18),
+        text: "Folders".tl,
+        onClick: favPage.showFolderSelector,
+      ),
+      MenuEntry.divider(),
+      MenuEntry(
+        icon: KcIcon(Symbols.checklist_rounded, size: 18),
+        text: "Multi-Select".tl,
+        onClick: () => setState(() => multiSelectMode = true),
+      ),
+      if (networkSource != null && !isAllFolder)
+        MenuEntry(
+          icon: KcIcon(Symbols.refresh_rounded, size: 18),
+          text: "Sync".tl,
+          onClick: () {
+            importNetworkFolder(
+              networkSource!,
+              appdata.implicitData["local_favorites_update_page_num"] ??
+                  9999999,
+              widget.folder,
+              networkFolder ?? '',
+            ).then((_) => updateComics());
+          },
+        ),
+      if (!isAllFolder) ...[
+        MenuEntry.divider(),
+        MenuEntry(
+          icon: KcIcon(Symbols.edit_rounded, size: 18),
+          text: "Manage Folder".tl,
+          onClick: _showFolderManageDialog,
+        ),
+        MenuEntry(
+          icon: KcIcon(Symbols.delete_rounded, size: 18),
+          text: "Delete Folder".tl,
+          color: context.colorScheme.error,
+          onClick: _deleteFolder,
+        ),
+      ],
+    ];
   }
 
   /// B · 排序独立成 chip 点开的单选弹窗（Sort is not a filter）。
@@ -786,30 +796,132 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
     });
   }
 
-  /// B · 第一行：阅读状态筛选常驻 + 独立的排序 chip + 结果数/重置。
-  /// 第二行右侧：发现页同款的一键布局切换固定在首位，多选 / 管理文件夹 /
-  /// 删除文件夹平铺成常驻按钮（+ 网络文件夹的同步 Flyout），不再藏在 ⋮
-  /// 里；筛选交给第一行 chip 与「重置」。
-  Widget _buildFilterChips() {
-    return KcFilterChipRow(
-      chips: [
-        for (final f in readFilterList)
-          KcFilterChipData(
-            label: f.tl,
-            selected: readFilterSelect == f,
-            onTap: () => _pickReadFilter(f),
+  /// 阅读状态单选弹窗（方向 2：状态下拉胶囊触发，永不截断或遮挡）。
+  void _showReadFilterDialog() {
+    showKcRadioDialog<String>(
+      context: context,
+      title: "Filter".tl,
+      initial: readFilterSelect,
+      options: [
+        for (final f in readFilterList) (value: f, label: f.tl),
+      ],
+    ).then((picked) {
+      if (picked == null || !mounted) return;
+      _pickReadFilter(picked);
+    });
+  }
+
+  /// 收藏页顶部锁定方向 2：
+  /// 第 1 行：文件夹横滑（实心红选中 + 纯白胶囊，去掉多余「+ 新建」）；
+  /// 第 2 行：双下拉胶囊（左侧「状态：全部 ▾」+ 右侧「排序：最近收藏 ▾」）。
+  Widget _buildFilterSection() {
+    final filterActive = readFilterSelect != readFilterList[0];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _GroupPills(
+          favPage: favPage,
+          showNewButton: false,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
+          child: Row(
+            children: [
+              // 筛选 / 排序是一组状态胶囊，靠左排在一起；••• 是辅助动作，
+              // 固定贴右。之前两个 Expanded 把 ••• 夹在正中间，整行重心散。
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              fit: FlexFit.loose,
+                              child: _buildDropdownPill(
+                                label: "${"Filter".tl}：${readFilterSelect.tl}",
+                                active: filterActive,
+                                onTap: _showReadFilterDialog,
+                              ),
+                            ),
+                            const SizedBox(width: kcSpaceXs),
+                            Flexible(
+                              fit: FlexFit.loose,
+                              child: _buildDropdownPill(
+                                label: "${"Sort".tl}：${_sortLabel(_sortKey)}",
+                                active: false,
+                                onTap: _showSortDialog,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: kcSpaceXs),
+              _buildCenterMoreButton(_topBarMenuEntries()),
+            ],
           ),
-        KcFilterChipData(
-          label: _sortLabel(_sortKey),
-          selected: false,
-          showArrow: true,
-          onTap: _showSortDialog,
         ),
       ],
-      resultCount: _visibleCount,
-      onReset: readFilterSelect == readFilterList[0] ? null : _clearFilter,
-      actions: _actionItems(),
-      fixedActions: _fixedChipRowActions(),
+    );
+  }
+
+  Widget _buildDropdownPill({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final fg = active ? kcBrandAdaptive(context) : cs.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: active
+            ? kcAccentSurface(context, alpha: 0.12)
+            : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 30,
+            padding: EdgeInsets.symmetric(
+              horizontal: active ? kcSpaceMd : kcSpaceSm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcCaption,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: fg,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                KcIcon(
+                  Symbols.keyboard_arrow_down_rounded,
+                  size: 14,
+                  color: fg,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -873,20 +985,9 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
           kcDockedToolbarLift +
           (multiSelectMode ? kcMinTapTarget + kcSpaceMd : 0.0),
       slivers: [
-        // 文件夹胶囊条：常驻顶栏下方（pinned），滚到列表深处也能直接换文件夹。
-        // 共享顶栏接管后它就是首个 sliver，自动贴在共享栏下面。
+        // 极简 2 行筛选区（文件夹胶囊 + 状态筛选/排序）。
         if (!multiSelectMode)
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _SliverFolderChipsHeader(_GroupPills(favPage: favPage)),
-          ),
-        // 方案 B：筛选状态常驻的 chip 行（选中态 + 结果数 + 重置），取代
-        // 原来只在筛选生效时才出现的单行提示条 —— 提示条只说「正在筛选」，
-        // 不说「按什么筛」，关掉弹窗后当前条件仍然没有文字证据。
-        if (!multiSelectMode)
-          SliverToBoxAdapter(child: _buildFilterChips()),
-        // 方案 A 的「收藏空间导航」入口卡放在总览（favorites_page
-        // _buildOverview）顶部；「全部」等具体文件夹视图直接进内容。
+          SliverToBoxAdapter(child: _buildFilterSection()),
         if (_usePagination)
           PaginatedSliverGridComics(
             key: _gridKey,
@@ -895,7 +996,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
             // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
             selections: multiSelectMode ? selectedComics : null,
             showSourceOnCover: false,
-            showBottomSourceDate: true,
+            showBottomSourceDate: false,
             onLoadedComicsChanged: (loaded) {
               _loadedComics = loaded.cast<FavoriteItem>();
             },
@@ -914,7 +1015,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
             // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
             selections: multiSelectMode ? selectedComics : null,
             showSourceOnCover: false,
-            showBottomSourceDate: true,
+            showBottomSourceDate: false,
             menuBuilder: (c) {
               return _buildMenuEntries(c);
             },
@@ -935,18 +1036,15 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
     // 库页面不显示「已收藏」角标（见 FavoriteBadgeScope 文档）。
     return FavoriteBadgeScope.disabled(
       child: PopScope(
-        // 收藏页是「货架总览 → 文件夹」两层：文件夹视图里返回键先退回总览，
-        // 而不是直接弹「确认退出」（总览是 tab 根页，那才是该退出的位置）。
-        // 多选优先吃掉返回，与之前一致。
-        canPop: false,
+        // 单页书架模式：仅在多选态拦截返回以退出多选，普通态交给根 Tab 处理。
+        canPop: !multiSelectMode,
         onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
           if (multiSelectMode) {
             setState(() {
               multiSelectMode = false;
               selectedComics.clear();
             });
-          } else {
-            favPage.setFolder(false, null);
           }
         },
         child: Stack(
@@ -1027,10 +1125,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      HugeIcon(
-                                        icon: HugeIcons.strokeRoundedAddCircle,
-                                        size: 20,
-                                      ),
+                                      KcIcon(Symbols.add_circle_rounded, size: 20),
                                       const SizedBox(width: 4),
                                       Text("New Folder".tl),
                                     ],
@@ -1110,7 +1205,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                               );
                             }
                           }
-                          App.rootContext.pop();
+                          Navigator.of(context).pop();
                           updateComics();
                           _cancel();
                           selectedLocalFolders.clear();
@@ -1176,34 +1271,34 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       builder: (ctx) => ContentDialog(
         title: "Manage Folder".tl,
         subtitle: widget.folder,
-        headerIcon: HugeIcons.strokeRoundedFolder01,
+        headerIcon: Symbols.folder_rounded,
         showClose: false,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _folderManageTile(
-              icon: HugeIcons.strokeRoundedEdit01,
+              icon: Symbols.edit_rounded,
               title: "Rename".tl,
               onTap: _renameFolder,
             ),
             _folderManageTile(
-              icon: HugeIcons.strokeRoundedArrange,
+              icon: Symbols.swap_vert_rounded,
               title: "Reorder".tl,
               onTap: _reorderFolderComics,
             ),
             _folderManageTile(
-              icon: HugeIcons.strokeRoundedUpload01,
+              icon: Symbols.upload_rounded,
               title: "Export".tl,
               onTap: _exportFolder,
             ),
             _folderManageTile(
-              icon: HugeIcons.strokeRoundedRefresh,
+              icon: Symbols.refresh_rounded,
               title: "Update Comics Info".tl,
               onTap: _refreshFolderComicsInfo,
             ),
             const KcRowDivider(),
             _folderManageTile(
-              icon: HugeIcons.strokeRoundedDelete01,
+              icon: Symbols.delete_rounded,
               title: "Delete Folder".tl,
               color: context.colorScheme.error,
               onTap: _deleteFolder,
@@ -1221,13 +1316,13 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
   }
 
   Widget _folderManageTile({
-    required List<List<dynamic>> icon,
+    required IconData icon,
     required String title,
     required VoidCallback onTap,
     Color? color,
   }) {
     return KcListTile(
-      leading: HugeIcon(icon: icon, size: 18, color: color),
+      leading: KcIcon(icon, size: 18, color: color),
       title: Text(
         title,
         style: TextStyle(fontSize: kcBody, color: color),
@@ -1418,10 +1513,7 @@ class _ReorderComicsPageState extends State<_ReorderComicsPage> {
           Tooltip(
             message: "Information".tl,
             child: IconButton(
-              icon: HugeIcon(
-                icon: HugeIcons.strokeRoundedInformationCircle,
-                size: 18,
-              ),
+              icon: KcIcon(Symbols.info_rounded, size: 18),
               onPressed: () {
                 showInfoDialog(
                   context: context,
@@ -1434,7 +1526,7 @@ class _ReorderComicsPageState extends State<_ReorderComicsPage> {
           Tooltip(
             message: "Reverse".tl,
             child: IconButton(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedArrange, size: 18),
+              icon: KcIcon(Symbols.swap_vert_rounded, size: 18),
               onPressed: () {
                 setState(() {
                   comics = comics.reversed.toList();
@@ -1481,89 +1573,6 @@ class _ReorderComicsPageState extends State<_ReorderComicsPage> {
         },
         children: tiles,
       ),
-    );
-  }
-}
-
-class _SelectUpdatePageNum extends StatefulWidget {
-  const _SelectUpdatePageNum({
-    required this.networkSource,
-    this.networkFolder,
-    super.key,
-  });
-
-  final String? networkFolder;
-  final String networkSource;
-
-  @override
-  State<_SelectUpdatePageNum> createState() => _SelectUpdatePageNumState();
-}
-
-class _SelectUpdatePageNumState extends State<_SelectUpdatePageNum> {
-  int updatePageNum = 9999999;
-
-  String get _allPageText => 'All'.tl;
-
-  List<String> get pageNumList => [
-    '1',
-    '2',
-    '3',
-    '5',
-    '10',
-    '20',
-    '50',
-    '100',
-    '200',
-    _allPageText,
-  ];
-
-  @override
-  void initState() {
-    updatePageNum =
-        appdata.implicitData["local_favorites_update_page_num"] ?? 9999999;
-    super.initState();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    var source = ComicSource.find(widget.networkSource);
-    var sourceName = source?.name ?? widget.networkSource;
-    var text = "The folder is Linked to @source".tlParams({
-      "source": sourceName,
-    });
-    if (widget.networkFolder != null && widget.networkFolder!.isNotEmpty) {
-      text += "\n${"Source Folder".tl}: ${widget.networkFolder}";
-    }
-
-    return Column(
-      children: [
-        Row(children: [Text(text)]),
-        Row(
-          children: [
-            Text("Update the page number by the latest collection".tl),
-            Spacer(),
-            Select(
-              current: updatePageNum.toString() == '9999999'
-                  ? _allPageText
-                  : updatePageNum.toString(),
-              values: pageNumList,
-              minWidth: 48,
-              onTap: (index) {
-                setState(() {
-                  updatePageNum = int.parse(
-                    pageNumList[index] == _allPageText
-                        ? '9999999'
-                        : pageNumList[index],
-                  );
-                  appdata.implicitData["local_favorites_update_page_num"] =
-                      updatePageNum;
-                  appdata.writeImplicitData();
-                });
-              },
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

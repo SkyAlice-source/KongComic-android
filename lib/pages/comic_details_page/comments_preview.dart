@@ -40,10 +40,7 @@ class _CommentsPartState extends State<_CommentsPart> {
               children: [
                 IconButton(
                   tooltip: "Scroll Left".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowLeft01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.chevron_left_rounded, size: 18),
                   onPressed: () {
                     scrollController.animateTo(
                       scrollController.position.pixels - 340,
@@ -54,10 +51,7 @@ class _CommentsPartState extends State<_CommentsPart> {
                 ),
                 IconButton(
                   tooltip: "Scroll Right".tl,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedArrowRight01,
-                    size: 18,
-                  ),
+                  icon: KcIcon(Symbols.chevron_right_rounded, size: 18),
                   onPressed: () {
                     scrollController.animateTo(
                       scrollController.position.pixels + 340,
@@ -91,10 +85,7 @@ class _CommentsPartState extends State<_CommentsPart> {
               ),
               const SizedBox(height: 8),
               _ActionButton(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedComment01,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.chat_bubble_rounded, size: 18),
                 text: "View more".tl,
                 onPressed: widget.showMore,
                 iconColor: kcBrandAdaptive(context),

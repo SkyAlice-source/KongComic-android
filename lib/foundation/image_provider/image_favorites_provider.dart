@@ -36,7 +36,7 @@ class ImageFavoritesProvider
     // 1. Persistent offline copy (single image). Lives under App.dataPath so
     //    it survives app restarts and is not trimmed by the system cache.
     final localFile = localImageFile(imageFavorite);
-    if (localFile.existsSync()) {
+    if (await localFile.exists()) {
       return await localFile.readAsBytes();
     }
     var imageKey = imageFavorite.imageKey;
@@ -74,8 +74,8 @@ class ImageFavoritesProvider
   Future<void> writeToCache(Uint8List image) async {
     var fileName = _cacheFileName(imageFavorite);
     var file = File(FilePath.join(App.cachePath, 'image_favorites', fileName));
-    if (!file.existsSync()) {
-      file.createSync(recursive: true);
+    if (!await file.exists()) {
+      await file.create(recursive: true);
     }
     await file.writeAsBytes(image);
   }
@@ -83,7 +83,7 @@ class ImageFavoritesProvider
   Future<Uint8List?> readFromCache() async {
     var fileName = _cacheFileName(imageFavorite);
     var file = File(FilePath.join(App.cachePath, 'image_favorites', fileName));
-    if (!file.existsSync()) {
+    if (!await file.exists()) {
       return null;
     }
     return await file.readAsBytes();
@@ -124,13 +124,13 @@ class ImageFavoritesProvider
     };
     for (final name in names) {
       final file = File(FilePath.join(App.cachePath, 'image_favorites', name));
-      if (file.existsSync()) {
+      if (await file.exists()) {
         await file.delete();
       }
     }
     // also drop the persistent offline copy if present
     final local = localImageFile(imageFavorite);
-    if (local.existsSync()) {
+    if (await local.exists()) {
       await local.delete();
     }
   }
@@ -159,8 +159,8 @@ class ImageFavoritesProvider
       }
       final data = await provider.getImageFromNetwork(key, null, null);
       final file = localImageFile(f);
-      if (!file.existsSync()) {
-        file.createSync(recursive: true);
+      if (!await file.exists()) {
+        await file.create(recursive: true);
       }
       await file.writeAsBytes(data);
       // Mirror into the app image cache so the reader (which is CacheManager

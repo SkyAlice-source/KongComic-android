@@ -37,12 +37,13 @@ Download APK from [Releases](https://github.com/SkyAlice-source/KongComic-androi
 - **Online comics** — Read network comics via Venera JavaScript sources
 - **Local comics** — Read comics stored on your device
 - **Source management** — Install / customize JS comic sources; repo update, reinstall & uninstall
-- **Favorites** — Multi-level folders + custom covers
-- **Offline download** — CBZ packaging for reading anywhere
-- **Reader** — Multiple page modes + auto-scroll
+- **Favorites & clippings** — Gallery bookshelf with visual folder stacks, custom covers & single-page image favorites
+- **Offline download & export** — Offline chapter picker; export whole comics or selected chapters to CBZ, PDF & EPUB
+- **Reader** — Multiple page modes, auto-scroll, built-in AVIF software decoding & multi-page image sharing
+- **Themes & sharing** — Light / Dark / monochrome AMOLED themes, plus postage-stamp ticket share cards
 - **Comments & tags** — View comments, tags, etc. when the source supports it
 - **Account login** — Login to comment, rate, etc. when the source supports it
-- **Backup & restore** — Settings, favorites, covers in one click
+- **Backup & restore** — Settings, favorites & covers in one click, with WebDAV sync
 - **Crash reporting** — Sentry monitoring for trackable issues
 
 ## 🔧 Build from source
@@ -50,6 +51,7 @@ Download APK from [Releases](https://github.com/SkyAlice-source/KongComic-androi
 Requirements:
 - Flutter 3.44+ (Dart 3.8+)
 - JDK 17
+- Rust toolchain (`rustup`) & Android NDK (for building `super_native_extensions`)
 
 ```bash
 flutter pub get

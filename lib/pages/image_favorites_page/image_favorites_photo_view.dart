@@ -120,8 +120,8 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
           children: [
             Positioned.fill(
               child: PhotoViewGallery.builder(
-                backgroundDecoration: BoxDecoration(
-                  color: context.colorScheme.surface,
+                backgroundDecoration: const BoxDecoration(
+                  color: Colors.black,
                 ),
                 builder: _buildItem,
                 itemCount: images.length,
@@ -144,10 +144,12 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
             ),
             buildPageInfo(),
             AnimatedPositioned(
-              top: isAppBarShow ? 0 : -(context.padding.top + 52),
+              top: isAppBarShow ? 0 : -(context.padding.top + 68),
               left: 0,
               right: 0,
-              duration: Duration(milliseconds: 180),
+              duration: kcReduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
               child: buildAppBar(),
             ),
           ],
@@ -159,48 +161,108 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
   Widget buildPageInfo() {
     var text = "${currentPage + 1}/${images.length}";
     return Positioned(
-      height: 40,
       left: 0,
       right: 0,
-      bottom: 0,
-      child: Center(
-        child: Stack(
-          children: [
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: kcBody,
-                foreground: Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 1.4
-                  ..color = context.colorScheme.onInverseSurface,
+      bottom: context.padding.bottom + kcSpaceMd,
+      child: IgnorePointer(
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceMd,
+              vertical: kcSpaceXs,
+            ),
+            decoration: BoxDecoration(
+              color: kcReaderHudBg.withValues(alpha: 0.78),
+              borderRadius: BorderRadius.circular(kcPillRadius),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: kcHairline,
               ),
             ),
-            Text(text),
-          ],
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: kcCaption,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget buildAppBar() {
-    // 复用标准 Appbar：返回键 ArrowLeft01(←)、标题 kcAppbarTitle、玻璃模糊，
-    // 与全站顶栏一致；默认 leading 即返回箭头。
-    return Appbar(
-      title: Text(widget.comic.title),
-      actions: [
-        Button.icon(
-          icon: HugeIcon(icon: HugeIcons.strokeRoundedMoreVertical, size: 18),
-          onPressed: showMenu,
+    return ClipRect(
+      child: BlurEffect(
+        blurSigma: 18,
+        child: Container(
+          padding: EdgeInsets.only(
+            top: context.padding.top + kcSpaceXs,
+            left: kcSpaceSm,
+            right: kcSpaceSm,
+            bottom: kcSpaceXs,
+          ),
+          decoration: BoxDecoration(
+            color: kcReaderHudBg.withValues(alpha: 0.80),
+            border: Border(
+              bottom: BorderSide(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: kcHairline,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Tooltip(
+                message: "Back".tl,
+                child: IconButton(
+                  icon: const KcIcon(
+                    Symbols.arrow_back_rounded,
+                    size: kcBackIconSize,
+                    color: Colors.white,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  widget.comic.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: kcAppbarTitle,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: "More".tl,
+                child: IconButton(
+                  icon: const KcIcon(
+                    Symbols.more_vert_rounded,
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                  onPressed: showMenu,
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
   void showMenu() {
-    showMenuX(context, Offset(context.width, context.padding.top), [
+    showMenuX(
+      context,
+      Offset(context.width, context.padding.top),
+      [
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 18),
+        icon: KcIcon(Symbols.image_rounded, size: 18),
         text: "Save Image".tl,
         onClick: () async {
           var temp = images[currentPage];
@@ -227,7 +289,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedBook01, size: 18),
+        icon: KcIcon(Symbols.book_2_rounded, size: 18),
         text: "Open Original Comic".tl,
         onClick: () async {
           var comic = widget.comic;
@@ -267,7 +329,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
+        icon: KcIcon(Symbols.download_rounded, size: 18),
         text: "Cache Image".tl,
         onClick: () async {
           var controller = showLoadingDialog(
@@ -282,7 +344,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
         },
       ),
       MenuEntry(
-        icon: HugeIcon(icon: HugeIcons.strokeRoundedDownload04, size: 18),
+        icon: KcIcon(Symbols.download_rounded, size: 18),
         text: "Cache All".tl,
         onClick: () async {
           if (images.isEmpty) return;
@@ -305,6 +367,9 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
           );
         },
       ),
-    ]);
+      ],
+      title: widget.comic.title,
+      darkFrosted: true,
+    );
   }
 }

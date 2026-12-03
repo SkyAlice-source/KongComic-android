@@ -37,10 +37,24 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
 
   void _onOrderChanged(bool value) {
     if (value == reverse) return;
-    setState(() => reverse = value);
+    setState(() {
+      reverse = value;
+      _selectedRange = _rangeForCurrentEp(value);
+    });
     appdata.settings["reverseChapterOrder"] = value;
     appdata.saveData();
     _scrollBackToChapters();
+  }
+
+  int _rangeForCurrentEp(bool isReverse) {
+    if (chapters.length <= _kPageChunkSize) return 0;
+    final currentEp = history?.ep ?? 0;
+    if (currentEp <= 0 || currentEp > chapters.length) return 0;
+    final epIndex = isReverse
+        ? (chapters.length - currentEp)
+        : (currentEp - 1);
+    final rangeCount = ((chapters.length - 1) ~/ _kPageChunkSize) + 1;
+    return (epIndex ~/ _kPageChunkSize).clamp(0, rangeCount - 1);
   }
 
   void _scrollBackToChapters() {
@@ -61,6 +75,10 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
   late History? history;
 
   late ComicChapters chapters;
+
+  static const int _kPageChunkSize = 50;
+  int _selectedRange = 0;
+  bool _rangeInitialized = false;
 
   /// 已下载章节 id 集合，用于章节格子右上角的下载状态标。
   /// 仅在漫画 id 变化时重新查库，避免每次 rebuild 都查 SQLite。
@@ -87,6 +105,10 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
     state = context.findAncestorStateOfType<_ComicPageState>()!;
     chapters = state.comic.chapters!;
     _syncDownloaded();
+    if (!_rangeInitialized) {
+      _rangeInitialized = true;
+      _selectedRange = _rangeForCurrentEp(reverse);
+    }
     super.didChangeDependencies();
   }
 
@@ -100,20 +122,39 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final useRanges = chapters.length > _kPageChunkSize;
+    final rangeCount = useRanges
+        ? ((chapters.length - 1) ~/ _kPageChunkSize) + 1
+        : 1;
+    final safeRange = _selectedRange.clamp(0, rangeCount - 1);
+    final currentEp = history?.ep ?? 0;
+
     return SliverLayoutBuilder(
       builder: (context, constrains) {
-        int length = chapters.length;
-        bool canShowAll = showAll;
-        if (!showAll) {
-          var width = constrains.crossAxisExtent - 16;
-          var crossItems = width ~/ 200;
-          if (width % 200 != 0) {
-            crossItems += 1;
+        late final int startIdx;
+        late final int count;
+        late bool canShowAll;
+        if (useRanges) {
+          startIdx = safeRange * _kPageChunkSize;
+          count = math.min(_kPageChunkSize, chapters.length - startIdx);
+          canShowAll = true;
+        } else {
+          startIdx = 0;
+          int length = chapters.length;
+          canShowAll = showAll;
+          if (!showAll) {
+            var width = constrains.crossAxisExtent - 16;
+            var crossItems = width ~/ 200;
+            if (width % 200 != 0) {
+              crossItems += 1;
+            }
+            length = math.min(length, crossItems * 8);
+            if (length == chapters.length) {
+              canShowAll = true;
+            }
           }
-          length = math.min(length, crossItems * 8);
-          if (length == chapters.length) {
-            canShowAll = true;
-          }
+          count = length;
         }
 
         return SliverMainAxisGroup(
@@ -121,18 +162,115 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
             SliverToBoxAdapter(
               child: KcListTile(
                 key: _headerKey,
-                title: Text("Chapters".tl),
-                trailing: _ChapterOrderToggle(
-                  reverse: reverse,
-                  onChanged: _onOrderChanged,
+                title: Text("${"Chapters".tl} (${chapters.length})"),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (useRanges && currentEp > 0 && currentEp <= chapters.length) ...[
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kcSpaceSm,
+                            vertical: kcSpaceXs,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          final epIndex = reverse
+                              ? (chapters.length - currentEp)
+                              : (currentEp - 1);
+                          setState(() {
+                            _selectedRange =
+                                (epIndex ~/ _kPageChunkSize).clamp(0, rangeCount - 1);
+                          });
+                        },
+                        child: Text(
+                          "Locate".tl,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w600,
+                            color: kcBrandAdaptive(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: kcSpaceXs),
+                    ],
+                    _ChapterOrderToggle(
+                      reverse: reverse,
+                      onChanged: _onOrderChanged,
+                    ),
+                  ],
                 ),
               ),
             ),
+            if (useRanges)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    0,
+                    kcSpaceLg,
+                    kcSpaceSm,
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: kcSpaceSm,
+                      children: [
+                        for (var r = 0; r < rangeCount; r++) ...[
+                          (() {
+                            final segStart = r * _kPageChunkSize;
+                            final segCount = math.min(
+                              _kPageChunkSize,
+                              chapters.length - segStart,
+                            );
+                            final label = reverse
+                                ? "${chapters.length - segStart}–${chapters.length - segStart - segCount + 1}"
+                                : "${segStart + 1}–${segStart + segCount}";
+                            final active = r == safeRange;
+                            return KcPressScale(
+                              pressedScale: 0.96,
+                              child: Material(
+                                color: active
+                                    ? kcAccentColor(context)
+                                    : cs.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(kcPillRadius),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => setState(() => _selectedRange = r),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: kcSpaceMd,
+                                      vertical: kcSpace6,
+                                    ),
+                                    child: Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: kcCaption,
+                                        fontWeight: FontWeight.w600,
+                                        color: active
+                                            ? kcOnAccentColor
+                                            : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          })(),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             SliverGrid(
-              delegate: SliverChildBuilderDelegate(childCount: length, (
+              delegate: SliverChildBuilderDelegate(childCount: count, (
                 context,
-                i,
+                offset,
               ) {
+                var i = startIdx + offset;
                 if (reverse) {
                   i = chapters.length - i - 1;
                 }
@@ -167,10 +305,7 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowDown01,
-                          size: 18,
-                        ),
+                        KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
                         const SizedBox(width: 6),
                         Text("${"Show all".tl} (${chapters.length})"),
                       ],
@@ -207,7 +342,10 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
 
   late ComicChapters chapters;
 
-  late TabController tabController;
+
+  TabController? _tabController;
+
+  TabController get tabController => _tabController!;
 
   late int index;
 
@@ -266,26 +404,36 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
     state = context.findAncestorStateOfType<_ComicPageState>()!;
     chapters = state.comic.chapters!;
     _syncDownloaded();
-    tabController = TabController(
-      initialIndex: index,
-      length: chapters.ids.length,
-      vsync: this,
-    );
-    listen(tabController, onTabChange);
+    final groupCount = chapters.groupCount;
+    if (groupCount > 0) {
+      index = index.clamp(0, groupCount - 1);
+    } else {
+      index = 0;
+    }
+    if (_tabController == null || _tabController!.length != groupCount) {
+      _tabController?.dispose();
+      _tabController = TabController(
+        initialIndex: index,
+        length: groupCount,
+        vsync: this,
+      );
+      listen(_tabController!, onTabChange);
+    }
     super.didChangeDependencies();
   }
 
   void onTabChange() {
-    if (index != tabController.index) {
+    final ctrl = _tabController;
+    if (ctrl != null && index != ctrl.index) {
       setState(() {
-        index = tabController.index;
+        index = ctrl.index;
       });
     }
   }
 
   @override
   void dispose() {
-    tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
@@ -391,10 +539,7 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowDown01,
-                          size: 18,
-                        ),
+                        KcIcon(Symbols.keyboard_arrow_down_rounded, size: 18),
                         const SizedBox(width: 6),
                         Text("${"Show all".tl} (${group.length})"),
                       ],
@@ -444,13 +589,18 @@ class _ChapterOrderToggle extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                HugeIcon(
-                  // 箭头指向章节号的增长方向：升序向下、降序向上。
-                  icon: reverse
-                      ? HugeIcons.strokeRoundedArrowUp01
-                      : HugeIcons.strokeRoundedArrowDown01,
-                  size: 15,
-                  color: cs.onSurfaceVariant,
+                AnimatedRotation(
+                  turns: reverse ? 0.5 : 0.0,
+                  duration: kcReduceMotion(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: kcSpring,
+                  child: KcIcon(
+                    // 箭头指向章节号的增长方向：升序向下、降序 180° 翻转向上。
+                    Symbols.keyboard_arrow_down_rounded,
+                    size: 15,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -503,14 +653,9 @@ Widget _buildChapterTile(
             Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(kcCardRadius),
-                border: Border.all(
-                  color: isCurrent
-                      ? accent
-                      : visited
-                      ? cs.tertiary.withValues(alpha: 0.5)
-                      : cs.outline.withValues(alpha: 0.3),
-                  width: isCurrent ? 1.5 : 1,
-                ),
+                border: isCurrent
+                    ? Border.all(color: accent, width: 1.5)
+                    : null,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -549,11 +694,7 @@ Widget _buildChapterTile(
                     shape: BoxShape.circle,
                   ),
                   child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedTick01,
-                      size: 11,
-                      color: kcBrandAdaptive(context),
-                    ),
+                    child: KcIcon(Symbols.check_rounded, size: 11, color: kcBrandAdaptive(context)),
                   ),
                 ),
               ),

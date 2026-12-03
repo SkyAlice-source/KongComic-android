@@ -138,12 +138,14 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
         },
       );
     } else {
-      body = ComicList(
-        key: Key(widget.category + optionsValue.toString()),
-        errorLeading: buildOptions().paddingTop(topPadding),
-        leadingSliver: buildOptions().paddingTop(topPadding).toSliver(),
-        loadPage: (i) =>
-            data.load(widget.category, widget.param, optionsValue, i),
+      body = ThinProgressScope.enabledScope(
+        child: ComicList(
+          key: Key(widget.category + optionsValue.toString()),
+          errorLeading: buildOptions().paddingTop(topPadding),
+          leadingSliver: buildOptions().paddingTop(topPadding).toSliver(),
+          loadPage: (i) =>
+              data.load(widget.category, widget.param, optionsValue, i),
+        ),
       );
     }
 
@@ -225,10 +227,13 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
       }
       group++;
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [...children, const Divider()],
-    ).paddingLeft(8).paddingRight(8);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
   }
 }

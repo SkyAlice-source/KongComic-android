@@ -29,11 +29,24 @@ class _AboutSettingsState extends State<AboutSettings> {
           height: 120,
           width: double.infinity,
           child: Center(
-            child: const Image(
-              image: AssetImage("assets/app_icon.png"),
-              width: 96,
-              height: 96,
-              filterQuality: FilterQuality.medium,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kcRadius22),
+                boxShadow: kcClashCardShadow(context),
+                border: Border.all(
+                  color: kcTonalBorder(context),
+                  width: kcHairline,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(kcRadius22),
+                child: const Image(
+                  image: AssetImage("assets/app_icon.png"),
+                  width: 96,
+                  height: 96,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
             ),
           ),
         ).paddingTop(16).toSliver(),
@@ -47,13 +60,9 @@ class _AboutSettingsState extends State<AboutSettings> {
         ).toSliver(),
         _KcSettingTile(
           title: Text("Source Code".tl),
-          trailing: HugeIcon(
-            icon: HugeIcons.strokeRoundedLinkSquare01,
-            size: 18,
-            color: Theme.of(
+          trailing: KcIcon(Symbols.open_in_new_rounded, size: 18, color: Theme.of(
               context,
-            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
-          ),
+            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.55)),
           onTap: _openGitHubRepo,
         ).toSliver(),
         _KcSettingTile(
@@ -82,13 +91,9 @@ class _AboutSettingsState extends State<AboutSettings> {
                 ? UpdateMirrorPreference.template
                 : kDefaultMirrorTemplate,
             subtitleMaxLines: 1,
-            trailing: HugeIcon(
-              icon: HugeIcons.strokeRoundedPencilEdit02,
-              size: 18,
-              color: Theme.of(
+            trailing: KcIcon(Symbols.edit_rounded, size: 18, color: Theme.of(
                 context,
-              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
-            ),
+              ).colorScheme.onSurfaceVariant.withValues(alpha: 0.55)),
             onTap: () async {
               await showInputDialog(
                 context: context,
@@ -197,11 +202,7 @@ class _MirrorSettingState extends State<_MirrorSetting> {
                   SizedBox(
                     width: 24,
                     child: selected
-                        ? HugeIcon(
-                            icon: HugeIcons.strokeRoundedTick02,
-                            size: 18,
-                            color: accentText,
-                          )
+                        ? KcIcon(Symbols.check_rounded, size: 18, color: accentText)
                         : null,
                   ),
                   Expanded(

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 弹窗与底部面板统一设计稿 — Clash 质感</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+    --canvas: #F3F5F8;
+    --card: #FFFFFF;
+    --tonal: #EEF1F6;
+    --ink: #16181D;
+    --ink-2: #666E7A;
+    --ink-3: #959DA8;
+    --brand: #D4381B;
+    --brand-soft: rgba(212, 56, 27, 0.10);
+    --hairline: rgba(22, 24, 29, 0.06);
+    --chip-shadow: 0 2px 6px rgba(15, 23, 42, 0.035);
+    --scrim: rgba(15, 18, 26, 0.36);
+  }
+
+  body {
+    font-family: var(--font);
+    background: #101216;
+    color: #F4F6F9;
+    padding: 26px 28px 34px;
+    width: 1320px;
+  }
+
+  .header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 22px; padding: 0 6px;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: #FFFFFF; }
+  .header p { font-size: 13px; color: #9BA3B0; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; align-items: start; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 11px; }
+  .col-head { width: 390px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  .col-title { font-size: 15px; font-weight: 700; color: #FFFFFF; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(212, 56, 27, 0.22); color: #FF9C8A; }
+  .badge.cool { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+  .col-note { width: 390px; font-size: 12px; color: #98A1AE; line-height: 1.5; padding: 0 4px; }
+
+  .phone {
+    width: 390px; height: 792px; background: var(--canvas); color: var(--ink);
+    border-radius: 40px; overflow: hidden; position: relative; display: flex; flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 5px #262A32;
+  }
+
+  /* Underlying real Favorites header to show context */
+  .bg-page {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+  }
+  .status {
+    height: 36px; padding: 10px 22px 0; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 600; color: var(--ink);
+  }
+  .topbar {
+    height: 50px; padding: 0 16px 0 18px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar h2 { font-size: 21px; font-weight: 700; color: var(--ink); }
+  .top-icons { display: flex; gap: 9px; }
+  .top-circle {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--card);
+    box-shadow: var(--chip-shadow); display: grid; place-items: center; color: var(--ink);
+  }
+  .pill-row { display: flex; align-items: center; gap: 8px; padding: 4px 16px 10px; }
+  .pill {
+    height: 33px; padding: 0 14px; border-radius: 999px; background: var(--card);
+    color: var(--ink); font-size: 12.5px; font-weight: 600; box-shadow: var(--chip-shadow);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .pill.active { background: var(--brand); color: #fff; }
+  .row2-fixed {
+    display: flex; align-items: center; gap: 8px; padding: 0 16px 12px;
+  }
+  .more-r {
+    margin-left: auto; width: 33px; height: 33px; border-radius: 50%; background: var(--card);
+    box-shadow: var(--chip-shadow); display: grid; place-items: center; color: var(--ink-2);
+  }
+  .bg-covers {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 16px;
+  }
+  .bg-cov {
+    height: 146px; border-radius: 13px; overflow: hidden; background: #DCE2EA;
+  }
+  .bg-cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Dimmed Scrim Overlay */
+  .scrim {
+    position: absolute; inset: 0; background: var(--scrim); z-index: 10;
+    display: flex; flex-direction: column;
+  }
+  .scrim.bottom { justify-content: flex-end; }
+  .scrim.center { justify-content: center; align-items: center; padding: 20px; }
+
+  /* ==================== 1. BOTTOM SHEET (24dp Top Radius) ==================== */
+  .sheet {
+    background: var(--card);
+    border-radius: 26px 26px 0 0;
+    padding: 10px 18px 26px;
+    box-shadow: 0 -10px 34px rgba(15, 23, 42, 0.14);
+  }
+  .handle {
+    width: 38px; height: 4px; border-radius: 99px; background: #D7DCE4;
+    margin: 0 auto 14px;
+  }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; padding: 0 4px;
+  }
+  .sheet-title { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .sheet-sub { font-size: 12px; color: var(--ink-2); }
+
+  .opt-list { display: flex; flex-direction: column; gap: 4px; }
+  .opt-row {
+    height: 48px; padding: 0 14px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 14.5px; font-weight: 500; color: var(--ink);
+  }
+  .opt-row.selected {
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .opt-meta { font-size: 12px; color: var(--ink-3); font-weight: 500; }
+  .opt-row.selected .opt-meta { color: var(--brand); opacity: 0.78; }
+
+  .sheet-actions {
+    margin-top: 16px; display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px;
+  }
+
+  /* ==================== 2. CENTER DIALOG (24dp Rounded) ==================== */
+  .dialog {
+    width: 100%;
+    background: var(--card);
+    border-radius: 24px;
+    padding: 20px 18px 18px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24);
+  }
+  .dlg-title {
+    font-size: 18px; font-weight: 700; color: var(--ink);
+    padding: 0 4px 12px;
+  }
+  .radio-row {
+    height: 48px; padding: 0 13px; border-radius: 14px;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 14.5px; font-weight: 500; color: var(--ink);
+  }
+  .radio-row.selected {
+    background: var(--canvas);
+    font-weight: 700;
+  }
+  .radio-ring {
+    width: 19px; height: 19px; border-radius: 50%;
+    border: 1.8px solid #B6BFC9; flex-shrink: 0;
+    display: grid; place-items: center;
+  }
+  .radio-row.selected .radio-ring {
+    border: 2.2px solid var(--brand);
+  }
+  .radio-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--brand);
+  }
+
+  .dlg-foot {
+    margin-top: 16px; display: flex; justify-content: flex-end; gap: 9px;
+  }
+  .btn-cancel {
+    height: 42px; padding: 0 20px; border-radius: 999px;
+    background: var(--tonal); color: var(--ink-2); font-size: 14px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .btn-ok {
+    height: 42px; padding: 0 24px; border-radius: 999px;
+    background: var(--brand); color: #fff; font-size: 14px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(212, 56, 27, 0.26);
+  }
+
+  /* ==================== 3. INPUT & CONFIRM DIALOGS ==================== */
+  .input-box {
+    height: 46px; border-radius: 15px; background: var(--canvas);
+    border: 1.5px solid var(--brand);
+    padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 14px; color: var(--ink); margin-top: 4px;
+  }
+  .input-hint {
+    font-size: 12px; color: var(--ink-2); margin-top: 8px; padding: 0 2px; line-height: 1.5;
+  }
+  .danger-icon {
+    width: 40px; height: 40px; border-radius: 13px; background: var(--brand-soft); color: var(--brand);
+    display: grid; place-items: center; margin-bottom: 10px;
+  }
+  .gesture-pill {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 110px; height: 4px; border-radius: 99px; background: rgba(22, 24, 29, 0.22); z-index: 30;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>KongComic 弹窗与底部面板统一设计稿 · Clash 24dp 纯白大圆角体系</h1>
+    <p>去掉硬描边与密集横线 · 圆角选中底行（48dp 行高）· 实心品牌红 + 浅冷灰双胶囊按钮</p>
+  </div>
+
+  <div class="grid-3">
+    <!-- ==================== 1. BOTTOM SHEET (Filter / Sort) ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">01 底部圆角面板 <span class="badge">高频单手操作</span></div>
+      </div>
+      <div class="phone">
+        <div class="bg-page">
+          <div class="status"><span>20:39</span><span>5G 84%</span></div>
+          <div class="topbar">
+            <h2>收藏</h2>
+            <div class="top-icons">
+              <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg></div>
+              <div class="top-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+            </div>
+          </div>
+          <div class="pill-row">
+            <span class="pill active">全部 6</span>
+            <span class="pill">222 6</span>
+          </div>
+          <!-- Fixed Row 2: Filter + Sort left, ••• right! -->
+          <div class="row2-fixed">
+            <span class="pill">筛选：全部 ▾</span>
+            <span class="pill">排序：手动排序 ▾</span>
+            <span class="more-r">•••</span>
+          </div>
+          <div class="bg-covers">
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /></div>
+          </div>
+        </div>
+
+        <div class="scrim bottom">
+          <div class="sheet">
+            <div class="handle"></div>
+            <div class="sheet-head">
+              <span class="sheet-title">按阅读状态筛选</span>
+              <span class="sheet-sub">共 6 部</span>
+            </div>
+            <div class="opt-list">
+              <div class="opt-row selected">
+                <span>全部作品</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="opt-meta">6</span>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+              </div>
+              <div class="opt-row"><span>未读</span><span class="opt-meta">2</span></div>
+              <div class="opt-row"><span>未读完</span><span class="opt-meta">3</span></div>
+              <div class="opt-row"><span>已读完</span><span class="opt-meta">1</span></div>
+              <div class="opt-row"><span>最近更新</span><span class="opt-meta">2</span></div>
+              <div class="opt-row"><span>未下载</span><span class="opt-meta">4</span></div>
+            </div>
+            <div class="sheet-actions">
+              <span class="btn-cancel">重置</span>
+              <span class="btn-ok">应用筛选</span>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">点击「筛选 / 排序 / •••」从底部轻滑升起：26dp 顶圆角 + 柔光红圆角选中行，大屏单手拇指直接点选；背景同时示意了把 `•••` 推到最右侧的修正效果。</div>
+    </div>
+
+    <!-- ==================== 2. CENTER CHOICE DIALOG ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">02 居中单选弹窗 <span class="badge cool">KcChoiceDialog</span></div>
+      </div>
+      <div class="phone">
+        <div class="bg-page">
+          <div class="status"><span>20:39</span><span>5G 84%</span></div>
+          <div class="topbar"><h2>收藏</h2></div>
+          <div class="bg-covers" style="margin-top:60px;">
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_abyss.jpg" alt="" /></div>
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_mecha.jpg" alt="" /></div>
+            <div class="bg-cov"><img src="../v2-ink-gallery/assets/cover_fox.jpg" alt="" /></div>
+          </div>
+        </div>
+
+        <div class="scrim center">
+          <div class="dialog">
+            <div class="dlg-title">排序方式</div>
+            <div class="opt-list">
+              <div class="radio-row selected">
+                <span class="radio-ring"><i class="radio-dot"></i></span>
+                <span>手动排序</span>
+              </div>
+              <div class="radio-row">
+                <span class="radio-ring"></span>
+                <span>最近更新优先</span>
+              </div>
+              <div class="radio-row">
+                <span class="radio-ring"></span>
+                <span>最近阅读时间</span>
+              </div>
+              <div class="radio-row">
+                <span class="radio-ring"></span>
+                <span>收藏时间（新到旧）</span>
+              </div>
+              <div class="radio-row">
+                <span class="radio-ring"></span>
+                <span>漫画名称 A–Z</span>
+              </div>
+            </div>
+            <div class="dlg-foot">
+              <span class="btn-cancel">取消</span>
+              <span class="btn-ok">确认</span>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">24dp 纯白大圆角 + 48dp 行高 + 选中行冷灰圆角底，去掉行间横线；右下角「冷灰取消 + 实心红确认」双胶囊配对。</div>
+    </div>
+
+    <!-- ==================== 3. INPUT & CONFIRM DIALOGS ==================== -->
+    <div class="col">
+      <div class="col-head">
+        <div class="col-title">03 输入 &amp; 删除确认框 <span class="badge cool">showDialog</span></div>
+      </div>
+      <div class="phone">
+        <div class="bg-page">
+          <div class="status"><span>20:39</span><span>5G 84%</span></div>
+          <div class="topbar"><h2>收藏</h2></div>
+        </div>
+
+        <div class="scrim center" style="gap:18px;">
+          <!-- Input Dialog -->
+          <div class="dialog">
+            <div class="dlg-title" style="padding-bottom:8px;">新建收藏夹</div>
+            <div class="input-box">
+              <span>追更精选</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#959DA8" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+            <div class="input-hint">可随时在收藏页右上角管理或调整文件夹顺序。</div>
+            <div class="dlg-foot">
+              <span class="btn-cancel">取消</span>
+              <span class="btn-ok">创建</span>
+            </div>
+          </div>
+
+          <!-- Confirm / Destructive Dialog -->
+          <div class="dialog">
+            <div class="danger-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </div>
+            <div class="dlg-title" style="padding:0 0 6px;">删除文件夹「222」？</div>
+            <div class="input-hint" style="margin-top:0;">删除后将移除该收藏夹内的 6 条收藏记录，本地已下载漫画文件不受影响。</div>
+            <div class="dlg-foot">
+              <span class="btn-cancel">取消</span>
+              <span class="btn-ok">确认删除</span>
+            </div>
+          </div>
+        </div>
+        <div class="gesture-pill"></div>
+      </div>
+      <div class="col-note">输入弹窗采用冷灰填充圆角输入框 + 聚焦品牌红描边；删除类确认框增加柔和红图标徽章与清晰后果说明，质感完全一致。</div>
+    </div>
+  </div>
+</body>
+</html>

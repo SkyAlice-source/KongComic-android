@@ -171,10 +171,7 @@ class _CategoriesPageState extends State<CategoriesPage>
                 return Tab(text: title.tl, key: Key(e));
               }).toList(),
               actionButton: TabActionButton(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedAddCircle,
-                  size: 18,
-                ),
+                icon: KcIcon(Symbols.add_circle_rounded, size: 18),
                 text: "Add".tl,
                 onPressed: addPage,
               ),
@@ -200,12 +197,30 @@ class _CategoriesPageState extends State<CategoriesPage>
 
 typedef ClickTagCallback = void Function(String, String?);
 
-class _CategoryPage extends StatelessWidget {
+/// 单个分类页：筛选条（地区 / 题材 / 进度……每组一行横滑胶囊）+ 结果网格。
+///
+/// 旧版是「彩色标签云，点一个标签跳进新页」。现在筛选条和结果同屏：点击带
+/// `category` 目标的胶囊，直接在下方网格加载该分类的漫画；`search` 等其他目标
+/// 仍走原跳转。顶部 TabBar 与底部 dock 不动。
+class _CategoryPage extends StatefulWidget {
   const _CategoryPage(this.category);
 
   final String category;
 
+  @override
+  State<_CategoryPage> createState() => _CategoryPageState();
+}
+
+class _CategoryPageState extends State<_CategoryPage> {
+  String get category => widget.category;
+
   CategoryData get data => getCategoryDataWithKey(category);
+
+  /// 当前生效的分类目标；同一时刻整页只有一颗胶囊处于选中态。
+  PageJumpTarget? _active;
+  String _activeKey = '';
+  String _activeLabel = '';
+  List<String> _optionsValue = [];
 
   String findComicSourceKey() {
     for (var source in ComicSource.enabled()) {
@@ -216,185 +231,435 @@ class _CategoryPage extends StatelessWidget {
     return "";
   }
 
+  bool _isCategoryTarget(PageJumpTarget t) =>
+      t.page == 'category' && t.attributes?['category'] is String;
+
+  List<CategoryComicsOptions> _optionsFor(
+    CategoryComicsData cd,
+    String categoryName,
+  ) {
+    final all = cd.options;
+    if (all == null) return const [];
+    return all.where((e) {
+      if (e.notShowWhen.contains(categoryName)) return false;
+      if (e.showWhen != null) return e.showWhen!.contains(categoryName);
+      return true;
+    }).toList();
+  }
+
+  void _activate(
+    PageJumpTarget target,
+    String key,
+    String label,
+    CategoryComicsData cd,
+  ) {
+    final name = target.attributes!['category'] as String;
+    final opts = _optionsFor(cd, name);
+    final preset = List<String>.from(target.attributes?['options'] ?? []);
+    _active = target;
+    _activeKey = key;
+    _activeLabel = label;
+    _optionsValue = [
+      for (var i = 0; i < opts.length; i++)
+        preset.elementAtOrNull(i) ??
+            (opts[i].options.isEmpty ? '' : opts[i].options.keys.first),
+    ];
+  }
+
+  /// 首次进入时默认选中第一组里第一颗可加载的分类（通常是「全部」）。
+  void _ensureDefault(
+    List<BaseCategoryPart> parts,
+    String sourceKey,
+    CategoryComicsData? cd,
+  ) {
+    if (_active != null || cd == null) return;
+    for (var p = 0; p < parts.length; p++) {
+      final items = parts[p].categories;
+      for (var i = 0; i < items.length; i++) {
+        if (_isCategoryTarget(items[i].target)) {
+          _activate(
+            items[i].target,
+            '$p:${items[i].label}',
+            items[i].label.ts(sourceKey),
+            cd,
+          );
+          return;
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // 缓存一次：`data` 是个 getter，每次访问都会重新遍历已启用的源去查
-    // CategoryData，而下面会用到它十几次。
+    // 缓存一次：`data` 是个 getter，每次访问都会重新遍历已启用的源。
     final data = this.data;
     final sourceKey = findComicSourceKey();
-    var children = <Widget>[];
+    final cd = ComicSource.find(sourceKey)?.categoryComicsData;
+    _ensureDefault(data.categories, sourceKey, cd);
+
+    final header = _buildHeader(context, data, sourceKey, cd);
+    final bottomGap = NaviPane.of(context).bottomBarHeight;
+
+    final active = _active;
+    if (cd == null || active == null) {
+      // 源没有「分类漫画」能力：退回纯筛选条，点击照旧跳转。
+      return SingleChildScrollView(
+        key: PageStorageKey('category_scroll_$category'),
+        padding: EdgeInsets.only(bottom: bottomGap),
+        child: header,
+      );
+    }
+
+    final name = active.attributes!['category'] as String;
+    final param = active.attributes?['param'] as String?;
+    final values = List<String>.of(_optionsValue);
+    return ComicList(
+      key: Key('$category|$_activeKey|$values'),
+      leadingSliver: header.toSliver(),
+      errorLeading: header,
+      trailingSliver: SizedBox(height: bottomGap).toSliver(),
+      loadPage: (i) => cd.load(name, param, values, i),
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    CategoryData data,
+    String sourceKey,
+    CategoryComicsData? cd,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final children = <Widget>[];
+
     if (data.enableRankingPage || data.buttons.isNotEmpty) {
-      // 这里**不再**重复画一遍分类标题：顶部 TabBar 上写的就是同一个
-      // `data.title`，两行同名文字只隔 40dp，看起来像渲染重影。工具行直接
-      // 当页首，靠自身的内边距和上方 TabBar 拉开呼吸感。
+      children.add(
+        _chipRow([
+          if (data.enableRankingPage)
+            _FilterChip(
+              label: "Ranking".tl,
+              selected: false,
+              onTap: () =>
+                  context.to(() => RankingPage(categoryKey: data.key)),
+            ),
+          for (var b in data.buttons)
+            _FilterChip(
+              label: b.label.tl,
+              selected: false,
+              onTap: b.onTap,
+            ),
+        ]),
+      );
+    }
+
+    for (var p = 0; p < data.categories.length; p++) {
+      final part = data.categories[p];
+      final items = part.categories;
       children.add(
         Padding(
-          // 6 + chip 的 10 = 16，与下面的分组标题同一条轴线。
-          padding: const EdgeInsets.fromLTRB(kcSpace6, kcSpaceMd, kcSpace6, kcSpaceMd),
-          child: Wrap(
+          padding: const EdgeInsets.fromLTRB(
+            kcRowInsetH,
+            kcSpaceMd,
+            kcRowInsetH,
+            0,
+          ),
+          child: Row(
             children: [
-              if (data.enableRankingPage)
-                buildTag("Ranking".tl, () {
-                  context.to(() => RankingPage(categoryKey: data.key));
-                }, sourceKey: sourceKey),
-              for (var buttonData in data.buttons)
-                buildTag(
-                  buttonData.label.tl,
-                  buttonData.onTap,
-                  sourceKey: sourceKey,
+              Text(
+                part.title.tl,
+                style: TextStyle(
+                  fontSize: kcCaption,
+                  fontWeight: FontWeight.w500,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              if (part.enableRandom)
+                InkResponse(
+                  onTap: () {
+                    (part as RandomCategoryPart).refresh();
+                    setState(() {});
+                  },
+                  child: Semantics(
+                    button: true,
+                    label: "Refresh".tl,
+                    child: Padding(
+                      padding: const EdgeInsets.all(kcSpaceXs),
+                      child: KcIcon(Symbols.refresh_rounded, size: 16, color: cs.onSurfaceVariant),
+                    ),
+                  ),
                 ),
             ],
           ),
         ),
       );
-    }
-
-    for (var part in data.categories) {
-      if (part.enableRandom) {
-        children.add(
-          StatefulBuilder(
-            builder: (context, updater) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  buildTitleWithRefresh(part.title, () {
-                    // 只在此处重新随机，其他 rebuild 保持缓存结果稳定
-                    (part as RandomCategoryPart).refresh();
-                    updater(() {});
-                  }),
-                  buildTags(part.categories, sourceKey: sourceKey),
-                ],
-              );
-            },
-          ),
-        );
-      } else {
-        children.add(buildTitle(part.title));
-        children.add(buildTags(part.categories, sourceKey: sourceKey));
-      }
-    }
-    return SingleChildScrollView(
-      // 记住每个分类各自的滚动位置：之前切走再切回来，页面总是被重置到最
-      // 顶部 —— 分类多的时候等于每次都要重新往下找。
-      key: PageStorageKey('category_scroll_$category'),
-      padding: EdgeInsets.only(bottom: NaviPane.of(context).bottomBarHeight),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
-    );
-  }
-
-  Widget buildTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kcRowInsetH, kcSpaceMd, kcRowInsetH, kcSpaceMd),
-      child: Text(
-        title.tl,
-        style: const TextStyle(
-          fontSize: kcTitleLarge,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget buildTitleWithRefresh(String title, void Function() onRefresh) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kcRowInsetH, kcSpaceMd, kcRowInsetH, kcSpaceMd),
-      child: Row(
-        children: [
-          Text(
-            title.tl,
-            style: const TextStyle(
-              fontSize: kcTitleLarge,
-              fontWeight: FontWeight.w600,
+      children.add(
+        _chipRow([
+          for (var i = 0; i < items.length; i++)
+            _FilterChip(
+              label: items[i].label.ts(sourceKey),
+              selected: _activeKey == '$p:${items[i].label}',
+              onTap: () => _onTapItem(p, items[i], sourceKey, cd),
             ),
+        ]),
+      );
+    }
+
+    // 结果条：当前分类 + 筛选入口（源声明了 options 才出现）。
+    final active = _active;
+    if (cd != null && active != null) {
+      final opts = _optionsFor(cd, active.attributes!['category'] as String);
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            kcRowInsetH,
+            kcSpaceSm,
+            kcRowInsetH,
+            0,
           ),
-          const Spacer(),
-          IconButton(
-            tooltip: "Refresh".tl,
-            onPressed: onRefresh,
-            icon: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 18),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildTags(List<CategoryItem> categories, {required String sourceKey}) {
-    return Padding(
-      // 6 + chip 自身的 10 = 16：与 [buildTitle] 的左内边距对齐，否则每组
-      // 胶囊比它上面的标题整体右移 4dp，整列看起来是歪的。
-      padding: const EdgeInsets.fromLTRB(kcSpace6, 0, kcSpace6, kcSpaceLg),
-      child: Wrap(
-        children: List<Widget>.generate(
-          categories.length,
-          (index) => buildCategory(categories[index], sourceKey),
-        ),
-      ),
-    );
-  }
-
-  Widget buildCategory(CategoryItem c, String sourceKey) {
-    return buildTag(c.label.ts(sourceKey), () {
-      // 分类项可能被点击时 App 已重建过 navigator：用 `?.` + 判空，别用
-      // `!` —— 这里崩过（currentContext 在路由切换的那一帧为 null）。
-      final navContext = App.mainNavigatorKey?.currentContext;
-      if (navContext == null) return;
-      c.target.jump(navContext);
-    }, sourceKey: sourceKey);
-  }
-
-  /// 基于标签名生成 chip 底色（稳定哈希）；AMOLED 模式下用灰阶。
-  /// 统一用「标签文本」取色：同一标签在全站都是同一颜色，且跨启动恒定
-  /// （不再混入 sourceKey、也不用会随机化的 Dart String.hashCode）。
-  static Color _colorForTag(
-    String label,
-    Brightness brightness,
-    bool amoled, {
-    String? sourceKey,
-  }) {
-    return kcTagColor(kcStableHash(label), brightness, amoled: amoled);
-  }
-
-  Widget buildTag(String label, VoidCallback onClick, {String? sourceKey}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, kcSpace6, 10, kcSpace6),
-      child: Builder(
-        builder: (context) {
-          final brightness = Theme.of(context).brightness;
-          final amoled = appdata.isAmoledMode;
-          final bg = _colorForTag(
-            label,
-            brightness,
-            amoled,
-            sourceKey: sourceKey,
-          );
-          return Material(
-            borderRadius: BorderRadius.circular(kcRadius10),
-            color: bg,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(kcRadius10),
-              onTap: onClick,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kcRadius10),
-                  border: Border.all(
-                    color: bg.withValues(alpha: 0.35),
-                    width: kcHairline,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _activeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: kcBody,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
                   ),
                 ),
-                padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
-                child: Text(
-                  label,
-                  style: TextStyle(fontSize: kcBody, color: kcTagTextColor(bg)),
+              ),
+              if (opts.isNotEmpty)
+                KcPillChip(
+                  label: "Filter".tl,
+                  selected: false,
+                  showArrow: true,
+                  onTap: () => _showOptionsSheet(context, opts, sourceKey),
+                ),
+            ],
+          ),
+        ),
+      );
+      children.add(
+        Divider(height: kcSpaceSm, thickness: kcHairline,
+            color: kcHairlineColor(context)),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    );
+  }
+
+  void _onTapItem(
+    int part,
+    CategoryItem item,
+    String sourceKey,
+    CategoryComicsData? cd,
+  ) {
+    if (cd != null && _isCategoryTarget(item.target)) {
+      setState(() {
+        _activate(item.target, '$part:${item.label}', item.label.ts(sourceKey), cd);
+      });
+      return;
+    }
+    // 分类项可能被点击时 App 已重建过 navigator：用 `?.` + 判空，别用 `!`。
+    final navContext = App.mainNavigatorKey?.currentContext;
+    if (navContext == null) return;
+    item.target.jump(navContext);
+  }
+
+  Widget _chipRow(List<Widget> chips) {
+    return SizedBox(
+      height: kcMinTapTarget,
+      child: ListView.separated(
+        clipBehavior: Clip.none,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: kcRowInsetH),
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: kcSpaceSm),
+        itemBuilder: (_, i) => Center(child: chips[i]),
+      ),
+    );
+  }
+
+  void _showOptionsSheet(
+    BuildContext context,
+    List<CategoryComicsOptions> opts,
+    String sourceKey,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          final sheetCs = Theme.of(sheetContext).colorScheme;
+          final isDark = sheetCs.brightness == Brightness.dark;
+          return Container(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? sheetCs.surfaceContainerHigh
+                  : kcTonalCard(sheetContext),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(kcSurfaceRadius),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                // 给 sheet 内容一个确定宽度，避免 Wrap 在 loose 约束下收缩成单列
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(sheetContext).width,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcRowInsetH,
+                    kcSpaceSm,
+                    kcRowInsetH,
+                    kcSpaceLg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: kcSpaceSm),
+                          decoration: BoxDecoration(
+                            color: sheetCs.onSurface.withValues(alpha: 0.20),
+                            borderRadius: BorderRadius.circular(kcPillRadius),
+                          ),
+                        ),
+                      ),
+                      for (var g = 0; g < opts.length; g++) ...[
+                    if (opts[g].label.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: kcSpaceSm,
+                          bottom: kcSpaceXs,
+                        ),
+                        child: Text(
+                          opts[g].label.ts(sourceKey),
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    LayoutBuilder(
+                      builder: (ctx, constraints) {
+                        final entries = opts[g].options.entries.toList();
+                        const minChipWidth = 96.0;
+                        final crossCount = ((constraints.maxWidth + kcSpaceSm) /
+                                (minChipWidth + kcSpaceSm))
+                            .floor()
+                            .clamp(1, 6);
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossCount,
+                            mainAxisExtent: kcMinTapTarget + kcSpaceXs,
+                            crossAxisSpacing: kcSpaceSm,
+                            mainAxisSpacing: 0,
+                          ),
+                          itemCount: entries.length,
+                          itemBuilder: (_, i) {
+                            final e = entries[i];
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1,
+                              child: KcPillChip(
+                              label: e.value.tl,
+                              selected:
+                                  g < _optionsValue.length &&
+                                  _optionsValue[g] == e.key,
+                              onTap: () {
+                                if (g >= _optionsValue.length ||
+                                    _optionsValue[g] == e.key) {
+                                  return;
+                                }
+                                setSheet(() {});
+                                setState(() => _optionsValue[g] = e.key);
+                              },
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+        },
+      ),
+    );
+  }
+}
+
+/// 分类筛选胶囊：未选 = 冷灰画布上的纯白胶囊（带极轻投影）；选中 = 实心品牌红 + 纯白字。
+/// AMOLED 下 [kcAccentColor] 自动退化为灰阶高亮。
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = selected ? kcAccentColor(context) : cs.surfaceContainerLow;
+    // 选中态不用外发光红阴影（此前 10dp 红阴影在 48dp ListView 底部被裁切出
+    // 一条明显的分层线）；未选中态保留极轻 Clash 阴影即可。
+    final shadow = selected ? null : kcClashChipShadow(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          boxShadow: shadow,
+        ),
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(kcPillRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceLg,
+                vertical: kcSpaceSm,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: kcBody,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? kcOnAccentColor : cs.onSurface,
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

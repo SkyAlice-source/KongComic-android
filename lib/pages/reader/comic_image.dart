@@ -324,7 +324,9 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_lastException != null) {
-      // display error and retry button on screen
+      final cs = Theme.of(context).colorScheme;
+      final dark = cs.brightness == Brightness.dark;
+      final errorText = friendlyError(_lastException!);
       return SizedBox(
         height: widget.height == null ? 300 : null,
         width: widget.width == null ? 300 : null,
@@ -339,27 +341,67 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Center(
-              child: SizedBox(
-                height: 300,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceLg,
+                  vertical: kcSpaceLg,
+                ),
+                constraints: const BoxConstraints(maxWidth: 300),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : kcTonalCard(context),
+                  borderRadius: BorderRadius.circular(kcRadius22),
+                  border: Border.all(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : kcHairlineColor(context),
+                    width: kcHairline,
+                  ),
+                ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Center(
-                        child: Text(_lastException.toString(), maxLines: 3),
+                    KcIcon(
+                      Symbols.broken_image_rounded,
+                      size: 28,
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.65)
+                          : cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: kcSpaceSm),
+                    Text(
+                      errorText,
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: dark
+                            ? Colors.white.withValues(alpha: 0.80)
+                            : cs.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      width: 84,
-                      height: 36,
-                      child: Center(
-                        child: Text(
-                          "Retry".tl,
-                          style: TextStyle(color: kcBrandAdaptive(context)),
+                    const SizedBox(height: kcSpaceMd),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceLg,
+                        vertical: kcSpace6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kcAccentColor(context),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                      ),
+                      child: Text(
+                        "Retry".tl,
+                        style: const TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: kcOnAccentColor,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
                   ],
                 ),
               ),

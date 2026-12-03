@@ -1371,6 +1371,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
     scrollController
         .animateTo(_futurePosition!, duration: duration, curve: Curves.linear)
         .then((_) {
+          if (!mounted || !scrollController.hasClients) return;
           var current = scrollController.position.pixels;
           if (current == target && current == _futurePosition) {
             _futurePosition = null;
@@ -1441,32 +1442,6 @@ class _ContinuousModeState extends State<_ContinuousMode>
 
   /// 章节胶囊所在的过渡区。
   ///
-  /// 高度跟随胶囊自身尺寸 + 一圈留白，而不是写死 200 —— 固定高度会让胶囊
-  /// 上下各空出 70+ dp，滑到最后一张图之后还得再滑小半屏才看得到按钮。
-  Widget _capsuleSection(
-    String label,
-    VoidCallback onTap, {
-    bool isTail = false,
-  }) {
-    final width = MediaQuery.sizeOf(context).width;
-    final scale = _chapterCapsuleScale(width);
-    final gap = (40.0 * scale).clamp(28.0, 60.0).toDouble();
-    // 卷尾那一项是整份列表的最后一项，下方再留一整份空白纯属浪费
-    // （滑到最后一张图还得再滑小半屏才看得到按钮），所以底部只留一半。
-    final bottomGap = isTail
-        ? (22.0 * scale).clamp(14.0, 34.0).toDouble()
-        : gap;
-    final isVertical = reader.mode == ReaderMode.continuousTopToBottom;
-    return Padding(
-      padding: isVertical
-          ? EdgeInsets.only(top: gap, bottom: bottomGap)
-          : EdgeInsets.symmetric(horizontal: gap, vertical: gap),
-      child: Center(
-        child: _ChapterLinkButton(label: label, onTap: onTap),
-      ),
-    );
-  }
-
   /// 上一帧渲染的章节号，用来检测「切章」。
   ///
   /// 连续模式复用同一个 [ScrollablePositionedList]（key 只带阅读模式），
@@ -1512,34 +1487,66 @@ class _ContinuousModeState extends State<_ContinuousMode>
           : _chapterPhysics,
       itemBuilder: (context, index) {
         if (index == 0) {
-          // 卷首的「上一话」入口，与卷尾的「继续阅读」对称。
-          final hasPrevChapter = reader.chapter > 1;
-          if (!hasPrevChapter) return const SizedBox();
-          final prevChapterTitle = reader.widget.chapters?.titles
-              .elementAtOrNull(reader.chapter - 2);
-          final label = (prevChapterTitle == null || prevChapterTitle.isEmpty)
-              ? "Previous chapter".tl
-              : "${"Previous chapter".tl} $prevChapterTitle";
-          return _capsuleSection(
-            label,
-            () => reader.toPrevChapter(toLastPage: true),
-          );
+          // 方案 A：卷首不再放笨重的「上一话」点击大胶囊，避免与顶部下拉切章
+          // 提示上下叠加，也避免一进新章节就空出一大片空白。保留 index 0 占位
+          // 使页面索引仍与 1-based 页码对齐。
+          return const SizedBox.shrink();
         }
-        // Chapter transition page
+        // Chapter transition footer
         if (index == reader.maxPage + 1) {
-          var hasNextChapter = reader.chapter < reader.maxChapter;
-          if (!hasNextChapter) return const SizedBox();
-          var nextChapterTitle = reader.widget.chapters?.titles.elementAtOrNull(
-            reader.chapter,
-          );
-          // "继续阅读 第 3 话 xxx" —— 单行胶囊，长标题交给 ellipsis 截断。
+          final hasNextChapter = reader.chapter < reader.maxChapter;
+          if (!hasNextChapter) return const SizedBox.shrink();
+          final nextChapterTitle = reader.widget.chapters?.titles
+              .elementAtOrNull(reader.chapter);
           final label = (nextChapterTitle == null || nextChapterTitle.isEmpty)
               ? "Next Chapter".tl
-              : "${"Continue reading".tl} $nextChapterTitle";
-          return _capsuleSection(
-            label,
-            () => reader.toNextChapter(),
-            isTail: true,
+              : "${"Next Chapter".tl} · $nextChapterTitle";
+          final isVertical = reader.mode == ReaderMode.continuousTopToBottom;
+          final cs = Theme.of(context).colorScheme;
+          return GestureDetector(
+            onTap: () => reader.toNextChapter(),
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: isVertical
+                  ? const EdgeInsets.symmetric(
+                      horizontal: kcSpaceLg,
+                      vertical: kcSpaceLg,
+                    )
+                  : const EdgeInsets.symmetric(
+                      horizontal: kcSpaceLg,
+                      vertical: kcSpaceLg,
+                    ),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: kcHairline,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.28),
+                    ),
+                    const SizedBox(width: kcSpaceMd),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: kcSpaceMd),
+                    Container(
+                      width: 24,
+                      height: kcHairline,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.28),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         }
         double? width, height;
@@ -2091,16 +2098,8 @@ class _SwipeChangeChapterProgressState
         mainAxisSize: MainAxisSize.min,
         children: [
           widget.isPrev
-              ? HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowDown01,
-                  size: 16,
-                  color: context.colorScheme.onSurface,
-                )
-              : HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowUp01,
-                  size: 16,
-                  color: context.colorScheme.onSurface,
-                ),
+              ? KcIcon(Symbols.keyboard_arrow_down_rounded, size: 16, color: context.colorScheme.onSurface)
+              : KcIcon(Symbols.keyboard_arrow_up_rounded, size: 16, color: context.colorScheme.onSurface),
           const SizedBox(width: 4),
           Text(msg),
         ],
@@ -2157,107 +2156,5 @@ class _ProgressPainter extends CustomPainter {
         oldDelegate.value != value ||
         oldDelegate.backgroundColor != backgroundColor ||
         oldDelegate.color != color;
-  }
-}
-
-/// 以 390dp 宽的手机为设计基准的缩放系数，章节胶囊的字号、内边距与留白共用。
-double _chapterCapsuleScale(double width) {
-  return (width / 390).clamp(0.82, 1.5).toDouble();
-}
-
-/// 章节首尾的「上一话 / 继续阅读 <章节名>」胶囊按钮。
-///
-/// 实色底（比阅读背景亮一档）+ 极细描边做出浮起的质感，**不加投影** ——
-/// 条漫模式下胶囊紧贴图片，投影会在图边缘压出一条脏边。宽度至少撑到
-/// 62% 屏宽，短标签不会碎成一小块；长章节名交给 ellipsis。
-class _ChapterLinkButton extends StatelessWidget {
-  const _ChapterLinkButton({required this.label, required this.onTap});
-
-  final String label;
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(kcPillRadius);
-    // 以 390dp 宽的手机为设计基准，按屏幕宽度等比缩放字号/内边距。
-    // 平板、折叠屏展开态不会显得局促，小屏也不会把字挤到看不清。
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final scale = _chapterCapsuleScale(screenWidth);
-    final fontSize = (19.0 * scale).clamp(15.0, 27.0).toDouble();
-    final paddingH = (30.0 * scale).clamp(22.0, 44.0).toDouble();
-    final paddingV = (17.0 * scale).clamp(13.0, 25.0).toDouble();
-    final maxWidth = math
-        .min(520.0 * scale, screenWidth - 48)
-        .clamp(200.0, 640.0)
-        .toDouble();
-    // 量出文字实际宽度，据此决定胶囊宽度：短标签撑到 62% 屏宽（长条观感），
-    // 长标签仍由 maxWidth 收口。
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
-      ),
-      maxLines: 1,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final minWidth = math.min(screenWidth * 0.62, maxWidth).toDouble();
-    final width = (textPainter.width + paddingH * 2)
-        .clamp(minWidth, maxWidth)
-        .toDouble();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: SizedBox(
-        width: width,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            child: Ink(
-              decoration: BoxDecoration(
-                // 跟随主题容器色：AMOLED 主题下即 #2A2A2A，深色底上自然"浮起"。
-                color: scheme.surfaceContainerHigh,
-                borderRadius: radius,
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.16)
-                      : scheme.outlineVariant,
-                  width: 1,
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: paddingH,
-                  vertical: paddingV,
-                ),
-                // 定宽后必须再包一层 Center，否则 Text 在 loose 约束下左对齐。
-                child: Center(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.2,
-                      color: isDark ? Colors.white : scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

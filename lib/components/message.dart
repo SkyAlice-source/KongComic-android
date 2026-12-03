@@ -121,55 +121,87 @@ class _ToastOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reduce = kcReduceMotion(context);
+    final cs = Theme.of(context).colorScheme;
+    final card = Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kcRadius16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: cs.inverseSurface,
+          borderRadius: BorderRadius.circular(kcRadius16),
+          elevation: 0,
+          textStyle: TextStyle(color: cs.onInverseSurface),
+          child: IconTheme(
+            data: IconThemeData(color: cs.onInverseSurface),
+            child: IntrinsicWidth(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: kcSpaceSm,
+                  horizontal: kcSpaceLg,
+                ),
+                constraints: BoxConstraints(maxWidth: context.width - 32),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) icon!.paddingRight(8),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: const TextStyle(
+                          fontSize: kcSubtitle,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (trailing != null) trailing!.paddingLeft(8),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return Positioned(
       bottom: bottomInset + MediaQuery.of(context).viewInsets.bottom,
       left: 0,
       right: 0,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Semantics(
-          liveRegion: true,
-          child: Material(
-            color: Theme.of(context).colorScheme.inverseSurface,
-            borderRadius: BorderRadius.circular(kcRadius8),
-            elevation: 2,
-            textStyle: ts.withColor(
-              Theme.of(context).colorScheme.onInverseSurface,
-            ),
-            child: IconTheme(
-              data: IconThemeData(
-                color: Theme.of(context).colorScheme.onInverseSurface,
-              ),
-              child: IntrinsicWidth(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: 16,
-                  ),
-                  constraints: BoxConstraints(maxWidth: context.width - 32),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) icon!.paddingRight(8),
-                      Expanded(
-                        child: Text(
-                          message,
-                          style: const TextStyle(
-                            fontSize: kcSubtitle,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+        child: reduce
+            ? card
+            : TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 180),
+                curve: kcSpring,
+                child: card,
+                builder: (_, t, child) {
+                  final opacity = t.clamp(0.0, 1.0);
+                  return Opacity(
+                    opacity: opacity,
+                    child: Transform.translate(
+                      offset: Offset(0, (1 - t) * 12),
+                      child: Transform.scale(
+                        scale: 0.94 + 0.06 * t,
+                        child: child,
                       ),
-                      if (trailing != null) trailing!.paddingLeft(8),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -296,11 +328,7 @@ class _UpdateBannerOverlay extends StatelessWidget {
                             width: 46,
                             height: 60,
                             color: colorScheme.surfaceContainerHighest,
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedImage01,
-                              size: 20,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            child: KcIcon(Symbols.image_rounded, size: 20, color: colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ).paddingRight(12),
@@ -327,11 +355,7 @@ class _UpdateBannerOverlay extends StatelessWidget {
                         ],
                       ),
                     ),
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowRight01,
-                      size: 18,
-                      color: kcBrandAdaptive(context),
-                    ).paddingLeft(8),
+                    KcIcon(Symbols.chevron_right_rounded, size: 18, color: kcBrandAdaptive(context)).paddingLeft(8),
                   ],
                 ),
               ),
@@ -405,28 +429,83 @@ Future<void> showConfirmDialog({
   String confirmText = "Confirm",
   Color? btnColor,
 }) {
-  return showDialog(
+      return showDialog(
     context: context,
     builder: (context) => ContentDialog(
       title: title,
       content: Text(content).paddingHorizontal(16).paddingVertical(8),
       actions: [
-        // 破坏性确认必须有一个**明确的**取消按钮：只靠遮罩 / 返回键 / 左上 ×
-        // 用户并不知道哪些能退出，误触的成本就是一次不可逆删除。
-        // 放在确认左侧、用文字按钮，危险按钮仍由调用方传 error 色。
-        Button.text(
-          onPressed: context.pop,
-          child: Text("Cancel".tl),
-        ),
-        Button.filled(
-          color: btnColor,
-          onPressed: () {
+        _kcDialogCancelPill(context, "Cancel".tl, context.pop),
+        const SizedBox(width: kcSpaceSm),
+        _kcDialogConfirmPill(
+          context,
+          confirmText.tl,
+          () {
             context.pop();
             onConfirm();
           },
-          child: Text(confirmText.tl),
+          color: btnColor,
         ),
       ],
+    ),
+  );
+}
+
+Widget _kcDialogCancelPill(
+  BuildContext context,
+  String label,
+  VoidCallback onTap,
+) {
+  final cs = Theme.of(context).colorScheme;
+  return Material(
+    color: cs.surfaceContainer,
+    borderRadius: BorderRadius.circular(kcPillRadius),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: kcBody,
+            fontWeight: FontWeight.w600,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _kcDialogConfirmPill(
+  BuildContext context,
+  String label,
+  VoidCallback onTap, {
+  Color? color,
+}) {
+  final bg = color ?? kcAccentColor(context);
+  return Material(
+    color: bg,
+    borderRadius: BorderRadius.circular(kcPillRadius),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: kcBody,
+            fontWeight: FontWeight.w600,
+            color: kcOnAccentColor,
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -535,87 +614,112 @@ LoadingDialogController showLoadingDialog(
             });
           };
           final progress = controller._progress;
-          final isDark = context.colorScheme.brightness == Brightness.dark;
+          final cs = context.colorScheme;
+          final isDark = cs.brightness == Brightness.dark;
+          final clamped = (progress == null || progress.isNaN)
+              ? null
+              : progress.clamp(0.0, 1.0);
           return Dialog(
             shape: RoundedRectangleBorder(
-              // 与 app 统一弹窗（ContentDialog）一致：24dp 大圆角 + 极细凝光描边
               borderRadius: BorderRadius.circular(kcSurfaceRadius),
               side: BorderSide(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.08)
                     : Colors.black.withValues(alpha: 0.06),
-                width: 0.5,
+                width: kcHairline,
               ),
             ),
-            insetPadding: const EdgeInsets.symmetric(horizontal: 48),
+            insetPadding: const EdgeInsets.symmetric(horizontal: kcSpaceLg * 2),
             elevation: 6,
-            shadowColor: context.colorScheme.shadow.withValues(alpha: 0.18),
-            backgroundColor: context.colorScheme.surfaceContainerHigh,
+            shadowColor: cs.shadow.withValues(alpha: 0.14),
+            backgroundColor: isDark
+                ? cs.surfaceContainerHigh
+                : kcTonalCard(context),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, kcSpaceLg, 20, kcSpaceSm),
+              padding: EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceLg,
+                kcSpaceLg,
+                allowCancel ? kcSpaceMd : kcSpaceLg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    controller._message ?? 'Loading'.tl,
-                    style: const TextStyle(fontSize: kcBody),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(kcRadius6),
-                          child: LinearProgressIndicator(
-                            // 收敛到 [0,1]：上游镜像下载可能把 downloadedBytes 报得
-                            // 大于 totalBytes（Content-Length 不准），或传入 NaN/Infinity，
-                            // 越界会让 LinearProgressIndicator 抛断言。null/NaN 走不确定态。
-                            value: progress == null || progress.isNaN
-                                ? null
-                                : progress.clamp(0.0, 1.0),
-                            minHeight: 8,
-                            color:
-                                context.colorScheme.brightness ==
-                                    Brightness.dark
-                                ? Color.alphaBlend(
-                                    kcAccentColor(
-                                      context,
-                                    ).withValues(alpha: 0.34),
-                                    context.colorScheme.surface,
-                                  )
-                                : kcAccentColor(context),
-                            backgroundColor:
-                                context.colorScheme.surfaceContainerHighest,
+                        child: Text(
+                          controller._message ?? 'Loading'.tl,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface,
                           ),
                         ),
                       ),
-                      if (withProgress) ...[
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 40,
-                          child: Text(
-                            progress == null
-                                ? ''
-                                : '${(progress.clamp(0.0, 1.0) * 100).round()}%',
-                            style: const TextStyle(fontSize: kcFont13),
-                            textAlign: TextAlign.right,
+                      if (withProgress && clamped != null) ...[
+                        const SizedBox(width: kcSpaceMd),
+                        Text(
+                          '${(clamped * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                         ),
                       ],
                     ],
                   ),
-                  if (allowCancel)
+                  const SizedBox(height: kcSpaceMd),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    child: LinearProgressIndicator(
+                      value: clamped,
+                      minHeight: 6,
+                      color: isDark
+                          ? Color.alphaBlend(
+                              kcAccentColor(context).withValues(alpha: 0.45),
+                              cs.surface,
+                            )
+                          : kcAccentColor(context),
+                      backgroundColor: cs.onSurface.withValues(
+                        alpha: isDark ? 0.12 : 0.08,
+                      ),
+                    ),
+                  ),
+                  if (allowCancel) ...[
+                    const SizedBox(height: kcSpaceMd),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: Button.text(
+                      child: Button.normal(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                        ),
+                        color: cs.onSurface.withValues(
+                          alpha: isDark ? 0.10 : 0.06,
+                        ),
                         onPressed: () {
                           controller.close();
                           onCancel?.call();
                         },
-                        child: Text(cancelButtonText.tl),
+                        child: Text(
+                          cancelButtonText.tl,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -680,7 +784,7 @@ class ContentDialog extends StatelessWidget {
   /// 可选：标题栏左侧的图标徽章（品牌红薄染底 + 品牌色图标）。
   ///
   /// 传了它（或 [subtitle]）即启用富头部样式。
-  final List<List<dynamic>>? headerIcon;
+  final IconData? headerIcon;
 
   final Widget content;
 
@@ -730,7 +834,7 @@ class ContentDialog extends StatelessWidget {
                 color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(kcCardRadius),
               ),
-              child: HugeIcon(icon: headerIcon!, size: 22, color: accent),
+              child: KcIcon(headerIcon!, size: 22, color: accent),
             ).paddingRight(kcSpaceMd),
           Expanded(
             child: Column(
@@ -766,7 +870,7 @@ class ContentDialog extends StatelessWidget {
           ),
           if (showClose)
             Button.icon(
-              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+              icon: KcIcon(Symbols.close_rounded, size: 18),
               color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
               onPressed: dismissible ? context.pop : () {},
             ),
@@ -799,10 +903,7 @@ class ContentDialog extends StatelessWidget {
                   children: [
                     if (showClose)
                       Button.icon(
-                        icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedCancel01,
-                          size: 18,
-                        ),
+                        icon: KcIcon(Symbols.close_rounded, size: 18),
                         color: Theme.of(
                           context,
                         ).colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
@@ -835,18 +936,33 @@ class ContentDialog extends StatelessWidget {
           const SizedBox(height: 14),
           // 动作区收一点左右内边距（12），让最后一颗按钮的右缘与标题右缘近似
           // 对齐；否则按钮会比正文更靠里，弹窗右下角显得塌陷。
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: actions,
-          ).paddingHorizontal(12),
+          // 若调用方传入了 Expanded（如双等宽胶囊）则保持 Row；否则用右对齐 Wrap，
+          // 避免 3 按钮弹窗在 360dp 窄屏 / 英文 / 大字号下横向溢出。
+          (actions.any((w) => w is Expanded || w is Flexible)
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: actions,
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: kcSpaceSm,
+                        runSpacing: kcSpaceXs,
+                        children: actions,
+                      ),
+                    ))
+              .paddingHorizontal(12),
           const SizedBox(height: 12),
         ],
       ),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Dialog(
+    final reduce = kcReduceMotion(context);
+    final dialog = Dialog(
       shape: RoundedRectangleBorder(
-        // ColorOS 17 风格：对话框统一大圆角 + 极细凝光描边
+        // Clash 风格：对话框统一 24dp 大圆角 + 极细凝光描边
         borderRadius: BorderRadius.circular(kcSurfaceRadius),
         side: BorderSide(
           color: isDark
@@ -860,12 +976,12 @@ class ContentDialog extends StatelessWidget {
           ? const EdgeInsets.symmetric(horizontal: kcSpaceSm)
           : const EdgeInsets.symmetric(horizontal: kcSpaceLg),
       elevation: 6,
-      shadowColor: context.colorScheme.shadow.withValues(alpha: 0.18),
-      backgroundColor: context.colorScheme.surfaceContainerHigh,
+      shadowColor: context.colorScheme.shadow.withValues(alpha: 0.14),
+      backgroundColor: isDark
+          ? context.colorScheme.surfaceContainerHigh
+          : kcTonalCard(context),
       child: AnimatedSize(
-        duration: kcReduceMotion(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 200),
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 200),
         alignment: Alignment.topCenter,
         child: IntrinsicWidth(
           child: ConstrainedBox(
@@ -881,6 +997,17 @@ class ContentDialog extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+    if (reduce) return dialog;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: dialog,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 0.95 + 0.05 * t, child: child),
       ),
     );
   }
@@ -937,6 +1064,8 @@ Future<void> showInputDialog({
               ],
             ),
             actions: [
+              _kcDialogCancelPill(context, cancelText.tl, context.pop),
+              const SizedBox(width: kcSpaceSm),
               Button.filled(
                 isLoading: isLoading,
                 onPressed: () async {
@@ -971,7 +1100,10 @@ Future<void> showInputDialog({
         },
       );
     },
-  ).whenComplete(controller.dispose);
+  ).whenComplete(() {
+    // 路由 pop 瞬间退场动画仍在重建 TextField，延迟释放避免 use-after-dispose 崩溃。
+    Future<void>.delayed(const Duration(milliseconds: 350), controller.dispose);
+  });
 }
 
 void showInfoDialog({
@@ -1042,115 +1174,313 @@ Future<ImageSaveChoice?> showImageSaveDialog(
   required String initialName,
   String originalExt = '',
   ImageSaveFormat initialFormat = ImageSaveFormat.original,
+  bool darkFrosted = false,
 }) async {
   final controller = TextEditingController(text: initialName);
   var format = initialFormat;
 
-  try {
-    return await showDialog<ImageSaveChoice>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setState) {
-        final scheme = context.colorScheme;
-        // 最终文件名（含扩展名）—— 输入框放不下长标题时，这行预览保证
-        // 用户仍能看全后缀，而不是被输入框裁成 `..._EP1_`。
-        final inputName = controller.text.trim().isEmpty
-            ? initialName
-            : controller.text.trim();
-        final finalExt = format == ImageSaveFormat.original
-            ? originalExt
-            : format.ext;
-        final finalName =
-            '${_stripImageExtension(safeShareFileName(inputName))}$finalExt';
-        return ContentDialog(
-          title: "Save Image".tl,
-          contentPadding: ContentDialog.hPadding,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: controller,
-                // 允许折行：漫画名 + 话数 + 页数很容易超出单行宽度，
-                // 多行后至少能一眼看全自己起的名字。
-                maxLines: 2,
-                minLines: 1,
-                onChanged: (_) => setState(() {}),
-                decoration: kcInputDecoration(
-                  context,
-                  labelText: "File name".tl,
-                ),
-              ),
-              const SizedBox(height: kcSpace6),
-              Text(
-                "Will be saved as @name".tlParams({'name': finalName}),
-                style: TextStyle(
-                  fontSize: kcCaption,
-                  color: scheme.onSurfaceVariant,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: kcSpaceMd),
-              Text(
-                "Format".tl,
-                style: TextStyle(
-                  fontSize: kcBody,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: kcSpaceSm),
-              for (final f in ImageSaveFormat.values)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: kcSpaceSm),
-                  child: _ImageSaveFormatTile(
-                    format: f,
-                    selected: f == format,
-                    onTap: () => setState(() => format = f),
-                  ),
-                ),
-            ],
+  Widget buildDialogBody(
+    BuildContext ctx,
+    StateSetter setState, {
+    required bool frosted,
+  }) {
+    final scheme = ctx.colorScheme;
+    final fg = frosted ? Colors.white : scheme.onSurface;
+    final subFg = frosted
+        ? Colors.white.withValues(alpha: 0.72)
+        : scheme.onSurfaceVariant;
+    final inputName = controller.text.trim().isEmpty
+        ? initialName
+        : controller.text.trim();
+    final finalExt = format == ImageSaveFormat.original
+        ? originalExt
+        : format.ext;
+    final finalName =
+        '${_stripImageExtension(safeShareFileName(inputName))}$finalExt';
+
+    void submit() {
+      final input = controller.text.trim();
+      Navigator.of(ctx).pop(
+        ImageSaveChoice(
+          name: _stripImageExtension(
+            safeShareFileName(input.isEmpty ? initialName : input),
           ),
-          actions: [
-            Button.text(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text("Cancel".tl),
+          format: format,
+        ),
+      );
+    }
+
+    final inputDecoration = frosted
+        ? InputDecoration(
+            labelText: "File name".tl,
+            labelStyle: TextStyle(color: subFg, fontSize: kcBody),
+            filled: true,
+            fillColor: Colors.white.withValues(alpha: 0.08),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceMd,
+              vertical: kcSpaceMd,
             ),
-            const SizedBox(width: kcSpaceSm),
-            Button.filled(
-              onPressed: () {
-                final input = controller.text.trim();
-                Navigator.of(context).pop(
-                  ImageSaveChoice(
-                    name: _stripImageExtension(
-                      safeShareFileName(input.isEmpty ? initialName : input),
-                    ),
-                    format: format,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(kcCardRadius),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: kcHairline,
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(kcCardRadius),
+              borderSide: BorderSide(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: kcHairline,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(kcCardRadius),
+              borderSide: BorderSide(
+                color: kcBrandAdaptive(ctx),
+                width: 1.5,
+              ),
+            ),
+          )
+        : kcInputDecoration(ctx, labelText: "File name".tl);
+
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: controller,
+          maxLines: 2,
+          minLines: 1,
+          style: TextStyle(fontSize: kcBody, color: fg),
+          onChanged: (_) => setState(() {}),
+          decoration: inputDecoration,
+        ),
+        const SizedBox(height: kcSpace6),
+        Text(
+          "Will be saved as @name".tlParams({'name': finalName}),
+          style: TextStyle(fontSize: kcCaption, color: subFg),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: kcSpaceMd),
+        Text(
+          "Format".tl,
+          style: TextStyle(
+            fontSize: kcBody,
+            fontWeight: FontWeight.w600,
+            color: subFg,
+          ),
+        ),
+        const SizedBox(height: kcSpaceSm),
+        for (final f in ImageSaveFormat.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: kcSpaceSm),
+            child: _ImageSaveFormatTile(
+              format: f,
+              selected: f == format,
+              darkFrosted: frosted,
+              onTap: () => setState(() => format = f),
+            ),
+          ),
+      ],
+    );
+
+    final cancelBtn = Expanded(
+      child: KcPressScale(
+        pressedScale: 0.96,
+        child: Material(
+          color: frosted
+              ? Colors.white.withValues(alpha: 0.10)
+              : scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(ctx).pop(),
+            child: SizedBox(
+              height: kcMinTapTarget,
+              child: Center(
+                child: Text(
+                  "Cancel".tl,
+                  style: TextStyle(
+                    fontSize: kcBody,
+                    fontWeight: FontWeight.w600,
+                    color: frosted ? Colors.white : scheme.onSurface,
                   ),
-                );
-              },
-              child: Text("Save".tl),
+                ),
+              ),
             ),
-          ],
-        );
-      },
-    ),
-  );
+          ),
+        ),
+      ),
+    );
+
+    final saveBtn = Expanded(
+      child: KcPressScale(
+        pressedScale: 0.96,
+        child: Material(
+          color: kcAccentColor(ctx),
+          borderRadius: BorderRadius.circular(kcPillRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: submit,
+            child: SizedBox(
+              height: kcMinTapTarget,
+              child: Center(
+                child: Text(
+                  "Save".tl,
+                  style: const TextStyle(
+                    fontSize: kcBody,
+                    fontWeight: FontWeight.w600,
+                    color: kcOnAccentColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!frosted) {
+      return ContentDialog(
+        title: "Save Image".tl,
+        contentPadding: ContentDialog.hPadding,
+        content: fields,
+        actions: [
+          Expanded(
+            child: Row(
+              children: [
+                cancelBtn,
+                const SizedBox(width: kcSpaceSm),
+                saveBtn,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kcSurfaceRadius),
+        ),
+        child: BlurEffect(
+          blurSigma: 18,
+          child: Container(
+            decoration: BoxDecoration(
+              color: kcReaderHudBg.withValues(alpha: 0.94),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(kcSurfaceRadius),
+              ),
+              border: Border(
+                top: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: kcHairline,
+                ),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  kcSpaceLg,
+                  kcSpaceSm,
+                  kcSpaceLg,
+                  kcSpaceLg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(kcPillRadius),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: kcSpaceMd),
+                    Text(
+                      "Save Image".tl,
+                      style: const TextStyle(
+                        fontSize: kcSectionTitle,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: kcSpaceMd),
+                    fields,
+                    const SizedBox(height: kcSpaceSm),
+                    Row(
+                      children: [
+                        cancelBtn,
+                        const SizedBox(width: kcSpaceSm),
+                        saveBtn,
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  try {
+    if (darkFrosted) {
+      final baseTheme = ThemeData.dark(useMaterial3: true);
+      final darkSheetTheme = baseTheme.copyWith(
+        colorScheme: baseTheme.colorScheme.copyWith(
+          primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
+          surface: kcReaderHudBg,
+          onSurface: Colors.white,
+          onSurfaceVariant: Colors.white.withValues(alpha: 0.72),
+        ),
+      );
+      return await showModalBottomSheet<ImageSaveChoice>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black54,
+        builder: (sheetCtx) => Theme(
+          data: darkSheetTheme,
+          child: StatefulBuilder(
+            builder: (ctx, setState) =>
+                buildDialogBody(ctx, setState, frosted: true),
+          ),
+        ),
+      );
+    }
+
+    return await showDialog<ImageSaveChoice>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setState) =>
+            buildDialogBody(ctx, setState, frosted: false),
+      ),
+    );
   } finally {
-    controller.dispose();
+    // 路由 pop 瞬间退场动画仍在重建 TextField，延迟释放避免 use-after-dispose 崩溃。
+    Future<void>.delayed(const Duration(milliseconds: 350), controller.dispose);
   }
 }
 
 /// 「保存图片」对话框里的单个格式选项：图标 + 名称 + 说明 + 右侧选中圆点。
-///
-/// 用卡片式选中态（primaryContainer 底 + primary 描边）替代 M3 默认 ListTile
-/// 波纹，跟 App 里其它设置卡片的观感一致。
 class _ImageSaveFormatTile extends StatelessWidget {
   const _ImageSaveFormatTile({
     required this.format,
     required this.selected,
     required this.onTap,
+    this.darkFrosted = false,
   });
 
   final ImageSaveFormat format;
@@ -1159,75 +1489,92 @@ class _ImageSaveFormatTile extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  // HugeIcons 的图标常量类型是 `List<List<dynamic>>`（与 HugeIcon.icon 一致）。
-  List<List<dynamic>> get _icon => switch (format) {
-    ImageSaveFormat.original => HugeIcons.strokeRoundedImage01,
-    ImageSaveFormat.png => HugeIcons.strokeRoundedImage02,
-    ImageSaveFormat.jpg => HugeIcons.strokeRoundedImage03,
+  final bool darkFrosted;
+
+  IconData get _icon => switch (format) {
+    ImageSaveFormat.original => Symbols.image_rounded,
+    ImageSaveFormat.png => Symbols.high_quality_rounded,
+    ImageSaveFormat.jpg => Symbols.compress_rounded,
   };
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
     final borderRadius = BorderRadius.circular(kcCardRadius);
-    return Material(
-      // 未选中不再垫一块比弹窗更浅的底色：surfaceContainerLow 在浅色下接近
-      // 纯白，叠在 surfaceContainerHigh 的弹窗面上会浮出「盒中盒」，看起来不
-      // 像同一个弹窗。改为透明底 + 发丝描边，与源仓库卡片的扁平语言一致；
-      // 选中态仍用 primaryContainer 点出焦点。
-      color: selected ? scheme.primaryContainer : Colors.transparent,
-      borderRadius: borderRadius,
-      child: InkWell(
+    final bg = darkFrosted
+        ? (selected
+              ? kcAccentColor(context).withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.06))
+        : (selected
+              ? kcAccentSurface(context, alpha: 0.10)
+              : scheme.surfaceContainerLow);
+    final borderColor = selected
+        ? (darkFrosted ? kcBrandAdaptive(context) : kcAccentColor(context))
+        : (darkFrosted
+              ? Colors.white.withValues(alpha: 0.12)
+              : kcHairlineColor(context));
+    final titleColor = darkFrosted ? Colors.white : scheme.onSurface;
+    final descColor = darkFrosted
+        ? Colors.white.withValues(alpha: 0.70)
+        : scheme.onSurfaceVariant;
+
+    return KcPressScale(
+      pressedScale: 0.98,
+      child: Material(
+        color: bg,
         borderRadius: borderRadius,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: kcSpaceMd,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            border: Border.all(
-              color: selected ? kcAccentColor(context) : scheme.outlineVariant,
-              width: selected ? 1.5 : 1,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: borderRadius,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kcSpaceMd,
+              vertical: 10,
             ),
-          ),
-          child: Row(
-            children: [
-              HugeIcon(
-                icon: _icon,
-                size: 20,
-                color: selected
-                    ? kcBrandAdaptive(context)
-                    : scheme.onSurfaceVariant,
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: borderColor,
+                width: selected ? 1.5 : kcHairline,
               ),
-              const SizedBox(width: kcSpaceMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      // PNG / JPG 是通用格式名，不翻译；「Original」有译文。
-                      format.label.tl,
-                      style: const TextStyle(
-                        fontSize: kcBody,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      format.description.tl,
-                      style: TextStyle(
-                        fontSize: kcCaption,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+            ),
+            child: Row(
+              children: [
+                KcIcon(
+                  _icon,
+                  size: 20,
+                  color: selected ? kcBrandAdaptive(context) : descColor,
                 ),
-              ),
-              const SizedBox(width: kcSpaceSm),
-              _RadioDot(selected: selected),
-            ],
+                const SizedBox(width: kcSpaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        // PNG / JPG 是通用格式名，不翻译；「Original」有译文。
+                        format.label.tl,
+                        style: TextStyle(
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        format.description.tl,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          color: descColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: kcSpaceSm),
+                _RadioDot(selected: selected, darkFrosted: darkFrosted),
+              ],
+            ),
           ),
         ),
       ),
@@ -1237,21 +1584,31 @@ class _ImageSaveFormatTile extends StatelessWidget {
 
 /// 选中态圆点：外圈描边 + 内部实心圆，比 M3 默认 Radio 更紧凑、更贴 App 风格。
 class _RadioDot extends StatelessWidget {
-  const _RadioDot({required this.selected});
+  const _RadioDot({required this.selected, this.darkFrosted = false});
 
   final bool selected;
+  final bool darkFrosted;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+    final accent = darkFrosted
+        ? kcBrandAdaptive(context)
+        : kcAccentColor(context);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
+      duration: kcReduceMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       width: 18,
       height: 18,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: selected ? kcAccentColor(context) : scheme.outlineVariant,
+          color: selected
+              ? accent
+              : (darkFrosted
+                    ? Colors.white.withValues(alpha: 0.35)
+                    : scheme.outlineVariant),
           width: 2,
         ),
       ),
@@ -1262,7 +1619,7 @@ class _RadioDot extends StatelessWidget {
                 height: 9,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: kcAccentColor(context),
+                  color: accent,
                 ),
               ),
             )

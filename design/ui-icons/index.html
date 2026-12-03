@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KongComic 界面图标预览 — Material Symbols Rounded</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --brand: #D4381B;
+    --brand-dark: #F06449;
+    --brand-soft: rgba(212, 56, 27, 0.10);
+    --canvas: #F3F5F8;
+    --card: #FFFFFF;
+    --ink: #111827;
+    --muted: #64748B;
+    --border: rgba(15, 23, 42, 0.06);
+    --shadow-card: 0 6px 22px rgba(15, 23, 42, 0.045);
+    --shadow-chip: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+
+  body {
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", sans-serif;
+    background: #101216;
+    color: #F4F6F9;
+    padding: 32px 36px 40px;
+    width: 1380px;
+  }
+
+  .msr {
+    font-family: 'Material Symbols Rounded';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    user-select: none;
+  }
+  .msr.filled {
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  }
+  .msr.w500 {
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  }
+  .msr.sm { font-size: 20px; }
+  .msr.xs { font-size: 18px; }
+  .msr.lg { font-size: 28px; }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
+  }
+  .header h1 span {
+    color: #F06449;
+    font-weight: 600;
+  }
+  .header p {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #9BA3B0;
+  }
+  .spec-badges {
+    display: flex;
+    gap: 8px;
+  }
+  .spec-badge {
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.10);
+    color: #CBD5E1;
+  }
+  .spec-badge.accent {
+    background: rgba(212,56,27,0.18);
+    border-color: rgba(240,100,73,0.35);
+    color: #FFAD99;
+  }
+
+  /* Layout */
+  .top-row {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    background: #181B22;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 24px;
+    padding: 22px 24px 24px;
+  }
+  .panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .panel-title h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #F8FAFC;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title .sub {
+    font-size: 12px;
+    color: #94A3B8;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--brand);
+    display: inline-block;
+  }
+
+  /* Bottom Bar Showcase */
+  .nav-demo-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .theme-box {
+    border-radius: 20px;
+    padding: 16px 18px;
+  }
+  .theme-box.light {
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  .theme-box.dark {
+    background: #100D0F;
+    color: #F4F2F0;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .theme-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    margin-bottom: 10px;
+    opacity: 0.65;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    padding: 10px 8px;
+    border-radius: 20px;
+    backdrop-filter: blur(16px);
+  }
+  .theme-box.light .bottom-bar {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .theme-box.dark .bottom-bar {
+    background: rgba(26, 22, 24, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #64748B;
+  }
+  .theme-box.dark .nav-item {
+    color: #9A9397;
+  }
+  .nav-item.active {
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .theme-box.dark .nav-item.active {
+    color: var(--brand-dark);
+  }
+  .nav-pill {
+    width: 46px;
+    height: 28px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-item.active .nav-pill {
+    background: rgba(212, 56, 27, 0.11);
+  }
+  .theme-box.dark .nav-item.active .nav-pill {
+    background: rgba(240, 100, 73, 0.16);
+  }
+
+  /* Paired Outline vs Filled strip */
+  .pair-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .pair-card {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 14px;
+    padding: 12px 8px 10px;
+    text-align: center;
+  }
+  .pair-icons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .pair-icons .arrow {
+    font-size: 12px;
+    color: #475569;
+  }
+  .pair-icons .off { color: #94A3B8; }
+  .pair-icons .on { color: #F06449; }
+  .pair-name { font-size: 12px; font-weight: 600; color: #E2E8F0; }
+  .pair-code { font-size: 10px; color: #64748B; font-family: "JetBrains Mono", Consolas, monospace; margin-top: 2px; }
+
+  /* Right top panel: Light Canvas Live Preview (Topbar + Bento + Favorites pills) */
+  .live-canvas {
+    background: var(--canvas);
+    border-radius: 20px;
+    padding: 16px;
+    color: var(--ink);
+  }
+  .mock-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .mock-topbar-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.3px;
+  }
+  .mock-topbar-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .circle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-chip);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #334155;
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 11px;
+    margin-bottom: 14px;
+  }
+  .bento-card {
+    background: #FFFFFF;
+    border-radius: 20px;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
+  }
+  .bento-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .bento-icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .bento-icon-box.red { background: rgba(212,56,27,0.10); color: #D4381B; }
+  .bento-icon-box.slate { background: #F1F5F9; color: #334155; }
+  .bento-num {
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #0F172A;
+  }
+  .bento-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0F172A;
+  }
+  .bento-sub {
+    font-size: 11px;
+    color: #64748B;
+    margin-top: 2px;
+  }
+
+  /* Action row & Favorites dropdown preview */
+  .mini-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .cta-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: var(--brand);
+    color: #FFFFFF;
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 4px 12px rgba(212,56,27,0.28);
+  }
+  .pill-white {
+    background: #FFFFFF;
+    color: #334155;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-chip);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pill-white.active {
+    background: var(--brand);
+    color: #FFFFFF;
+    border-color: transparent;
+  }
+
+  /* Bottom Catalog Grid */
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .cat-panel {
+    background: #181B22;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 22px;
+    padding: 18px 20px 20px;
+  }
+  .cat-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .cat-header h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #F8FAFC;
+  }
+  .cat-header span {
+    font-size: 11px;
+    color: #64748B;
+  }
+
+  .icon-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 9px;
+  }
+  .icon-cell {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 13px;
+    padding: 11px 6px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .icon-cell .msr {
+    color: #E2E8F0;
+    font-size: 22px;
+  }
+  .icon-cell.hl .msr {
+    color: #F06449;
+  }
+  .icon-cell .zh {
+    font-size: 11px;
+    font-weight: 600;
+    color: #CBD5E1;
+    line-height: 1.15;
+  }
+  .icon-cell .sym {
+    font-size: 9.5px;
+    color: #64748B;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .footer-note {
+    margin-top: 18px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #64748B;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>KongComic 界面图标升级预览 · <span>Material Symbols Rounded</span></h1>
+      <p>替换现有 HugeIcons 统一为圆润几何线框体系：默认线性 (FILL=0, wght=400)，选中态/主按钮切实心 (FILL=1, wght=500)</p>
+    </div>
+    <div class="spec-badges">
+      <div class="spec-badge accent">Package: material_symbols_icons</div>
+      <div class="spec-badge">Style: Rounded</div>
+      <div class="spec-badge">opsz 24 · wght 400 / 500</div>
+    </div>
+  </div>
+
+  <div class="top-row">
+    <!-- Left: Bottom Nav Light/Dark + Outline->Filled Pairs -->
+    <div class="panel">
+      <div class="panel-title">
+        <h2><span class="dot"></span> 底部磨砂导航栏 · 未选线性 / 选中实心</h2>
+        <span class="sub">浅色 #F3F5F8 &amp; 深色 #100D0F 实景效果</span>
+      </div>
+
+      <div class="nav-demo-stack">
+        <!-- Light bottom bar (Home active) -->
+        <div class="theme-box light">
+          <div class="theme-label">
+            <span>浅色模式 · 主页选中（品牌红 #D4381B 实心）</span>
+            <span>FILL 0 → FILL 1</span>
+          </div>
+          <div class="bottom-bar">
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">grid_view</span></div>
+              <span>分类</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">favorite</span></div>
+              <span>收藏</span>
+            </div>
+            <div class="nav-item active">
+              <div class="nav-pill"><span class="msr filled">home</span></div>
+              <span>主页</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">explore</span></div>
+              <span>探索</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">schedule</span></div>
+              <span>历史</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark bottom bar (Favorites active) -->
+        <div class="theme-box dark">
+          <div class="theme-label">
+            <span>深色模式 · 收藏选中（自适应暖红 #F06449 实心）</span>
+            <span>AMOLED 下自动退化灰阶高亮</span>
+          </div>
+          <div class="bottom-bar">
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">grid_view</span></div>
+              <span>分类</span>
+            </div>
+            <div class="nav-item active">
+              <div class="nav-pill"><span class="msr filled">favorite</span></div>
+              <span>收藏</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">home</span></div>
+              <span>主页</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">explore</span></div>
+              <span>探索</span>
+            </div>
+            <div class="nav-item">
+              <div class="nav-pill"><span class="msr">schedule</span></div>
+              <span>历史</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 Tab Outline vs Filled -->
+      <div class="pair-strip">
+        <div class="pair-card">
+          <div class="pair-icons">
+            <span class="msr off">grid_view</span>
+            <span class="arrow">→</span>
+            <span class="msr filled on">grid_view</span>
+          </div>
+          <div class="pair-name">分类</div>
+          <div class="pair-code">grid_view</div>
+        </div>
+        <div class="pair-card">
+          <div class="pair-icons">
+            <span class="msr off">favorite</span>
+            <span class="arrow">→</span>
+            <span class="msr filled on">favorite</span>
+          </div>
+          <div class="pair-name">收藏</div>
+          <div class="pair-code">favorite</div>
+        </div>
+        <div class="pair-card">
+          <div class="pair-icons">
+            <span class="msr off">home</span>
+            <span class="arrow">→</span>
+            <span class="msr filled on">home</span>
+          </div>
+          <div class="pair-name">主页</div>
+          <div class="pair-code">home</div>
+        </div>
+        <div class="pair-card">
+          <div class="pair-icons">
+            <span class="msr off">explore</span>
+            <span class="arrow">→</span>
+            <span class="msr filled on">explore</span>
+          </div>
+          <div class="pair-name">探索</div>
+          <div class="pair-code">explore</div>
+        </div>
+        <div class="pair-card">
+          <div class="pair-icons">
+            <span class="msr off">schedule</span>
+            <span class="arrow">→</span>
+            <span class="msr filled on">schedule</span>
+          </div>
+          <div class="pair-name">历史</div>
+          <div class="pair-code">schedule</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Live Light Canvas (Topbar + 2x2 Bento + Dropdown Pills) -->
+    <div class="panel">
+      <div class="panel-title">
+        <h2><span class="dot"></span> 浅色 #F3F5F8 实景搭配（顶栏 + 2×2 Bento + 胶囊）</h2>
+        <span class="sub">22dp 纯白卡片 + 轻弥散投影</span>
+      </div>
+
+      <div class="live-canvas">
+        <div class="mock-topbar">
+          <div class="mock-topbar-title">主页</div>
+          <div class="mock-topbar-actions">
+            <div class="circle-btn"><span class="msr sm">search</span></div>
+            <div class="circle-btn"><span class="msr sm">view_agenda</span></div>
+            <div class="circle-btn"><span class="msr sm">more_horiz</span></div>
+            <div class="circle-btn"><span class="msr sm">settings</span></div>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <div class="bento-card">
+            <div class="bento-top">
+              <div class="bento-icon-box red"><span class="msr sm w500">autorenew</span></div>
+              <div class="bento-num">12</div>
+            </div>
+            <div class="bento-title">追更</div>
+            <div class="bento-sub">今日新增 3 话</div>
+          </div>
+          <div class="bento-card">
+            <div class="bento-top">
+              <div class="bento-icon-box slate"><span class="msr sm w500">folder_open</span></div>
+              <div class="bento-num">48</div>
+            </div>
+            <div class="bento-title">本地</div>
+            <div class="bento-sub">已缓存 4.2 GB</div>
+          </div>
+          <div class="bento-card">
+            <div class="bento-top">
+              <div class="bento-icon-box slate"><span class="msr sm w500">photo_library</span></div>
+              <div class="bento-num">136</div>
+            </div>
+            <div class="bento-title">图片收藏</div>
+            <div class="bento-sub">精选单页画廊</div>
+          </div>
+          <div class="bento-card">
+            <div class="bento-top">
+              <div class="bento-icon-box slate"><span class="msr sm w500">language</span></div>
+              <div class="bento-num">6</div>
+            </div>
+            <div class="bento-title">漫画源</div>
+            <div class="bento-sub">全部在线可用</div>
+          </div>
+        </div>
+
+        <div class="mini-bars">
+          <div class="cta-row">
+            <div class="btn-primary"><span class="msr xs filled">play_arrow</span> 继续阅读 · 第 42 话</div>
+            <div class="pill-white"><span class="msr xs">tune</span> 状态：全部 <span class="msr xs">keyboard_arrow_down</span></div>
+            <div class="pill-white"><span class="msr xs">swap_vert</span> 最近收藏 <span class="msr xs">keyboard_arrow_down</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom 3-column Icon Catalog -->
+  <div class="catalog-grid">
+    <!-- Col 1: Topbar & Common Actions -->
+    <div class="cat-panel">
+      <div class="cat-header">
+        <h3>顶栏与通用操作</h3>
+        <span>12 个高频图标</span>
+      </div>
+      <div class="icon-grid">
+        <div class="icon-cell"><span class="msr">search</span><span class="zh">搜索</span><span class="sym">search</span></div>
+        <div class="icon-cell"><span class="msr">settings</span><span class="zh">设置</span><span class="sym">settings</span></div>
+        <div class="icon-cell"><span class="msr">more_horiz</span><span class="zh">更多</span><span class="sym">more_horiz</span></div>
+        <div class="icon-cell"><span class="msr">arrow_back</span><span class="zh">返回</span><span class="sym">arrow_back</span></div>
+        <div class="icon-cell"><span class="msr">tune</span><span class="zh">筛选</span><span class="sym">tune</span></div>
+        <div class="icon-cell"><span class="msr">swap_vert</span><span class="zh">排序</span><span class="sym">swap_vert</span></div>
+        <div class="icon-cell"><span class="msr">view_agenda</span><span class="zh">列表视图</span><span class="sym">view_agenda</span></div>
+        <div class="icon-cell"><span class="msr">refresh</span><span class="zh">刷新</span><span class="sym">refresh</span></div>
+        <div class="icon-cell"><span class="msr">download</span><span class="zh">下载</span><span class="sym">download</span></div>
+        <div class="icon-cell"><span class="msr">share</span><span class="zh">分享</span><span class="sym">share</span></div>
+        <div class="icon-cell"><span class="msr">edit</span><span class="zh">编辑</span><span class="sym">edit</span></div>
+        <div class="icon-cell hl"><span class="msr">delete</span><span class="zh">删除</span><span class="sym">delete</span></div>
+      </div>
+    </div>
+
+    <!-- Col 2: Reader & Comic Details -->
+    <div class="cat-panel">
+      <div class="cat-header">
+        <h3>详情页与阅读器</h3>
+        <span>12 个核心图标</span>
+      </div>
+      <div class="icon-grid">
+        <div class="icon-cell hl"><span class="msr filled">play_arrow</span><span class="zh">开始阅读</span><span class="sym">play_arrow</span></div>
+        <div class="icon-cell hl"><span class="msr filled">bookmark</span><span class="zh">已收藏</span><span class="sym">bookmark</span></div>
+        <div class="icon-cell"><span class="msr">toc</span><span class="zh">章节目录</span><span class="sym">toc</span></div>
+        <div class="icon-cell"><span class="msr">menu_book</span><span class="zh">阅读模式</span><span class="sym">menu_book</span></div>
+        <div class="icon-cell"><span class="msr">brightness_6</span><span class="zh">亮度调节</span><span class="sym">brightness_6</span></div>
+        <div class="icon-cell"><span class="msr">screen_rotation</span><span class="zh">屏幕方向</span><span class="sym">screen_rotation</span></div>
+        <div class="icon-cell"><span class="msr">auto_mode</span><span class="zh">自动翻页</span><span class="sym">auto_mode</span></div>
+        <div class="icon-cell"><span class="msr">fullscreen</span><span class="zh">全屏沉浸</span><span class="sym">fullscreen</span></div>
+        <div class="icon-cell"><span class="msr">create_new_folder</span><span class="zh">新建夹</span><span class="sym">create_new_folder</span></div>
+        <div class="icon-cell"><span class="msr">checklist</span><span class="zh">批量多选</span><span class="sym">checklist</span></div>
+        <div class="icon-cell"><span class="msr">comment</span><span class="zh">评论区</span><span class="sym">comment</span></div>
+        <div class="icon-cell"><span class="msr">tag</span><span class="zh">标签</span><span class="sym">tag</span></div>
+      </div>
+    </div>
+
+    <!-- Col 3: Settings & Subpages -->
+    <div class="cat-panel">
+      <div class="cat-header">
+        <h3>设置页与子页入口</h3>
+        <span>12 个分类图标</span>
+      </div>
+      <div class="icon-grid">
+        <div class="icon-cell"><span class="msr">palette</span><span class="zh">外观主题</span><span class="sym">palette</span></div>
+        <div class="icon-cell"><span class="msr">auto_stories</span><span class="zh">阅读设置</span><span class="sym">auto_stories</span></div>
+        <div class="icon-cell"><span class="msr">explore</span><span class="zh">探索发现</span><span class="sym">explore</span></div>
+        <div class="icon-cell"><span class="msr">language</span><span class="zh">漫画源</span><span class="sym">language</span></div>
+        <div class="icon-cell"><span class="msr">autorenew</span><span class="zh">追更检查</span><span class="sym">autorenew</span></div>
+        <div class="icon-cell"><span class="msr">folder_open</span><span class="zh">本地漫画</span><span class="sym">folder_open</span></div>
+        <div class="icon-cell"><span class="msr">photo_library</span><span class="zh">图片收藏</span><span class="sym">photo_library</span></div>
+        <div class="icon-cell"><span class="msr">folder_zip</span><span class="zh">存储缓存</span><span class="sym">folder_zip</span></div>
+        <div class="icon-cell"><span class="msr">cloud_sync</span><span class="zh">WebDAV</span><span class="sym">cloud_sync</span></div>
+        <div class="icon-cell"><span class="msr">lan</span><span class="zh">网络代理</span><span class="sym">lan</span></div>
+        <div class="icon-cell"><span class="msr">shield</span><span class="zh">隐私安全</span><span class="sym">shield</span></div>
+        <div class="icon-cell"><span class="msr">info</span><span class="zh">关于应用</span><span class="sym">info</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <span>注：Flutter 侧使用 material_symbols_icons 的 Symbols.*_rounded，通过 fill / weight / opticalSize 控制未选与选中态无缝切换</span>
+    <span>KongComic UI Upgrade · Stage 4 Icon Preview</span>
+  </div>
+
+</body>
+</html>

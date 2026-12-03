@@ -282,7 +282,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final bool grayscale = isDark && amoled;
     final Color bg = isDark
         ? (amoled ? kcAmoledBackground : kcDarkBackground)
-        : Colors.white;
+        : const Color(0xFFF3F5F8);
 
     final ColorScheme scheme;
     if (grayscale) {
@@ -418,17 +418,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // 「出错了」在视觉上明确退到「强调 / 已收藏」之后，不会被当成强调色。
         error: const Color(0xFF8C1D18),
         onError: Colors.white,
-        // 表面层全部中性化：品牌红只做「强调」，不把卡片、弹窗、勾选行的底
-        // 染成粉色。种子派生出的中性色带红相（弹窗看起来像一块浅粉），
-        // 在城市白底上既不干净，也和「克制用色」的设计语汇相反。
-        surface: Colors.white,
+        // 表面层全部「去粉化」为 Clash 同款纯正中性冷灰阶：
+        // 画布 #F3F5F8 + 卡片 #FFFFFF，顶栏与页面底色拉通，胶囊/容器走冷灰阶，
+        // 品牌红只做强调，不再把任何中性容器染成暖粉。
+        surface: kcLightCanvas,
         surfaceContainerLowest: Colors.white,
-        surfaceContainerLow: const Color(0xFFF7F7F8),
-        surfaceContainer: const Color(0xFFF2F2F4),
-        surfaceContainerHigh: const Color(0xFFEDEDEF),
-        surfaceContainerHighest: const Color(0xFFE6E6E9),
-        outline: const Color(0xFFC9C9CE),
-        outlineVariant: const Color(0xFFE4E4E7),
+        surfaceContainerLow: Colors.white,
+        surfaceContainer: kcLightContainer,
+        surfaceContainerHigh: kcLightContainerHigh,
+        surfaceContainerHighest: kcLightContainerHighest,
+        secondaryContainer: kcLightContainerHigh,
+        outline: kcLightOutline,
+        outlineVariant: kcLightOutlineVariant,
       );
     }
 
@@ -482,6 +483,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       // AppBar 标题统一跟随 kcAppbarTitle（20），与 Appbar/SliverAppbar 自绘标题
       // 同尺寸，并与根页主标题（kcTitleMain 20）齐平；只作用于原生 AppBar。
       appBarTheme: AppBarTheme(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           fontSize: kcAppbarTitle,
           height: 1.35,
@@ -530,10 +533,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       // 轻投影」，避免它们退回 M2 默认的浅色方角 + 重阴影，与源仓库卡片的扁平
       // 语言（surfaceContainerLow + outlineVariant 描边）脱节。
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
+        backgroundColor: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         elevation: 6,
-        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kcSurfaceRadius),
           side: BorderSide(
@@ -541,6 +546,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 ? Colors.white.withValues(alpha: 0.08)
                 : Colors.black.withValues(alpha: 0.06),
             width: 0.5,
+          ),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: isDark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(kcSurfaceRadius),
           ),
         ),
       ),
@@ -746,6 +762,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             'amoled' => ThemeMode.dark,
             _ => ThemeMode.system,
           },
+          themeAnimationDuration: const Duration(milliseconds: 200),
+          themeAnimationCurve: Curves.easeOutCubic,
           color: Colors.transparent,
           localizationsDelegates: [
             GlobalMaterialLocalizations.delegate,

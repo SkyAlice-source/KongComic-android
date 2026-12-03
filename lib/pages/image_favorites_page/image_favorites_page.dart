@@ -166,60 +166,119 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
     update();
   }
 
-  /// 内容区辅助行：左侧结果数，右侧「排序（弹窗内含筛选 tab）」与「多选」
-  /// 两枚动作常驻平铺。与收藏 / 历史的 [KcFilterChipRow] 第二行同一套排版；
-  /// 图片收藏没有筛选 chip，所以单独画这一行，而不是塞一条空的 chip 行进去。
+  /// 单行实心红/白胶囊时间筛选 + 右侧纯白排序胶囊（对照 home_subpages_4screens.png 03）。
   Widget _buildActionRow() {
     final cs = Theme.of(context).colorScheme;
-    final filterActive =
-        timeFilterSelect != TimeRange.all ||
-        numFilterSelect != numFilterList[0];
+    final ranges = [
+      (range: TimeRange.all, label: "All".tl),
+      (range: TimeRange.lastWeek, label: "Last Week".tl),
+      (range: TimeRange.lastMonth, label: "Last Month".tl),
+    ];
+
+    void pickTimeRange(TimeRange r) {
+      if (timeFilterSelect == r) return;
+      timeFilterSelect = r;
+      appdata.implicitData["image_favorites_time_filter"] = r.toString();
+      appdata.writeImplicitData();
+      updateImageFavorites();
+    }
+
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: kcSpaceLg,
-        vertical: kcSpaceXs,
-      ),
-      child: LayoutBuilder(
-        builder: (context, rowConstraints) => Row(
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: rowConstraints.maxWidth / 2,
-              ),
-              child: Text(
-                "Showing @c items".tlParams({'c': comics.length}),
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: kcCaption,
-                  color: cs.onSurfaceVariant,
-                ),
+      padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceMd),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < ranges.length; i++) ...[
+                    if (i > 0) const SizedBox(width: kcSpaceSm),
+                    (() {
+                      final r = ranges[i];
+                      final selected = timeFilterSelect == r.range;
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(kcPillRadius),
+                          boxShadow: selected ? null : kcClashChipShadow(context),
+                        ),
+                        child: Material(
+                          // 方案 B：时间筛选选中态采用墨黑反色，不与漫画画面色彩争抢。
+                          color: selected
+                              ? cs.onSurface
+                              : cs.surfaceContainerLow,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => pickTimeRange(r.range),
+                            child: Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kcSpaceMd + 2,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                r.range == TimeRange.all
+                                    ? "${r.label} ${comics.length}"
+                                    : r.label,
+                                style: TextStyle(
+                                  fontSize: kcCaption,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: selected
+                                      ? cs.surface
+                                      : cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    })(),
+                  ],
+                ],
               ),
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: LayoutBuilder(
-                  builder: (ctx, actionConstraints) => KcActionOverflowBar(
-                    actions: [
-                      KcToolbarAction(
-                        icon: HugeIcons.strokeRoundedSortDescending,
-                        label: "Sort".tl,
-                        color: filterActive ? kcBrandAdaptive(context) : null,
-                        onTap: sort,
+          ),
+          const SizedBox(width: kcSpaceSm),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(kcPillRadius),
+              boxShadow: kcClashChipShadow(context),
+            ),
+            child: Material(
+              color: cs.surfaceContainerLow,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: sort,
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "Sort".tl,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
-                      KcToolbarAction(
-                        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
-                        label: "Multi-Select".tl,
-                        onTap: () => setState(() => multiSelectMode = true),
-                      ),
+                      const SizedBox(width: 2),
+                      KcIcon(Symbols.keyboard_arrow_down_rounded, size: 13, color: cs.onSurfaceVariant),
                     ],
-                    maxWidth: actionConstraints.maxWidth,
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -230,17 +289,17 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
     // [ToolsPill] 外壳；删除也从 ⋮ 里放出来，位置够就别藏。
     List<Widget> selectActions = [
       ToolsPillButton(
-        icon: HugeIcons.strokeRoundedCheckmarkCircle01,
+        icon: Symbols.check_circle_rounded,
         tooltip: "Select All".tl,
         onPressed: selectAll,
       ),
       ToolsPillButton(
-        icon: HugeIcons.strokeRoundedCancel01,
+        icon: Symbols.close_rounded,
         tooltip: "Deselect".tl,
         onPressed: deSelect,
       ),
       ToolsPillButton(
-        icon: HugeIcons.strokeRoundedDelete01,
+        icon: Symbols.delete_rounded,
         tooltip: "Delete".tl,
         color: Theme.of(context).colorScheme.error,
         onPressed: () {
@@ -262,15 +321,18 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
           SliverAppbar(
             title: Text("Image Favorites".tl),
             actions: [
-              // 与收藏总览 / 文件夹内页 / 历史页一致：右上角只留一枚裸搜索，
-              // 去掉 ToolsPill 的圆角外壳与发丝描边；数据源仍是图片收藏。
               ToolsPillButton(
-                icon: HugeIcons.strokeRoundedSearch02,
+                icon: Symbols.search_rounded,
                 tooltip: "Search".tl,
                 onPressed: () => showQuickSearch(
                   context,
                   scope: QuickSearchScope.imageFavorites,
                 ),
+              ),
+              ToolsPillButton(
+                icon: Symbols.checklist_rounded,
+                tooltip: "Multi-Select".tl,
+                onPressed: () => setState(() => multiSelectMode = true),
               ),
             ],
           ),
@@ -283,7 +345,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
             leading: Tooltip(
               message: "Cancel".tl,
               child: IconButton(
-                icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 18),
+                icon: KcIcon(Symbols.close_rounded, size: 18),
                 onPressed: () {
                   setState(() {
                     multiSelectMode = false;
