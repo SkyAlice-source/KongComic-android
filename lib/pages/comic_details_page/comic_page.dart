@@ -1444,22 +1444,42 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
           // 标题栏不再借用 Appbar：Appbar 的栏高是 `56 + context.padding.top`
           // 并且还 paddingTop(context.padding.top)，在悬浮卡片上会凭空多出一段
           // 状态栏高度的空白、把标题往下推。这里用与 ContentDialog 完全一致的
-          // 轻量标题栏（标题 + 右侧留白），零系统留白。
+          // 轻量标题栏，零系统留白。
           //
-          // 标题栏不放 × 了：面板可以点空白处关，底部还有明确的「取消」按钮，
-          // 三个出口重复。标题左缘与下方计数条 / 列表统一缩进到 kcSpaceLg。
+          // 取消放在标题栏右侧（模态面板的惯例位置），不再用 ×：× 是纯图标、
+          // 语义不明确，文字「取消」一眼就是出口。底部只留两个动作，小屏上也
+          // 不会把「下载全部 (N)」挤成省略号。
           Padding(
-            padding: const EdgeInsets.fromLTRB(kcSpaceLg, 12, kcSpaceLg, 0),
-            child: Text(
-              "Download".tl,
-              style: TextStyle(
-                fontSize: kcTitleLarge,
-                fontWeight: FontWeight.w700,
-                color: context.colorScheme.onSurface,
-                height: 1.3,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            padding: const EdgeInsets.fromLTRB(kcSpaceLg, 6, kcSpaceSm, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    "Download".tl,
+                    style: TextStyle(
+                      fontSize: kcTitleLarge,
+                      fontWeight: FontWeight.w700,
+                      color: context.colorScheme.onSurface,
+                      height: 1.3,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Button.text(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
+                  onPressed: () => context.pop(),
+                  child: Text(
+                    "Cancel".tl,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -1548,24 +1568,7 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
             ),
             child: Row(
               children: [
-                // 标题栏的 × 撤掉后，底部补一个「取消」：既保留明确退出口，
-                // 也符合「取消在左、确认在右」的弹窗惯例。返回 null，
-                // 调用方（comic_details_page/actions.dart）直接 return，
-                // 不会建出 0 章节的空任务。
-                Button.text(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
-                  onPressed: () => context.pop(),
-                  child: Text(
-                    "Cancel".tl,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: kcBody,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: kcSpaceXs),
+                // 取消已经在标题栏右上，底部只留两个下载动作（小屏更宽松）。
                 Expanded(
                   child: Button.normal(
                     height: 44,
