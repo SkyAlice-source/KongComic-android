@@ -9,6 +9,7 @@ import 'package:kong_comic/foundation/favorites.dart';
 import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/foundation/image_provider/cached_image.dart';
 import 'package:kong_comic/foundation/image_provider/image_favorites_provider.dart';
+import 'package:kong_comic/foundation/image_provider/local_comic_image.dart';
 import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/pages/comic_details_page/comic_page.dart';
 import 'package:kong_comic/pages/search_page.dart';
@@ -290,7 +291,9 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
           sourceKey: c.comicType.comicSource?.key ?? "local",
           comicType: c.comicType,
           cover: c.cover,
-          image: c.cover.isEmpty ? null : FileImage(c.coverFile),
+          // 走 provider 而不是 FileImage：SAF 目录（android:// / content://）
+          // 用 dart:io 的 File 打不开，速搜里的本地封面会裂。
+          image: c.cover.isEmpty ? null : LocalComicImageProvider(c),
           title: c.title,
           meta: [c.directory, date].where((e) => e.isNotEmpty).join(' · '),
           hay: [

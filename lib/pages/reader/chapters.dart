@@ -174,20 +174,21 @@ class _ChaptersViewState extends State<_ChaptersView> {
             ),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: _searching ? "Close Search".tl : "Back".tl,
-                  icon: KcIcon(
-                    _searching
-                        ? Symbols.chevron_left_rounded
-                        : Symbols.close_rounded,
-                    size: 20,
-                    color: cs.onSurface,
+                // 面板是居中弹窗：点空白处 / 系统返回键都能关，标题栏再摆一个
+                // × 属于重复入口（和阅读设置、收藏文件夹卡统一去 ×）。只有进
+                // 搜索态时这里才出现「‹ 退出搜索」—— 那是返回上一级语义，
+                // 没它就退不出搜索，必须留。
+                if (_searching)
+                  IconButton(
+                    tooltip: "Close Search".tl,
+                    icon: KcIcon(
+                      Symbols.chevron_left_rounded,
+                      size: 20,
+                      color: cs.onSurface,
+                    ),
+                    onPressed: _exitSearch,
                   ),
-                  onPressed: _searching
-                      ? _exitSearch
-                      : () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: kcSpaceXs),
+                SizedBox(width: _searching ? kcSpaceXs : kcSpaceLg),
                 Expanded(
                   child: _searching
                       ? TextField(
@@ -449,26 +450,24 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
             ),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: _searching ? "Close Search".tl : "Back".tl,
-                  icon: KcIcon(
-                    _searching
-                        ? Symbols.chevron_left_rounded
-                        : Symbols.close_rounded,
-                    size: 20,
-                    color: cs.onSurface,
+                // 同上：非搜索态不摆 ×，点空白 / 返回键即可关闭。
+                if (_searching)
+                  IconButton(
+                    tooltip: "Close Search".tl,
+                    icon: KcIcon(
+                      Symbols.chevron_left_rounded,
+                      size: 20,
+                      color: cs.onSurface,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _query = '';
+                        _searching = false;
+                      });
+                    },
                   ),
-                  onPressed: _searching
-                      ? () {
-                          _searchController.clear();
-                          setState(() {
-                            _query = '';
-                            _searching = false;
-                          });
-                        }
-                      : () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: kcSpaceXs),
+                SizedBox(width: _searching ? kcSpaceXs : kcSpaceLg),
                 Expanded(
                   child: _searching
                       ? TextField(

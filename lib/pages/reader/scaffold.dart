@@ -794,6 +794,76 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     });
   }
 
+  /// 双页模式的翻页方向切换行：右→左（日漫）/ 左→右（国漫美漫）。
+  ///
+  /// 双页 = 「翻页模式 + 每屏 2 张」的组合：方向由底层 galleryRightToLeft /
+  /// galleryLeftToRight 决定（见 images.dart buildPageImages 的 reverse 分支），
+  /// 这里只把方向做成入口。记住上次选择（readerDualDirection），双页卡片
+  /// 下次直接用记住的方向进入。
+  Widget _buildDualDirectionRow(
+    BuildContext ctx,
+    ReaderMode currentMode,
+    void Function(String modeKey, {int? pics}) pickMode,
+  ) {
+    final cs = Theme.of(ctx).colorScheme;
+
+    Widget pill(String label, bool active, VoidCallback onTap) {
+      return Expanded(
+        child: Material(
+          color: active
+              ? kcAccentColor(ctx).withValues(alpha: 0.24)
+              : cs.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(kcRadius16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+              child: Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: kcBody,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: active ? cs.onSurface : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    void choose(String modeKey, String direction) {
+      appdata.settings['readerDualDirection'] = direction;
+      appdata.saveData();
+      pickMode(modeKey, pics: 2);
+    }
+
+    return Row(
+      children: [
+        KcIcon(
+          Symbols.swap_horiz_rounded,
+          size: 18,
+          color: cs.onSurfaceVariant,
+        ),
+        const SizedBox(width: kcSpaceSm),
+        pill(
+          "R → L".tl,
+          currentMode == ReaderMode.galleryRightToLeft,
+          () => choose('galleryRightToLeft', 'rtl'),
+        ),
+        const SizedBox(width: kcSpaceSm),
+        pill(
+          "L → R".tl,
+          currentMode == ReaderMode.galleryLeftToRight,
+          () => choose('galleryLeftToRight', 'ltr'),
+        ),
+      ],
+    );
+  }
+
   /// 专属暗色「显示」底部面板：纯黑阅读画布开关 + 阅读模式 4 卡片一键切换。
   void _openDisplaySheet() {
     final reader = context.reader;
@@ -815,8 +885,12 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               ) as num?)
               ?.toInt() ??
               1;
+          // 双页 = 翻页模式 + 每屏 2 张。左右两个方向都算双页：日漫惯用
+          // 右→左，国漫/美漫用左→右（方向由底层 pager 决定，见 buildPageImages）。
           final isDual =
-              currentMode == ReaderMode.galleryRightToLeft && pics >= 2;
+              (currentMode == ReaderMode.galleryRightToLeft ||
+                  currentMode == ReaderMode.galleryLeftToRight) &&
+              pics >= 2;
 
           void writeScoped(String key, dynamic val) {
             if (appdata.settings.isComicSpecificSettingsEnabled(
@@ -949,7 +1023,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                     modeCard(
                       label: "L → R".tl,
                       icon: Symbols.chevron_right_rounded,
-                      active: currentMode == ReaderMode.galleryLeftToRight,
+                      active:
+                          currentMode == ReaderMode.galleryLeftToRight &&
+                          !isDual,
                       onTap: () =>
                           pickMode('galleryLeftToRight', pics: 1),
                     ),
@@ -966,11 +1042,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                       label: "Dual".tl,
                       icon: Symbols.menu_book_rounded,
                       active: isDual,
-                      onTap: () =>
-                          pickMode('galleryRightToLeft', pics: 2),
+                      onTap: () => pickMode(
+                        appdata.settings['readerDualDirection'] == 'ltr'
+                            ? 'galleryLeftToRight'
+                            : 'galleryRightToLeft',
+                        pics: 2,
+                      ),
                     ),
                   ],
                 ),
+                if (isDual) ...[
+                  const SizedBox(height: kcSpaceSm),
+                  _buildDualDirectionRow(ctx, currentMode, pickMode),
+                ],
                 const SizedBox(height: kcSpaceMd),
                 Material(
                   color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
@@ -1937,8 +2021,12 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               ) as num?)
               ?.toInt() ??
               1;
+          // 双页 = 翻页模式 + 每屏 2 张。左右两个方向都算双页：日漫惯用
+          // 右→左，国漫/美漫用左→右（方向由底层 pager 决定，见 buildPageImages）。
           final isDual =
-              currentMode == ReaderMode.galleryRightToLeft && pics >= 2;
+              (currentMode == ReaderMode.galleryRightToLeft ||
+                  currentMode == ReaderMode.galleryLeftToRight) &&
+              pics >= 2;
 
           void writeScoped(String key, dynamic val) {
             if (appdata.settings.isComicSpecificSettingsEnabled(
@@ -2070,7 +2158,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                     modeCard(
                       label: "L → R".tl,
                       icon: Symbols.chevron_right_rounded,
-                      active: currentMode == ReaderMode.galleryLeftToRight,
+                      active:
+                          currentMode == ReaderMode.galleryLeftToRight &&
+                          !isDual,
                       onTap: () => pickMode('galleryLeftToRight', pics: 1),
                     ),
                     modeCard(
@@ -2083,10 +2173,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                       label: "Dual".tl,
                       icon: Symbols.menu_book_rounded,
                       active: isDual,
-                      onTap: () => pickMode('galleryRightToLeft', pics: 2),
+                      onTap: () => pickMode(
+                        appdata.settings['readerDualDirection'] == 'ltr'
+                            ? 'galleryLeftToRight'
+                            : 'galleryRightToLeft',
+                        pics: 2,
+                      ),
                     ),
                   ],
                 ),
+                if (isDual) ...[
+                  const SizedBox(height: kcSpaceSm),
+                  _buildDualDirectionRow(ctx, currentMode, pickMode),
+                ],
                 const SizedBox(height: kcSpaceLg),
                 Row(
                   children: [
@@ -2189,11 +2288,16 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
   }
 
   void _openFullReaderSettings() {
+    // 头部底色跟面板明暗走：浅色面板配白顶栏（与白色卡身同色无缝），
+    // 深色面板才用深炭色。之前写死 kcReaderHudBg，浅色模式下就是白卡身上
+    // 顶一条黑带，标题还压不住（真机反馈）。
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     _showReaderSheet(
       (_) => ReaderSettings(
         comicId: context.reader.cid,
         comicSource: context.reader.type.sourceKey,
-        appbarColor: kcReaderHudBg,
+        appbarColor: isDark ? kcReaderHudBg : Colors.white,
+        showClose: false,
         onChanged: (key) {
           if (key == "readerMode") {
             context.reader.mode = ReaderMode.fromKey(

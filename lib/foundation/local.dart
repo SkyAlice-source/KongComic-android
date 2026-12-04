@@ -181,6 +181,33 @@ class LocalComic with HistoryMixin implements Comic {
       ? directory
       : FilePath.join(LocalManager().path, directory);
 
+  /// 目录是否落在 SAF 树里（导入 / 下载到外部目录的漫画都会是这种，
+  /// 形如 `android://primary:Comics/xxx` 或 `content://...`）。
+  ///
+  /// dart:io 的 [File] / [Directory] 打不开这类路径 —— `exists()` 直接
+  /// 返回 false，`readAsBytes()` 抛 FileSystemException。封面裂图、本地
+  /// 页显示「漫画不存在」都是踩在这里。
+  bool get isSafDirectory =>
+      directory.startsWith("android://") || directory.startsWith("content://");
+
+  /// 封面的可读句柄：SAF 目录换成平台 File（[AndroidFile] 继承 [File]，
+  /// 调用方不用区分），普通目录仍走 dart:io。
+  File get coverFileHandle {
+    final path = FilePath.join(baseDir, cover);
+    if (isSafDirectory) {
+      return AndroidFile.fromPathSync(path) ?? File(path);
+    }
+    return File(path);
+  }
+
+  /// 目录句柄，同上：SAF 目录换成 [AndroidDirectory]。
+  Directory get directoryHandle {
+    if (isSafDirectory) {
+      return AndroidDirectory.fromPathSync(baseDir) ?? Directory(baseDir);
+    }
+    return Directory(baseDir);
+  }
+
   @override
   String get description => "";
 

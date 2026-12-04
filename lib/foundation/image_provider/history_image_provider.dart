@@ -6,6 +6,7 @@ import 'package:kong_comic/network/images.dart';
 import '../history.dart';
 import 'base_image_provider.dart';
 import 'history_image_provider.dart' as image_provider;
+import 'local_comic_image.dart';
 
 class HistoryImageProvider
     extends BaseImageProvider<image_provider.HistoryImageProvider> {
@@ -22,7 +23,13 @@ class HistoryImageProvider
     if (!url.contains('/')) {
       var localComic = LocalManager().find(history.id, history.type);
       if (localComic != null) {
-        return localComic.coverFile.readAsBytes();
+        // 本地漫画的封面不能自己 readAsBytes：`coverFile` 是 dart:io 的
+        // File，而导入的本地漫画普遍落在 SAF 树里（`android://primary:...`），
+        // dart:io 打不开这种路径 —— 历史页那条记录的封面就永远是裂图。
+        // 交给 LocalComicImageProvider：它的兜底链是「cover 文件 → 目录首图
+        // → App 级 covers 缓存」，SAF 和普通路径都能读，和本地漫画列表页
+        // 用的是同一条路径，封面不会再出现两边不一致。
+        return LocalComicImageProvider(localComic).load(chunkEvents, checkStop);
       }
       var comicSource =
           history.type.comicSource ?? (throw "Comic source not found.");

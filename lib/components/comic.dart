@@ -149,7 +149,9 @@ ImageProvider? _findImageProvider(Comic comic) {
     if (localComic == null) {
       return null;
     }
-    image = FileImage(localComic.coverFile);
+    // 走 provider 而不是 FileImage：SAF 目录（android:// / content://）
+    // 用 dart:io 的 File 打不开，封面会裂。
+    image = LocalComicImageProvider(localComic);
   } else {
     image = CachedImageProvider(
       comic.cover,

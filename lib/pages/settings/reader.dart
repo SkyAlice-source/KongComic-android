@@ -27,6 +27,7 @@ class ReaderSettings extends StatefulWidget {
     this.comicId,
     this.comicSource,
     this.appbarColor,
+    this.showClose = true,
     this.section = ReaderSettingsSection.all,
     this.initialTab = 0,
   });
@@ -34,6 +35,13 @@ class ReaderSettings extends StatefulWidget {
   final void Function(String key)? onChanged;
   final String? comicId;
   final String? comicSource;
+
+  /// 是否在头部显示关闭（X）按钮。
+  ///
+  /// 阅读器里的浮层对话框默认不显示：它本身是居中弹窗，点空白处即可关闭，
+  /// 头部只留标题更干净（真机反馈「那个 X 还需要吗」）。整页 / 设置页入口
+  /// 需要返回入口，保持默认 true。
+  final bool showClose;
 
   /// 只渲染哪一段；根页合并后默认走 [ReaderSettingsSection.tabbed]。
   final ReaderSettingsSection section;
@@ -359,17 +367,36 @@ class _ReaderSettingsState extends State<ReaderSettings> {
     return SmoothCustomScrollView(
       slivers: [
         SliverAppbar(
-          title: Text(widget._title.tl),
+          // 标题 / 关闭按钮必须显式跟主题取色：之前只传了底色，标题字色
+          // 靠 DefaultTextStyle 继承，结果明暗两套面板下都是同一种暗色 ——
+          // 浅色面板配黑顶栏时整行标题糊在黑底上（真机反馈「顶部这个颜色」）。
+          title: Text(
+            widget._title.tl,
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
           // 实心头（不用毛玻璃，避免把下面滚动内容糊进标题栏），
           // 底色默认跟随页面：设置页里与正文同色，不再出现一条浅灰色带；
           // 浮层面板里由调用方传入卡片同色。
           style: AppbarStyle.shadow,
           backgroundColor: widget.appbarColor,
-          leading: IconButton(
-            tooltip: "Close".tl,
-            icon: KcIcon(Symbols.close_rounded, size: 18),
-            onPressed: () => Navigator.maybePop(context),
-          ),
+          leading: widget.showClose
+              ? IconButton(
+                  tooltip: "Close".tl,
+                  icon: KcIcon(
+                    Symbols.close_rounded,
+                    size: 18,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
+                  onPressed: () => Navigator.maybePop(context),
+                )
+              // 覆盖 SliverAppbar 的默认返回箭头：浮层里没有"返回"语义。
+              : const SizedBox(),
         ),
         if (isTabbed)
           SliverToBoxAdapter(

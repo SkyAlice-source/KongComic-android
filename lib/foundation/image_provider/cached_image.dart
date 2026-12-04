@@ -135,7 +135,7 @@ class CachedImageProvider
           ComicType.fromKey(sourceKey!),
         );
         if (localComic != null) {
-          var file = localComic.coverFile;
+          var file = localComic.coverFileHandle;
           if (await file.exists()) {
             var data = await file.readAsBytes();
             if (data.isNotEmpty) {

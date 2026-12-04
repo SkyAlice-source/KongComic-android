@@ -606,7 +606,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       tags: comic!.tags.entries.expand((e) {
         return e.value.map((v) => "${e.key}:$v");
       }).toList(),
-      directory: Directory(path!).name,
+      // SAF 目录必须存完整 URI：LocalComic.baseDir 只在「路径含 /」时才
+      // 直接采用 directory 字段，存成 basename 会把封面指到 app 私有目录。
+      directory: _isSafPath(path!) ? path! : Directory(path!).name,
       chapters: comic!.chapters,
       cover: File(_cover!.split("file://").last).name,
       comicType: ComicType(source.key.hashCode),
@@ -983,7 +985,10 @@ class ArchiveDownloadTask extends DownloadTask {
   }
 
   String _findCover() {
-    var files = Directory(path!).listSync();
+    // 下载目录可能落在 SAF 树里（用户在设置里选了外部目录）：dart:io 的
+    // Directory 打不开 `android://` / `content://`，listSync() 直接抛，
+    // 于是 cover 恒为空 —— 本地页和历史页这条记录就永远没有封面。
+    var files = _dirHandle(path!).listSync();
     for (var f in files) {
       if (f.name.startsWith('cover')) {
         return f.name;
@@ -1005,7 +1010,9 @@ class ArchiveDownloadTask extends DownloadTask {
       tags: comic.tags.entries.expand((e) {
         return e.value.map((v) => "${e.key}:$v");
       }).toList(),
-      directory: Directory(path!).name,
+      // SAF 目录必须存完整 URI：LocalComic.baseDir 只在「路径含 /」时才
+      // 直接采用 directory 字段，存成 basename 会把封面指到 app 私有目录。
+      directory: _isSafPath(path!) ? path! : Directory(path!).name,
       chapters: null,
       cover: _findCover(),
       comicType: ComicType(source.key.hashCode),
@@ -1015,32 +1022,62 @@ class ArchiveDownloadTask extends DownloadTask {
   }
 }
 
+/// 路径是否指向 SAF 树（用户把下载目录设在外部目录时就是这种）。
+bool _isSafPath(String path) =>
+    path.startsWith("android://") || path.startsWith("content://");
+
+/// SAF 路径换成平台 Directory（[AndroidDirectory] implements [Directory]），
+/// 普通路径仍走 dart:io —— dart:io 打不开 SAF 树。
+Directory _dirHandle(String path) => _isSafPath(path)
+    ? (AndroidDirectory.fromPathSync(path) ?? Directory(path))
+    : Directory(path);
+
 /// Build a CBZ (zip) archive in memory from a directory's contents.
 ///
 /// Replaces `ZipFile.compressFolderAsync` which is backed by `dart:io` and
 /// cannot write to SAF tree URIs (e.g. `android://primary:Download/...`).
-/// `archive` is pure Dart, so we can stream bytes in memory and then hand
-/// the result to `AndroidFile.writeAsBytesSync` which knows how to write
-/// into a SAF tree.
+///
+/// 三处关键取舍（真机反馈「打包时整个 App 卡死，进度条停在 100% 点不动」）：
+/// 1. **不压缩**：CBZ 里全是 jpg / png / webp，本身就是压缩流，再 deflate
+///    一遍体积几乎不变，耗时却是 STORE 模式的十倍以上。全部用
+///    [ArchiveFile.noCompress] 原样存。
+/// 2. **编码进后台 isolate**：`ZipEncoder` 是纯同步 CPU 计算。以前跑在 UI
+///    isolate 上，一章几十 MB 的图能把界面冻住十几秒，连「打包中」这行字
+///    都刷不出来。
+/// 3. **写盘异步**：普通路径改用 `File.writeAsBytes`，`writeAsBytesSync`
+///    同步写几十 MB 同样卡主线程。
+///
+/// 不走 `zip_flutter` 的 `compressFolderAsync`：它虽然原生多线程，但只能写
+/// `dart:io` 路径，写不进 SAF 树。
 Future<Uint8List> _buildCbzFromDir(Directory dir) async {
+  // 后台 isolate 只接收字符串路径，不传 Directory 对象（SAF 目录在下载阶段
+  // 已经映射成普通缓存目录，这里拿到的都是真实文件路径）。
+  final root = dir.path;
+  return Isolate.run(() => _encodeDirToCbz(root));
+}
+
+/// 在后台 isolate 内执行：递归读目录 → STORE 打包 → 返回 zip 字节。
+///
+/// 条目顺序沿用文件系统遍历顺序（即下载时的写入顺序）。**不要按字典序
+/// 排序**：`1.jpg` 会排到 `10.jpg` 后面，阅读器里的页序就乱了。
+Uint8List _encodeDirToCbz(String root) {
   final archive = Archive();
 
-  Future<void> addEntries(Directory d, String prefix) async {
-    await for (final entity in d.list(recursive: false, followLinks: false)) {
+  void addEntries(Directory d, String prefix) {
+    for (final entity in d.listSync(followLinks: false)) {
       final name = p.basename(entity.path);
       final entryPath = prefix.isEmpty ? name : '$prefix/$name';
       if (entity is File) {
-        final bytes = await entity.readAsBytes();
-        archive.addFile(ArchiveFile(entryPath, bytes.length, bytes));
+        final bytes = entity.readAsBytesSync();
+        archive.addFile(ArchiveFile.noCompress(entryPath, bytes.length, bytes));
       } else if (entity is Directory) {
-        await addEntries(entity, entryPath);
+        addEntries(entity, entryPath);
       }
     }
   }
 
-  await addEntries(dir, '');
-  final encoded = ZipEncoder().encode(archive);
-  return Uint8List.fromList(encoded);
+  addEntries(Directory(root), '');
+  return ZipEncoder().encodeBytes(archive);
 }
 
 /// Write a CBZ byte buffer to [cbzPath], routing through AndroidFile so SAF
@@ -1057,8 +1094,11 @@ Future<void> _writeCbzBytes(String cbzPath, Uint8List bytes) async {
       parent?.createSync(recursive: true);
       safFile = AndroidFile.fromPathSync(cbzPath);
     }
+    // SAF 写入只能走平台通道、没法丢进 isolate。写之前先让出一帧，
+    // 保证「打包中」那行状态能先渲染出来，用户不会看到界面凭空僵住。
+    await Future.delayed(Duration.zero);
     safFile?.writeAsBytesSync(bytes);
   } else {
-    File(cbzPath).writeAsBytesSync(bytes, flush: true);
+    await File(cbzPath).writeAsBytes(bytes, flush: true);
   }
 }

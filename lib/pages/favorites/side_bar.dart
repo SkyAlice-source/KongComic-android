@@ -68,13 +68,10 @@ class _FolderSelectorDialog extends StatelessWidget {
                           _buildNetworkMenu(context),
                         ],
                       ),
-                      IconButton(
-                        icon: KcIcon(Symbols.close_rounded, size: 18),
-                        color: scheme.onSurfaceVariant,
-                        tooltip: 'Close'.tl,
-                        onPressed: context.pop,
-                      ),
-                      const SizedBox(width: kcSpaceXs),
+                      // 居中卡片：点卡片外空白即关（barrierDismissible: true），
+                      // 选中文件夹后也会自动关。标题栏不再放 ×，与章节面板、
+                      // 阅读设置等弹窗统一。
+                      const SizedBox(width: kcSpaceLg),
                     ],
                   ),
                 ),

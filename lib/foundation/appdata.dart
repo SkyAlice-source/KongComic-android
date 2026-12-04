@@ -336,6 +336,7 @@ class Settings with ChangeNotifier {
     'homeBannerFolders': <String>[], // empty = all folders
     'homeStyle': 'bento', // bento(Clash 仪表盘), classic(原版主页)
     'readerAlwaysDark': false, // 开启后阅读器整体（画布/上下栏/弹层面板）强制深色，不受 App 浅色主题影响
+    'readerDualDirection': 'rtl', // 双页翻页方向：rtl=右→左（日漫）/ ltr=左→右（国漫美漫）
     'exitConfirm': true, // 根页面侧滑/系统返回时确认退出（仅 Android 生效）
     'autoBackupEnabled': false, // 自动备份总开关
     'autoBackupInterval': 7, // 自动备份间隔（天），默认 7 天
