@@ -128,6 +128,13 @@ class _ReaderState extends State<Reader>
     setState(() {});
   }
 
+  /// 「用户正在拖动阅读内容」回调：images.dart 的滚动通知处理器在源头
+  /// return true 消费掉了所有 ScrollNotification，脚手架层的监听器收不到，
+  /// 所以只能由它在源头触发。脚手架注册此回调，在拖动时收起悬浮工具栏
+  /// （底栏开着会一直压住漫画内容，真机反馈「还是挡住」）。注册/注销
+  /// 生命周期归 _ReaderScaffoldState。
+  VoidCallback? onUserScrollCollapseToolbar;
+
   /// 读取「当前这本书实际生效」的阅读设置：单本覆盖 → 本设备覆盖 → 全局。
   ///
   /// 阅读设置页在开启「为单本漫画单独设置 / 本设备设置」时写的是作用域值
@@ -414,21 +421,33 @@ class _ReaderState extends State<Reader>
         ),
       ],
     );
-    if (forceDark) {
-      final baseTheme = Theme.of(context);
-      content = ColoredBox(
-        color: kcAmoledBackground,
-        child: Theme(
-          data: baseTheme.copyWith(
-            scaffoldBackgroundColor: kcAmoledBackground,
-            colorScheme: baseTheme.colorScheme.copyWith(
-              surface: kcAmoledBackground,
-            ),
-          ),
-          child: content,
-        ),
-      );
-    }
+    // 结构必须无条件一致（ColoredBox + Theme 恒在，只按 forceDark 换色）：
+    // 之前 forceDark 分支会增删一整层包装，开关一翻整个阅读器子树（含
+    // _ReaderScaffoldState、工具栏开合状态）被整体重挂载 —— 真机实测一切
+    // 开关 mounted 就变 false，弹层面板的「切换后重开」回调直接失效。
+    final baseTheme = Theme.of(context);
+    content = ColoredBox(
+      color: forceDark ? kcAmoledBackground : Colors.transparent,
+      child: Theme(
+        data: forceDark
+            ? baseTheme.copyWith(
+                scaffoldBackgroundColor: kcAmoledBackground,
+                colorScheme: baseTheme.colorScheme.copyWith(
+                  // 关键：brightness 与前景色必须一起翻转。阅读器上下栏 / 弹层按
+                  // Theme.of(context).brightness 选深浅分支，画布里的章节尾页 / 提示
+                  // 文案则直接读 onSurface / onSurfaceVariant —— 若不一起翻，浅色
+                  // App 开「始终深色」时纯黑画布上会落出深灰字，几乎看不见。
+                  brightness: Brightness.dark,
+                  surface: kcAmoledBackground,
+                  onSurface: kcDarkForeground,
+                  onSurfaceVariant: kcDarkForeground.withValues(alpha: 0.72),
+                  outlineVariant: Colors.white.withValues(alpha: 0.14),
+                ),
+              )
+            : baseTheme,
+        child: content,
+      ),
+    );
     return KeyboardListener(
       focusNode: focusNode,
       autofocus: true,

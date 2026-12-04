@@ -260,7 +260,7 @@ class NaviPaneState extends State<NaviPane>
 
   static const _kFoldedSideBarWidth = 72.0;
 
-  static const _kSideBarWidth = 224.0;
+  static const _kSideBarWidth = 156.0;
 
   /// 栏体高度：值来自 [kcRootTopBarHeight]，自绘顶栏的根 tab 共用同一个
   /// 令牌，保证切换 tab 时标题不上下跳。
@@ -674,65 +674,63 @@ class NaviPaneState extends State<NaviPane>
 
   Widget buildLeft() {
     final value = controller.value;
-    const paddingHorizontal = 12.0;
+    final cs = Theme.of(context).colorScheme;
+    final expanded = value == 3;
+    final topInset = MediaQuery.of(context).padding.top;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final totalWidth =
+        _kFoldedSideBarWidth +
+        (_kSideBarWidth - _kFoldedSideBarWidth) * ((value - 2).clamp(0, 1));
     return Material(
-      child: Container(
-        width:
-            _kFoldedSideBarWidth +
-            (_kSideBarWidth - _kFoldedSideBarWidth) * ((value - 2).clamp(0, 1)),
+      color: kcTonalCanvas(context),
+      child: SizedBox(
+        width: totalWidth,
         height: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: paddingHorizontal),
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              width: 1.0,
-            ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            kcSpaceSm,
+            topInset + kcSpaceSm,
+            kcSpaceXs,
+            bottomInset + kcSpaceSm,
           ),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            SizedBox(height: MediaQuery.of(context).padding.top),
-            // 侧栏内容的总高度并不固定：main_page 会按当前页额外注入一个动作
-            // （发现/历史的「切换列表/网格视图」，见 _showLayoutToggle），于是
-            // 动作区在 2 项和 3 项之间浮动，每项 46dp。
-            // 横屏手机的高度只有 ~400dp：891x411dp 的折叠侧栏遇到 3 个动作时
-            // 5 个入口 + 3 个动作 + 上下留白共需 ~432dp，实测抛
-            // 「RenderFlex overflowed by 17 pixels on the bottom」。
-            //
-            // 这里把入口区改成可滚动、动作区固定在底部：空间足够时 Expanded
-            // 占据剩余空间、把动作压到底，观感与原 Spacer 完全一致；空间不够时
-            // 入口区可上下滚动，而不是把整个 Column 顶破。
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List<Widget>.generate(
-                    widget.paneItems.length,
-                    (index) => _SideNaviWidget(
-                      enabled: currentPage == index,
-                      entry: widget.paneItems[index],
-                      showTitle: value == 3,
-                      onTap: () {
-                        updatePage(index);
-                      },
-                      key: ValueKey(index),
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(kcRadius20),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.45),
+                  width: kcHairline,
+                ),
+                boxShadow: kcClashCardShadow(context),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceSm,
+                  vertical: kcSpaceSm,
+                ),
+                // 左侧浮岛只承载 5 个核心导航，全局动作（切换视图 / 搜索 / 设置）
+                // 统一收归右上角顶栏，纵高仅 ~248dp，任何横屏尺寸都一屏完整展示。
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List<Widget>.generate(
+                      widget.paneItems.length,
+                      (index) => _SideNaviWidget(
+                        enabled: currentPage == index,
+                        entry: widget.paneItems[index],
+                        showTitle: expanded,
+                        onTap: () {
+                          updatePage(index);
+                        },
+                        key: ValueKey(index),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            ...List<Widget>.generate(
-              widget.paneActions.length,
-              (index) => _PaneActionWidget(
-                entry: widget.paneActions[index],
-                showTitle: value == 3,
-                key: ValueKey(index + widget.paneItems.length),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
+          ),
         ),
       ),
     );
@@ -758,20 +756,14 @@ class _SideNaviWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final icon = enabled ? entry.activeIcon : entry.icon;
-    // 宽屏（>changePoint）下导航由底部胶囊换成左侧栏，而左侧栏整条子树默认
-    // 不会进入语义树 —— 实测 1706x1066dp 的平板界面上，侧栏 5 个入口对
-    // uiautomator / TalkBack 完全不可见（底部导航却正常暴露）。
-    // 结果是用读屏软件的平板/横屏用户根本没有导航可用。
-    //
-    // 根因：单纯给节点补 label/button/onTap 不够。Flutter 里
-    // `excludeSemantics:true` 只让节点「排除子树」，并不会让它成为语义边界
-    // （语义边界由 `container` 或 `identifier` 决定，见 rendering/object.dart
-    // 的 `isSemanticBoundary = container || identifier != null`）。缺少边界时
-    // 该节点的 label/onTap 会被合并到最近的边界祖先（这里是根节点）而丢失。
-    // 所以这里必须 `container:true` 让它成为独立语义节点，再用
-    // `excludeSemantics:true` 排除内部 Text，避免折叠态/展开态重复朗读。
+    final cs = Theme.of(context).colorScheme;
+    final fg = enabled ? cs.surface : cs.onSurfaceVariant;
+    final icon = IconTheme.merge(
+      data: IconThemeData(color: fg, size: 21),
+      child: enabled ? entry.activeIcon : entry.icon,
+    );
+    // 保留 container:true + excludeSemantics:true，确保宽屏侧栏入口
+    // 对 TalkBack / uiautomator 完整可见且不重复朗读。
     return Semantics(
       container: true,
       label: entry.label,
@@ -779,80 +771,49 @@ class _SideNaviWidget extends StatelessWidget {
       selected: enabled,
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(kcCardRadius),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppAnimations.duration(const Duration(milliseconds: 260)),
-          curve: kcSpring,
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-          height: 38,
-          decoration: BoxDecoration(
-            color: enabled ? colorScheme.primaryContainer : null,
-            borderRadius: BorderRadius.circular(kcCardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kcCardRadius),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: AppAnimations.duration(const Duration(milliseconds: 220)),
+            curve: kcSpring,
+            padding: EdgeInsets.symmetric(
+              horizontal: showTitle ? kcSpaceMd : 0,
+            ),
+            height: 44,
+            decoration: BoxDecoration(
+              color: enabled ? cs.onSurface : Colors.transparent,
+              borderRadius: BorderRadius.circular(kcCardRadius),
+            ),
+            child: showTitle
+                ? Row(
+                    children: [
+                      icon,
+                      const SizedBox(width: kcSpaceMd),
+                      Expanded(
+                        child: Text(
+                          entry.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            fontWeight:
+                                enabled ? FontWeight.w600 : FontWeight.w500,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Center(child: icon),
           ),
-          child: showTitle
-              ? Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(entry.label, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                )
-              : Align(alignment: Alignment.centerLeft, child: icon),
         ),
       ),
-    ).paddingVertical(4);
-  }
-}
-
-class _PaneActionWidget extends StatelessWidget {
-  const _PaneActionWidget({
-    required this.entry,
-    required this.showTitle,
-    super.key,
-  });
-
-  final PaneActionEntry entry;
-
-  final bool showTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = entry.icon;
-    // 同 _SideNaviWidget：侧栏里的动作项（搜索/切换视图等）也要补语义节点，
-    // 否则宽屏下读屏用户同样看不到这些入口。同样需要 container:true 成为
-    // 独立语义边界，否则 label/onTap 会被合并到根节点而丢失。
-    return Semantics(
-      container: true,
-      label: entry.label,
-      button: true,
-      onTap: entry.onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: entry.onTap,
-        borderRadius: BorderRadius.circular(kcCardRadius),
-        child: AnimatedContainer(
-          duration: AppAnimations.duration(const Duration(milliseconds: 260)),
-          curve: kcSpring,
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-          height: 38,
-          child: showTitle
-              ? Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(entry.label, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                )
-              : Align(alignment: Alignment.centerLeft, child: icon),
-        ),
-      ),
-    ).paddingVertical(4);
+    ).paddingVertical(kcSpaceXs / 2);
   }
 }
 
@@ -1344,7 +1305,6 @@ class _NaviMainViewState extends State<_NaviMainView> {
     // 更多工具胶囊都消失；600–720dp 还形成「顶栏已隐、左栏未出」的死区。
     // 现在宽屏也保留一条顶栏，仅去掉与左栏重复的全局操作。
     var shouldShowAppBar = state.showSharedTopBar;
-    final isWide = state.controller.value >= 2;
     // 底栏只跟「是否根 tab 页」有关：自绘顶栏的页面（如历史）仍需要底部导航，
     // 早前与顶栏共用同一个条件，导致隐藏共享顶栏时底栏一起消失。
     var shouldShowBottomBar = state.controller.value < 2 && state.isRootTabPage;
@@ -1368,9 +1328,10 @@ class _NaviMainViewState extends State<_NaviMainView> {
                   ),
                   curve: Curves.easeInOut,
                   alignment: Alignment.topCenter,
-                  // 顶栏是「根 tab 页」的标志，手机 / 宽屏都不随滚动收起。
+                  // 顶栏是「根 tab 页」的标志，手机 / 宽屏都不随滚动收起；
+                  // 宽屏左栏只留 5 个核心导航，全局动作统一放右上角顶栏。
                   child: state
-                      .buildTop(includeGlobalActions: !isWide)
+                      .buildTop(includeGlobalActions: true)
                       .paddingTop(context.padding.top),
                 ),
               Expanded(

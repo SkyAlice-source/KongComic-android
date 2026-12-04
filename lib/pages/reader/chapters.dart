@@ -131,7 +131,7 @@ class _ChaptersViewState extends State<_ChaptersView> {
         child: Material(
           color: selected
               ? kcAccentColor(context)
-              : Colors.white.withValues(alpha: 0.08),
+              : cs.onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(kcPillRadius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -148,7 +148,7 @@ class _ChaptersViewState extends State<_ChaptersView> {
                   fontWeight: FontWeight.w600,
                   color: selected
                       ? kcOnAccentColor
-                      : Colors.white.withValues(alpha: 0.78),
+                      : cs.onSurface.withValues(alpha: 0.78),
                 ),
               ),
             ),
@@ -181,7 +181,7 @@ class _ChaptersViewState extends State<_ChaptersView> {
                         ? Symbols.chevron_left_rounded
                         : Symbols.close_rounded,
                     size: 20,
-                    color: Colors.white,
+                    color: cs.onSurface,
                   ),
                   onPressed: _searching
                       ? _exitSearch
@@ -193,15 +193,15 @@ class _ChaptersViewState extends State<_ChaptersView> {
                       ? TextField(
                           controller: _searchController,
                           autofocus: true,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: kcSubtitle,
-                            color: Colors.white,
+                            color: cs.onSurface,
                           ),
                           decoration: InputDecoration.collapsed(
                             hintText: "Search chapters".tl,
                             hintStyle: TextStyle(
                               fontSize: kcSubtitle,
-                              color: Colors.white.withValues(alpha: 0.55),
+                              color: cs.onSurface.withValues(alpha: 0.55),
                             ),
                           ),
                           onChanged: _setQuery,
@@ -210,10 +210,10 @@ class _ChaptersViewState extends State<_ChaptersView> {
                           "${"Chapters".tl} (${all.length})",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: kcSectionTitle,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: cs.onSurface,
                           ),
                         ),
                 ),
@@ -223,16 +223,16 @@ class _ChaptersViewState extends State<_ChaptersView> {
                     icon: KcIcon(
                       Symbols.my_location_rounded,
                       size: 18,
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: cs.onSurface.withValues(alpha: 0.85),
                     ),
                     onPressed: () => _locateCurrent(indices, current),
                   ),
                   IconButton(
                     tooltip: "Search".tl,
-                    icon: const KcIcon(
+                    icon: KcIcon(
                       Symbols.search_rounded,
                       size: 20,
-                      color: Colors.white,
+                      color: cs.onSurface,
                     ),
                     onPressed: () => setState(() => _searching = true),
                   ),
@@ -242,7 +242,7 @@ class _ChaptersViewState extends State<_ChaptersView> {
                   child: KcPressScale(
                     pressedScale: 0.96,
                     child: Material(
-                      color: Colors.white.withValues(alpha: 0.10),
+                      color: cs.onSurface.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(kcPillRadius),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -261,19 +261,19 @@ class _ChaptersViewState extends State<_ChaptersView> {
                                     ? Duration.zero
                                     : const Duration(milliseconds: 200),
                                 curve: kcSpring,
-                                child: const KcIcon(
+                                child: KcIcon(
                                   Symbols.keyboard_arrow_down_rounded,
                                   size: 16,
-                                  color: Colors.white,
+                                  color: cs.onSurface,
                                 ),
                               ),
                               const SizedBox(width: kcSpaceXs),
                               Text(
                                 !desc ? "Ascending".tl : "Descending".tl,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: kcCaption,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.white,
+                                  color: cs.onSurface,
                                 ),
                               ),
                             ],
@@ -435,6 +435,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
 
   @override
   Widget build(BuildContext context) {
+    final cs = context.colorScheme;
     return Material(
       color: Colors.transparent,
       child: Column(
@@ -455,7 +456,7 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
                         ? Symbols.chevron_left_rounded
                         : Symbols.close_rounded,
                     size: 20,
-                    color: Colors.white,
+                    color: cs.onSurface,
                   ),
                   onPressed: _searching
                       ? () {
@@ -473,15 +474,15 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
                       ? TextField(
                           controller: _searchController,
                           autofocus: true,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: kcSubtitle,
-                            color: Colors.white,
+                            color: cs.onSurface,
                           ),
                           decoration: InputDecoration.collapsed(
                             hintText: "Search chapters".tl,
                             hintStyle: TextStyle(
                               fontSize: kcSubtitle,
-                              color: Colors.white.withValues(alpha: 0.55),
+                              color: cs.onSurface.withValues(alpha: 0.55),
                             ),
                           ),
                           onChanged: (v) => setState(() => _query = v),
@@ -490,20 +491,20 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
                           "Chapters".tl,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: kcSectionTitle,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: cs.onSurface,
                           ),
                         ),
                 ),
                 if (!_searching)
                   IconButton(
                     tooltip: "Search".tl,
-                    icon: const KcIcon(
+                    icon: KcIcon(
                       Symbols.search_rounded,
                       size: 20,
-                      color: Colors.white,
+                      color: cs.onSurface,
                     ),
                     onPressed: () => setState(() => _searching = true),
                   ),

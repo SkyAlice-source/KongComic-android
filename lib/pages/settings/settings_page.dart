@@ -614,100 +614,111 @@ class _SettingsPageState extends State<SettingsPage> with AutoListenMixin {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Material(
-            color: selected
-                ? kcAccentSurface(context, alpha: 0.10)
-                : Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                if (enableTwoViews) {
-                  setState(() => currentPage = id);
-                } else {
-                  context.to(() => _SettingsDetailPage(pageIndex: id));
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: kcSpaceLg,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    KcIcon(
-                      (icons[id] as KcIcon).icon,
-                      color: selected
-                          ? kcBrandAdaptive(context)
-                          : cs.onSurfaceVariant,
-                      size: 20,
-                    ),
-                    const SizedBox(width: kcSpaceMd),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: kcBody,
-                              fontWeight: FontWeight.w500,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: kcCaption,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: selected ? kcSpaceSm : 0,
+              vertical: selected ? kcSpaceXs : 0,
+            ),
+            child: Material(
+              color: selected ? cs.onSurface : Colors.transparent,
+              borderRadius: selected ? BorderRadius.circular(kcCardRadius) : null,
+              clipBehavior: selected ? Clip.antiAlias : Clip.none,
+              child: InkWell(
+                onTap: () {
+                  if (enableTwoViews) {
+                    setState(() => currentPage = id);
+                  } else {
+                    context.to(() => _SettingsDetailPage(pageIndex: id));
+                  }
+                },
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: selected ? kcSpaceMd : kcSpaceLg,
+                    vertical: selected ? kcSpaceMd : 14,
+                  ),
+                  child: Row(
+                    children: [
+                      KcIcon(
+                        (icons[id] as KcIcon).icon,
+                        color: selected ? cs.surface : cs.onSurfaceVariant,
+                        size: 20,
                       ),
-                    ),
-                    if (status != null) ...[
-                      const SizedBox(width: kcSpaceSm),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (status.$2) ...[
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: kcStatusColor(context, ok: true),
+                      const SizedBox(width: kcSpaceMd),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight:
+                                    selected ? FontWeight.w600 : FontWeight.w500,
+                                color: selected ? cs.surface : cs.onSurface,
                               ),
                             ),
-                            const SizedBox(width: 5),
-                          ],
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 112),
-                            child: Text(
-                              status.$1,
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: kcCaption,
-                                color: cs.onSurfaceVariant,
+                                color: selected
+                                    ? cs.surface.withValues(alpha: 0.72)
+                                    : cs.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      if (status != null) ...[
+                        const SizedBox(width: kcSpaceSm),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (status.$2) ...[
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: selected
+                                      ? cs.surface
+                                      : kcStatusColor(context, ok: true),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 112),
+                              child: Text(
+                                status.$1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: kcCaption,
+                                  color: selected
+                                      ? cs.surface.withValues(alpha: 0.82)
+                                      : cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(width: kcSpaceXs),
+                      KcIcon(
+                        Symbols.chevron_right_rounded,
+                        color: selected
+                            ? cs.surface.withValues(alpha: 0.8)
+                            : cs.onSurfaceVariant.withValues(alpha: 0.45),
+                        size: 16,
                       ),
                     ],
-                    const SizedBox(width: kcSpaceXs),
-                    KcIcon(
-                      Symbols.chevron_right_rounded,
-                      color: selected
-                          ? kcBrandAdaptive(context)
-                          : cs.onSurfaceVariant.withValues(alpha: 0.45),
-                      size: 16,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1025,7 +1036,11 @@ class _SettingsDetailPage extends StatelessWidget {
   }
 }
 
-/// 合并后的多标签设置子页：无缝顶栏 + 轻量分段胶囊切换 + IndexedStack 保持各 Tab 状态。
+/// 合并后的多标签设置子页：无缝顶栏 + 轻量分段胶囊切换 + PageView 滑动切换。
+///
+/// tab 内容包 [_KeepAliveWrapper] 永久保活：与旧 IndexedStack 等价的
+/// 「切走再切回状态不丢」语义（滚动位置、展开状态都保留），同时新增了
+/// 左右滑动直接切 tab 的手势。
 class _TabbedSettingsPage extends StatefulWidget {
   const _TabbedSettingsPage({
     required this.title,
@@ -1043,11 +1058,14 @@ class _TabbedSettingsPage extends StatefulWidget {
 
 class _TabbedSettingsPageState extends State<_TabbedSettingsPage> {
   late int _index;
+  late final PageController _pageController;
+  bool _animatingToTab = false;
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialTab.clamp(0, widget.tabs.length - 1);
+    _pageController = PageController(initialPage: _index);
   }
 
   @override
@@ -1056,7 +1074,19 @@ class _TabbedSettingsPageState extends State<_TabbedSettingsPage> {
     if (oldWidget.initialTab != widget.initialTab ||
         oldWidget.title != widget.title) {
       _index = widget.initialTab.clamp(0, widget.tabs.length - 1);
+      // jumpToPage 需要页面已布局，didUpdateWidget 阶段直接调用会撞
+      // 「scroll 位置在 build 期不可写」的断言，挪到帧尾执行。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pageController.hasClients) return;
+        _pageController.jumpToPage(_index);
+      });
     }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -1078,16 +1108,64 @@ class _TabbedSettingsPageState extends State<_TabbedSettingsPage> {
               if (_index == i) return;
               HapticFeedback.selectionClick();
               setState(() => _index = i);
+              _animatingToTab = true;
+              _pageController
+                  .animateToPage(
+                    i,
+                    duration: kcReduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                  )
+                  .whenComplete(() {
+                    _animatingToTab = false;
+                  });
             },
           ),
         ),
         Expanded(
-          child: IndexedStack(
-            index: _index,
-            children: [for (final t in widget.tabs) t.$2],
+          child: PageView(
+            controller: _pageController,
+            // allowImplicitScrolling 启用相邻页缓存 + 无障碍隐式翻页；
+            // 配合子级的 _KeepAliveWrapper，3 tab 页的两端远端页也永久保活。
+            allowImplicitScrolling: true,
+            onPageChanged: (i) {
+              if (_animatingToTab || _index == i) return;
+              HapticFeedback.selectionClick();
+              setState(() => _index = i);
+            },
+            children: [
+              for (final t in widget.tabs) _KeepAliveWrapper(child: t.$2),
+            ],
           ),
         ),
       ],
     );
+  }
+}
+
+/// 让 [child] 在 PageView / 滚动视口里永久保活的轻量包装。
+///
+/// PageView 默认只保留当前页与相邻页；3 tab 的「通用与系统」页滑到两端时，
+/// 最远的 tab 会被销毁，滚动位置与展开状态全部重置。包一层
+/// [AutomaticKeepAliveClientMixin] 后所有 tab 都不销毁，等价于 IndexedStack。
+class _KeepAliveWrapper extends StatefulWidget {
+  const _KeepAliveWrapper({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveWrapper> createState() => _KeepAliveWrapperState();
+}
+
+class _KeepAliveWrapperState extends State<_KeepAliveWrapper>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

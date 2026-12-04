@@ -1507,15 +1507,20 @@ class _ContinuousModeState extends State<_ContinuousMode>
             onTap: () => reader.toNextChapter(),
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: isVertical
-                  ? const EdgeInsets.symmetric(
-                      horizontal: kcSpaceLg,
-                      vertical: kcSpaceLg,
-                    )
-                  : const EdgeInsets.symmetric(
-                      horizontal: kcSpaceLg,
-                      vertical: kcSpaceLg,
-                    ),
+              // 条漫（竖向连续）模式下，屏幕底部 0~68dp 被三组 HUD 占据：
+              // 页码/剩余时间（bottom: 13）、时钟电量（bottom: 13）、以及
+              // 滑到底继续上滑时出现的「向上滑动查看下一章」胶囊（距底 36dp、
+              // 高约 32dp）。footer 若只留 kcSpaceLg 内边距，文字正好压在
+              // 这条 HUD 带上，出现「下一章标题 + 页码 + 时钟挤成一行」的
+              // 实拍事故。竖向模式把底边距抬高到 kcSpaceLg + 56（=72dp），
+              // footer 文字落在胶囊带上方，三者互不重叠；横向翻页模式没有
+              // 这条 HUD 带，保持原 padding 不变。
+              padding: EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceLg,
+                kcSpaceLg,
+                isVertical ? kcSpaceLg + 56 : kcSpaceLg,
+              ),
               child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1581,7 +1586,18 @@ class _ContinuousModeState extends State<_ContinuousMode>
             onDispose: (state) => imageStates.remove(state),
           ),
         );
-        final sidePadding = _webtoonSidePadding(context);
+        final fullWidth = reader.size.width;
+        final fullHeight = reader.size.height;
+        final double limitSidePadding =
+            (reader.readerSetting('limitImageWidth') &&
+                fullWidth / fullHeight > 0.7 &&
+                reader.mode == ReaderMode.continuousTopToBottom)
+            ? math.max(0.0, (fullWidth - fullHeight * 0.7) / 2)
+            : 0.0;
+        final sidePadding = math.max(
+          limitSidePadding,
+          _webtoonSidePadding(context),
+        );
         if (sidePadding > 0) {
           child = Padding(
             padding: EdgeInsets.symmetric(horizontal: sidePadding),
@@ -1682,6 +1698,14 @@ class _ContinuousModeState extends State<_ContinuousMode>
           delayedSetIsScrolling(false);
         }
 
+        // 用户手指拖动阅读内容时收起工具栏：悬浮底栏开着会一直压住漫画
+        // 内容（真机：条漫目录页被底栏盖住下一行条目）。只认 dragDetails
+        // （真实拖动），程序化滚动（翻页动画 / 跳章）不收。
+        if (notification is ScrollUpdateNotification &&
+            notification.dragDetails != null) {
+          reader.onUserScrollCollapseToolbar?.call();
+        }
+
         var scale = photoViewController.scale;
 
         if (notification is ScrollUpdateNotification && _isRestScale(scale)) {
@@ -1722,13 +1746,11 @@ class _ContinuousModeState extends State<_ContinuousMode>
       },
       child: widget,
     );
-    var width = reader.size.width;
-    var height = reader.size.height;
-    if (reader.readerSetting('limitImageWidth') &&
-        width / height > 0.7 &&
-        reader.mode == ReaderMode.continuousTopToBottom) {
-      width = height * 0.7;
-    }
+    // 保持滚动列表与 PhotoView 铺满整屏宽，limitImageWidth 仅约束内部图片列宽：
+    // 之前直接缩窄整个列表宽度，导致平板横屏左右留白落在滚动容器之外，
+    // 双手握持在留白区上下滑完全滑不动。
+    final width = reader.size.width;
+    final height = reader.size.height;
 
     final factor = _imageDisplayScaleFactor;
     return PhotoView.customChild(

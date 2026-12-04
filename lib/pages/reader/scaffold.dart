@@ -129,11 +129,23 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     Future.delayed(const Duration(milliseconds: 200), () {
       if (!mounted) return;
       addDragListener();
+      // 注册「拖动阅读内容 → 收起工具栏」回调（滚动通知被 images.dart 在
+      // 源头消费，只能由它直接触发）。引用存下来，dispose 时注销。
+      _readerForCollapse = context.reader;
+      _readerForCollapse!.onUserScrollCollapseToolbar = _collapseToolbar;
     });
+  }
+
+  /// 注册回调时捕获的阅读器状态，dispose 时用于注销回调。
+  _ReaderState? _readerForCollapse;
+
+  void _collapseToolbar() {
+    if (_isOpen) openOrClose();
   }
 
   @override
   void dispose() {
+    _readerForCollapse?.onUserScrollCollapseToolbar = null;
     WakelockPlus.disable();
     // Restore orientation to follow system
     SystemChrome.setPreferredOrientations([
@@ -258,19 +270,32 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     );
   }
 
-  /// 阅读器暗色半透明毛玻璃浮岛 HUD 主题：无论背后漫画是纯白还是纯黑，
-  /// 深炭半透明毛玻璃 + 纯白文字/图标都保持高可读性，不再用不透明白条硬切画面。
-  ThemeData _hudDarkTheme(BuildContext context) {
-    final base = ThemeData.dark(useMaterial3: true);
+  /// 阅读器半透明毛玻璃浮岛 HUD 主题：跟随 App 明暗（真机反馈「阅读器的上下
+  /// 也要浅色模式」）。无论背后漫画是纯白还是纯黑，深炭半透明毛玻璃 + 纯白
+  /// 文字（暗色）/ 白色毛玻璃 + 近黑文字（浅色）都保持高可读性，不再用
+  /// 不透明白条硬切画面。
+  ThemeData _hudTheme(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lightFg = Theme.of(context).colorScheme.onSurface;
+    final base = isDark
+        ? ThemeData.dark(useMaterial3: true)
+        : ThemeData.light(useMaterial3: true);
     return base.copyWith(
       colorScheme: base.colorScheme.copyWith(
         primary: kcAccentColor(context),
         onPrimary: kcOnAccentColor,
-        onSurface: Colors.white,
-        onSurfaceVariant: Colors.white.withValues(alpha: 0.78),
-        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+        // 浅色玻璃栏上的前景沿用 App 浅色主题 onSurface，深色仍纯白。
+        onSurface: isDark ? Colors.white : lightFg,
+        onSurfaceVariant: isDark
+            ? Colors.white.withValues(alpha: 0.78)
+            : Colors.black.withValues(alpha: 0.62),
+        surfaceContainerHighest: isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : Colors.black.withValues(alpha: 0.10),
       ),
-      iconTheme: const IconThemeData(color: Colors.white),
+      iconTheme: IconThemeData(
+        color: isDark ? Colors.white : lightFg,
+      ),
     );
   }
 
@@ -280,7 +305,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     // 统一为贴顶通栏暗色毛玻璃一体化顶栏（与全 App 顶栏、封面查看器、
     // 图片查看器保持同一视觉语言，避免顶部菜单在「悬浮」与「一体化」间分裂）。
     return Theme(
-      data: _hudDarkTheme(context),
+      data: _hudTheme(context),
       child: ClipRect(
         child: BlurEffect(
           blurSigma: 18,
@@ -292,101 +317,114 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               kcSpaceXs,
             ),
             decoration: BoxDecoration(
-              color: kcReaderHudBg.withValues(alpha: 0.84),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? kcReaderHudBg.withValues(alpha: 0.84)
+                  : Colors.white.withValues(alpha: 0.87),
               border: Border(
                 bottom: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.14),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.black.withValues(alpha: 0.08),
                   width: kcHairline,
                 ),
               ),
             ),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: "Back".tl,
-                  icon: const KcIcon(
-                    Symbols.chevron_left_rounded,
-                    size: 22,
-                    color: Colors.white,
-                  ),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: epName == null
-                      ? Text(
-                          context.reader.widget.name,
-                          style: const TextStyle(
-                            fontSize: kcSectionTitle,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
+            child: Builder(
+              builder: (barCtx) {
+                // 顶栏前景取 HUD 主题（跟随 App 明暗），不再写死白色。
+                final hudFg = Theme.of(barCtx).colorScheme.onSurface;
+                final hudFgVariant = Theme.of(
+                  barCtx,
+                ).colorScheme.onSurfaceVariant;
+                return Row(
+                  children: [
+                    IconButton(
+                      tooltip: "Back".tl,
+                      icon: KcIcon(
+                        Symbols.chevron_left_rounded,
+                        size: 22,
+                        color: hudFg,
+                      ),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 2),
+                    Expanded(
+                      child: epName == null
+                          ? Text(
                               context.reader.widget.name,
-                              style: const TextStyle(
-                                fontSize: kcSubtitle,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              epName,
                               style: TextStyle(
-                                fontSize: kcCaption,
-                                color: Colors.white.withValues(alpha: 0.72),
+                                fontSize: kcSectionTitle,
+                                fontWeight: FontWeight.w600,
+                                color: hudFg,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  context.reader.widget.name,
+                                  style: TextStyle(
+                                    fontSize: kcSubtitle,
+                                    fontWeight: FontWeight.w600,
+                                    color: hudFg,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  epName,
+                                  style: TextStyle(
+                                    fontSize: kcCaption,
+                                    color: hudFgVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                          ],
+                    ),
+                    const SizedBox(width: 4),
+                    if (shouldShowChapterComments())
+                      Tooltip(
+                        message: "Chapter Comments".tl,
+                        child: IconButton(
+                          icon: KcIcon(
+                            Symbols.chat_bubble_rounded,
+                            size: 20,
+                            color: hudFg,
+                          ),
+                          onPressed: openChapterComments,
                         ),
-                ),
-                const SizedBox(width: 4),
-                if (shouldShowChapterComments())
-                  Tooltip(
-                    message: "Chapter Comments".tl,
-                    child: IconButton(
-                      icon: KcIcon(
-                        Symbols.chat_bubble_rounded,
-                        size: 20,
-                        color: Colors.white,
                       ),
-                      onPressed: openChapterComments,
-                    ),
-                  ),
-                if (context.reader.widget.forCoverSelection)
-                  Tooltip(
-                    message: "Set as Cover".tl,
-                    child: IconButton(
-                      icon: KcIcon(
-                        Symbols.photo_library_rounded,
-                        size: 20,
-                        color: Colors.white,
+                    if (context.reader.widget.forCoverSelection)
+                      Tooltip(
+                        message: "Set as Cover".tl,
+                        child: IconButton(
+                          icon: KcIcon(
+                            Symbols.photo_library_rounded,
+                            size: 20,
+                            color: hudFg,
+                          ),
+                          onPressed: pickPageForCover,
+                        ),
                       ),
-                      onPressed: pickPageForCover,
+                    Tooltip(
+                      message: "Settings".tl,
+                      child: IconButton(
+                        icon: KcIcon(
+                          Symbols.settings_rounded,
+                          size: 20,
+                          color: hudFg,
+                        ),
+                        onPressed: openSetting,
+                      ),
                     ),
-                  ),
-                Tooltip(
-                  message: "Settings".tl,
-                  child: IconButton(
-                    icon: KcIcon(
-                      Symbols.settings_rounded,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                    onPressed: openSetting,
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -617,7 +655,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
 
   /// 低频操作收进暗色毛玻璃底部面板，避免原生浅色 PopupMenu 在暗色阅读器上闪白。
   void _openMoreSheet() {
-    _showReaderDarkSheet((sheetCtx) {
+    // 颜色全部走 sheet 主题的 onSurface：面板跟随 App 明暗后，
+    // 「浅色面板白卡深字 / 深色面板暗卡白字」由主题自动切换。
+    _showReaderSheet((sheetCtx) {
+      final cs = sheetCtx.colorScheme;
       final autoOn = context.reader.autoPageTurningTimer != null;
       Widget tile({
         required IconData icon,
@@ -626,7 +667,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
         VoidCallback? onTap,
       }) {
         return Material(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: cs.onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(kcRadius16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -646,23 +687,23 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                     KcIcon(
                       icon,
                       size: 20,
-                      color: iconColor ?? Colors.white.withValues(alpha: 0.88),
+                      color: iconColor ?? cs.onSurface.withValues(alpha: 0.88),
                     ),
                     const SizedBox(width: kcSpaceMd),
                     Expanded(
                       child: Text(
                         label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: kcBody,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                          color: cs.onSurface,
                         ),
                       ),
                     ),
                     KcIcon(
                       Symbols.chevron_right_rounded,
                       size: 18,
-                      color: Colors.white.withValues(alpha: 0.45),
+                      color: cs.onSurface.withValues(alpha: 0.45),
                     ),
                   ],
                 ),
@@ -685,10 +726,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           children: [
             Text(
               "More".tl,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: kcSectionTitle,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: cs.onSurface,
               ),
             ),
             const SizedBox(height: kcSpaceMd),
@@ -744,10 +785,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     );
   }
 
+  /// 「阅读器始终使用深色背景」切换后重开显示面板：面板深浅在打开那一刻
+  /// 就按当时的亮度定死，必须关掉重开才能换到对应分支。
+  void _reopenDisplaySheetAfterToggle(BuildContext sheetCtx) {
+    Navigator.of(sheetCtx).pop();
+    Future.delayed(const Duration(milliseconds: 280), () {
+      if (mounted) _openDisplaySheet();
+    });
+  }
+
   /// 专属暗色「显示」底部面板：纯黑阅读画布开关 + 阅读模式 4 卡片一键切换。
   void _openDisplaySheet() {
     final reader = context.reader;
-    _showReaderDarkSheet((sheetCtx) {
+    _showReaderSheet((sheetCtx) {
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
           final currentMode = reader.mode;
@@ -810,7 +860,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 child: Material(
                   color: active
                       ? kcAccentColor(ctx).withValues(alpha: 0.24)
-                      : Colors.white.withValues(alpha: 0.08),
+                      : ctx.colorScheme.onSurface.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(kcRadius16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -825,7 +875,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                         border: Border.all(
                           color: active
                               ? kcBrandAdaptive(ctx)
-                              : Colors.white.withValues(alpha: 0.10),
+                              : ctx.colorScheme.onSurface.withValues(alpha: 0.10),
                           width: active ? 1.2 : kcHairline,
                         ),
                       ),
@@ -837,7 +887,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                             size: 20,
                             color: active
                                 ? kcBrandAdaptive(ctx)
-                                : Colors.white.withValues(alpha: 0.85),
+                                : ctx.colorScheme.onSurface.withValues(alpha: 0.85),
                             filled: active,
                           ),
                           const SizedBox(height: kcSpace6),
@@ -851,8 +901,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                               color: active
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.78),
+                                  ? ctx.colorScheme.onSurface
+                                  : ctx.colorScheme.onSurface.withValues(
+                                      alpha: 0.78,
+                                    ),
                             ),
                           ),
                         ],
@@ -877,10 +929,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               children: [
                 Text(
                   "Display".tl,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: kcSectionTitle,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: ctx.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: kcSpaceMd),
@@ -921,7 +973,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 ),
                 const SizedBox(height: kcSpaceMd),
                 Material(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(kcRadius16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -929,7 +981,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                       appdata.settings['readerAlwaysDark'] = !alwaysDark;
                       appdata.saveData();
                       reader.update();
-                      setSheetState(() {});
+                      // 面板深浅在打开那一刻就按当时的亮度定死，切换后必须
+                      // 关掉重开才能换分支 —— pop + 重开让效果立刻可见，
+                      // 否则面板停在旧配色，用户会以为开关没生效。
+                      _reopenDisplaySheetAfterToggle(ctx);
                     },
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
@@ -942,19 +997,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                         ),
                         child: Row(
                           children: [
-                            const KcIcon(
+                            KcIcon(
                               Symbols.dark_mode_rounded,
                               size: 20,
-                              color: Colors.white,
+                              color: ctx.colorScheme.onSurface,
                             ),
                             const SizedBox(width: kcSpaceMd),
                             Expanded(
                               child: Text(
                                 "Always dark reader background".tl,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: kcBody,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.white,
+                                  color: ctx.colorScheme.onSurface,
                                 ),
                               ),
                             ),
@@ -966,7 +1021,8 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                                 appdata.settings['readerAlwaysDark'] = v;
                                 appdata.saveData();
                                 reader.update();
-                                setSheetState(() {});
+                                // 同上：关掉重开，面板立刻翻到对应深/浅分支。
+                                _reopenDisplaySheetAfterToggle(ctx);
                               },
                             ),
                           ],
@@ -1016,38 +1072,47 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     required VoidCallback onTap,
     bool active = false,
   }) {
-    final fg = active
-        ? kcBrandAdaptive(context)
-        : Colors.white.withValues(alpha: 0.88);
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(kcCardRadius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: kcMinTapTarget),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                KcIcon(icon, size: 21, color: fg, filled: active),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: kcFont11,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: fg,
-                    height: 1.15,
-                  ),
+      child: Builder(
+        builder: (barCtx) {
+          // 必须在底栏内部的 Theme(_hudTheme) 子树里取色：State 级 context
+          // 拿到的是 App 主题的 onSurface —— 「阅读器始终使用深色背景」开着
+          // 时容器被翻成深玻璃，而浅色 App 主题的 onSurface 仍是深墨色，
+          // 深墨图标压在深玻璃上就看不见了（真机实测）。Builder 延迟到
+          // 插入底栏子树后才解析，拿到的是 _hudTheme 的正确前景色。
+          final fg = active
+              ? kcBrandAdaptive(barCtx)
+              : Theme.of(barCtx).colorScheme.onSurface.withValues(alpha: 0.88);
+          return Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(kcCardRadius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: kcMinTapTarget),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    KcIcon(icon, size: 21, color: fg, filled: active),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: kcFont11,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        color: fg,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1176,7 +1241,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
         context.padding.bottom + kcSpaceSm,
       ),
       child: Theme(
-        data: _hudDarkTheme(context),
+        data: _hudTheme(context),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(kcRadius24),
@@ -1194,10 +1259,14 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               blurSigma: 18,
               child: Container(
                 decoration: BoxDecoration(
-                  color: kcReaderHudBg.withValues(alpha: 0.80),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? kcReaderHudBg.withValues(alpha: 0.80)
+                      : Colors.white.withValues(alpha: 0.86),
                   borderRadius: BorderRadius.circular(kcRadius24),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.14),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.black.withValues(alpha: 0.08),
                     width: kcHairline,
                   ),
                 ),
@@ -1412,36 +1481,83 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     }
   }
 
-  Future<T?> _showReaderDarkSheet<T>(
+  Future<T?> _showReaderSheet<T>(
     WidgetBuilder builder, {
     double? heightFraction,
     bool contentSized = false,
   }) {
-    final baseTheme = ThemeData.dark(useMaterial3: true);
-    final darkSheetTheme = baseTheme.copyWith(
-      scaffoldBackgroundColor: Colors.transparent,
-      popupMenuTheme: PopupMenuThemeData(
-        color: kcReaderHudBg,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kcRadius16),
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.14),
-            width: kcHairline,
+    // 打开任一弹层面板时收起工具栏：面板关闭后漫画内容不再被悬浮底栏压住
+    // （真机反馈「还是挡住」——章节面板开着时底栏仍浮在下面盖住目录页）。
+    // 工具栏随时点屏幕可再唤出。
+    if (_isOpen) {
+      setState(() => _isOpen = false);
+      context.reader._applySystemUiMode();
+    }
+    // 面板跟随 App 主题（真机反馈：浅色 App 下弹层面板仍是深炭玻璃，
+    // 「不跟随主题」）。深色 / AMOLED 保持原暗色毛玻璃；浅色切到白玻璃卡，
+    // 容器色阶直接复用 App 浅色主题（与设置页卡片同源）。
+    // 注意：阅读器顶栏 / 底栏 HUD 是另一套「恒暗玻璃」体系（_hudDarkTheme），
+    // 不受这里影响。
+    final isDarkPanel = Theme.of(context).brightness == Brightness.dark;
+    final ThemeData sheetTheme;
+    if (isDarkPanel) {
+      final baseTheme = ThemeData.dark(useMaterial3: true);
+      sheetTheme = baseTheme.copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+        popupMenuTheme: PopupMenuThemeData(
+          color: kcReaderHudBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kcRadius16),
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: 0.14),
+              width: kcHairline,
+            ),
           ),
         ),
-      ),
-      colorScheme: baseTheme.colorScheme.copyWith(
-        primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
-        surface: kcReaderHudBg,
-        surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
-        surfaceContainer: kcReaderHudBg,
-        surfaceContainerHigh: kcReaderHudBg,
-        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
-        onSurface: Colors.white,
-        onSurfaceVariant: Colors.white.withValues(alpha: 0.74),
-      ),
-    );
+        colorScheme: baseTheme.colorScheme.copyWith(
+          primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
+          surface: kcReaderHudBg,
+          surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
+          surfaceContainer: kcReaderHudBg,
+          surfaceContainerHigh: kcReaderHudBg,
+          surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+          onSurface: Colors.white,
+          onSurfaceVariant: Colors.white.withValues(alpha: 0.74),
+        ),
+      );
+    } else {
+      final appTheme = Theme.of(context);
+      sheetTheme = appTheme.copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+        popupMenuTheme: PopupMenuThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kcRadius16),
+            side: BorderSide(
+              color: Colors.black.withValues(alpha: 0.10),
+              width: kcHairline,
+            ),
+          ),
+        ),
+        // 面板是一张悬浮白玻璃卡：内部容器统一压到纯白 / 冷灰阶，
+        // 文字与图标继承 App 浅色方案的 onSurface（含用户所选主题色）。
+        colorScheme: appTheme.colorScheme.copyWith(
+          surface: Colors.white,
+          surfaceContainerLow: Colors.white,
+          surfaceContainer: kcLightContainer,
+          surfaceContainerHigh: kcLightContainerHigh,
+          surfaceContainerHighest: kcLightContainerHighest,
+        ),
+      );
+    }
+    final Color panelBg = isDarkPanel
+        ? kcReaderHudBg.withValues(alpha: 0.94)
+        : Colors.white.withValues(alpha: 0.96);
+    final Color panelBorder = isDarkPanel
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
     // 高面板（章节 / 显示设置等）= 居中弹窗，不再用底部浮层。
     //
     // 这类面板内部就是一条长列表，而 showModalBottomSheet 自带的「下拉关闭」
@@ -1469,16 +1585,16 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
             context: ctx,
             removeTop: true,
             child: Theme(
-              data: darkSheetTheme,
+              data: sheetTheme,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(kcSurfaceRadius),
                 child: BlurEffect(
                   blurSigma: 18,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: kcReaderHudBg.withValues(alpha: 0.94),
+                      color: panelBg,
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.14),
+                        color: panelBorder,
                         width: kcHairline,
                       ),
                     ),
@@ -1519,7 +1635,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           context: ctx,
           removeTop: true,
           child: Theme(
-            data: darkSheetTheme,
+            data: sheetTheme,
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(kcSurfaceRadius),
@@ -1528,13 +1644,13 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 blurSigma: 18,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: kcReaderHudBg.withValues(alpha: 0.92),
+                    color: panelBg,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(kcSurfaceRadius),
                     ),
                     border: Border(
                       top: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.14),
+                        color: panelBorder,
                         width: kcHairline,
                       ),
                     ),
@@ -1551,7 +1667,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                           width: 36,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.25),
+                            // 下拉把手颜色跟随面板文字色，浅色面板下不再是白把手。
+                            color: sheetTheme.colorScheme.onSurface.withValues(
+                              alpha: 0.25,
+                            ),
                             borderRadius: BorderRadius.circular(kcPillRadius),
                           ),
                         ),
@@ -1579,7 +1698,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     // （收缩要用 shrinkWrap，那会废掉懒加载，几百章时打开面板会卡）。
     final chapters = context.reader.widget.chapters!;
     final grouped = chapters.isGrouped;
-    _showReaderDarkSheet(
+    _showReaderSheet(
       (_) => grouped
           ? _GroupedChaptersView(context.reader)
           : _ChaptersView(context.reader),
@@ -1794,7 +1913,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
 
   void openSetting() {
     final reader = context.reader;
-    _showReaderDarkSheet((sheetCtx) {
+    _showReaderSheet((sheetCtx) {
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
           final currentMode = reader.mode;
@@ -1863,7 +1982,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 child: Material(
                   color: active
                       ? kcAccentColor(ctx).withValues(alpha: 0.24)
-                      : Colors.white.withValues(alpha: 0.08),
+                      : ctx.colorScheme.onSurface.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(kcRadius16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -1878,7 +1997,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                         border: Border.all(
                           color: active
                               ? kcBrandAdaptive(ctx)
-                              : Colors.white.withValues(alpha: 0.10),
+                              : ctx.colorScheme.onSurface.withValues(alpha: 0.10),
                           width: active ? 1.2 : kcHairline,
                         ),
                       ),
@@ -1890,7 +2009,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                             size: 20,
                             color: active
                                 ? kcBrandAdaptive(ctx)
-                                : Colors.white.withValues(alpha: 0.85),
+                                : ctx.colorScheme.onSurface.withValues(alpha: 0.85),
                             filled: active,
                           ),
                           const SizedBox(height: kcSpace6),
@@ -1904,8 +2023,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                               color: active
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.78),
+                                  ? ctx.colorScheme.onSurface
+                                  : ctx.colorScheme.onSurface.withValues(
+                                      alpha: 0.78,
+                                    ),
                             ),
                           ),
                         ],
@@ -1930,10 +2051,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
               children: [
                 Text(
                   "Quick Settings".tl,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: kcSectionTitle,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: ctx.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: kcSpaceMd),
@@ -1969,19 +2090,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 const SizedBox(height: kcSpaceLg),
                 Row(
                   children: [
-                    const KcIcon(
+                    KcIcon(
                       Symbols.timer_rounded,
                       size: 18,
-                      color: Colors.white,
+                      color: ctx.colorScheme.onSurface,
                     ),
                     const SizedBox(width: kcSpaceSm),
                     Expanded(
                       child: Text(
                         "Auto Page Turning".tl,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: kcBody,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                          color: ctx.colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -1989,7 +2110,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                       "${interval.round()}s",
                       style: TextStyle(
                         fontSize: kcCaption,
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: ctx.colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
                     const SizedBox(width: kcSpaceSm),
@@ -2009,7 +2130,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                   max: 20,
                   divisions: 19,
                   activeColor: kcBrandAdaptive(ctx),
-                  inactiveColor: Colors.white.withValues(alpha: 0.16),
+                  inactiveColor: ctx.colorScheme.onSurface.withValues(
+                    alpha: 0.16,
+                  ),
                   onChanged: (v) {
                     appdata.settings['autoPageTurningInterval'] = v.round();
                     appdata.saveData();
@@ -2018,7 +2141,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                 ),
                 const SizedBox(height: kcSpaceXs),
                 Material(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(kcRadius16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -2036,7 +2159,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                           const KcIcon(
                             Symbols.tune_rounded,
                             size: 18,
-                            color: Colors.white,
                           ),
                           const SizedBox(width: kcSpaceSm),
                           Expanded(
@@ -2045,7 +2167,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                               style: const TextStyle(
                                 fontSize: kcBody,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.white,
                               ),
                             ),
                           ),
@@ -2068,7 +2189,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
   }
 
   void _openFullReaderSettings() {
-    _showReaderDarkSheet(
+    _showReaderSheet(
       (_) => ReaderSettings(
         comicId: context.reader.cid,
         comicSource: context.reader.type.sourceKey,
@@ -2140,7 +2261,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     var epId = chapters.ids.elementAtOrNull(chapterIndex);
     var chapterTitle = chapters.titles.elementAtOrNull(chapterIndex);
     if (epId == null) return;
-    _showReaderDarkSheet(
+    _showReaderSheet(
       (_) => ChapterCommentsPage(
         comicId: context.reader.cid,
         epId: epId,
@@ -2212,7 +2333,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     int? selectedIndex;
     final thumbnailFutures = <String, Future<Uint8List?>>{};
 
-    await _showReaderDarkSheet(
+    await _showReaderSheet(
       (sheetContext) => Padding(
         padding: const EdgeInsets.fromLTRB(
           kcSpaceLg,
@@ -3279,6 +3400,9 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   Widget _buildFloatingActions() {
     final count = _selected.length;
     final canShare = count > 0;
+    // 工具条跟随 App 明暗：深色 = 暗炭玻璃 + 白前景，浅色 = 白玻璃 + App 前景。
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final barFg = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
 
     Widget actionButton({
       required VoidCallback? onPressed,
@@ -3287,11 +3411,15 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
       bool enabled = true,
     }) {
       final bg = primary
-          ? (enabled ? kcBrandColorOnDark : Colors.white.withValues(alpha: 0.10))
-          : Colors.white.withValues(alpha: 0.12);
+          ? (enabled
+                ? kcAccentColor(context)
+                : barFg.withValues(alpha: 0.10))
+          : barFg.withValues(alpha: 0.12);
       final fg = primary
-          ? (enabled ? kcOnAccentColor : Colors.white.withValues(alpha: 0.42))
-          : Colors.white.withValues(alpha: 0.92);
+          ? (enabled
+                ? kcOnAccentColor
+                : barFg.withValues(alpha: 0.42))
+          : barFg.withValues(alpha: 0.92);
       return Material(
         color: bg,
         borderRadius: BorderRadius.circular(kcPillRadius),
@@ -3328,8 +3456,8 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
     }) {
       return Material(
         color: active
-            ? Colors.white.withValues(alpha: 0.22)
-            : Colors.white.withValues(alpha: 0.10),
+            ? barFg.withValues(alpha: 0.20)
+            : barFg.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(kcPillRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -3345,7 +3473,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
                   style: TextStyle(
                     fontSize: kcCaption,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: Colors.white.withValues(alpha: active ? 1.0 : 0.88),
+                    color: barFg.withValues(alpha: active ? 1.0 : 0.88),
                   ),
                 ),
               ),
@@ -3358,7 +3486,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
       child: Material(
-        color: kcReaderHudBg,
+        color: isDark ? kcReaderHudBg : Colors.white,
         elevation: 8,
         shadowColor: Colors.black.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(kcPillRadius),
@@ -3368,7 +3496,9 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(kcPillRadius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : Colors.black.withValues(alpha: 0.08),
               width: kcHairline,
             ),
           ),
@@ -3421,7 +3551,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
                         size: 18,
                         color: canShare
                             ? kcOnAccentColor
-                            : Colors.white.withValues(alpha: 0.42),
+                            : barFg.withValues(alpha: 0.42),
                       ),
                       const SizedBox(width: kcSpace6),
                       Flexible(
