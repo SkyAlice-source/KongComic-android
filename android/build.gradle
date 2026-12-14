@@ -13,6 +13,51 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// ── AGP 9 / Gradle 9 第三方插件兼容补丁 ─────────────────────────────────────
+// flutter_local_notifications 23.x 依赖 androidx.core 1.19，硬性要求 AGP >= 9.1、
+// compileSdk >= 37。升级后部分插件的构建脚本用了 AGP 9 / Gradle 9 已移除的 API，
+// 在各自 build.gradle 评估前统一 patch。全部用精确字符串替换，可安全重复执行；
+// 直接改 pub cache 会在 flutter pub get 后丢失，故放在 beforeProject 里本地 + CI 都生效。
+gradle.beforeProject { project ->
+    def candidates = [
+        project.file('build.gradle'),
+        project.file('build.gradle.kts'),
+        project.file('cargokit/gradle/plugin.gradle'),
+        project.file('../cargokit/gradle/plugin.gradle'),
+    ]
+    for (f in candidates) {
+        if (!f.exists()) continue
+        def txt = f.getText('UTF-8')
+        def p = txt
+            // 1) AGP 9 移除了 proguard-android.txt（含 -dontoptimize，阻止 R8 优化）。
+            //    flutter_inappwebview_android 1.1.3 仍用旧名。
+            .replace("getDefaultProguardFile('proguard-android.txt')", "getDefaultProguardFile('proguard-android-optimize.txt')")
+            // 2) AGP 9 的 compileSdkVersion 是 "android-37.0"，cargokit 用 as int 解析会抛错。
+            .replace(
+                'compileSdkVersion = plugin.project.android.compileSdkVersion.substring(8) as int',
+                "compileSdkVersion = (plugin.project.android.compileSdkVersion.substring(8) as String).tokenize('.')[0] as int"
+            )
+            // 3) providers.exec 在 Gradle 9 的配置缓存下无法序列化 WindowsPath；
+            //    manifestDir 是 Paths.get() 的结果，转成 String 即可。
+            .replace('environment "CARGOKIT_MANIFEST_DIR", manifestDir\n', 'environment "CARGOKIT_MANIFEST_DIR", manifestDir.toString()\n')
+        // 5) 各插件模块 android/build.gradle 写死的 compileSdk（31~36）低于其
+        //    androidx 依赖要求的 34+，AAR metadata 检查失败。统一抬到 37。
+        //    覆盖三种写法：compileSdkVersion 33 / compileSdk 34 / compileSdk = 35。
+        p = p.replaceAll(
+            /(?m)(compileSdk(?:Version)?\s*=?\s*)3[0-6](\s*$)/
+        ) { full, prefix, suffix -> "${prefix}37${suffix}" }
+        // 4) irondash 那份 cargokit 是旧版，仍用 Gradle 9 已移除的 project.exec，
+        //    统一成 providers.exec（惰性，需在两个 exec 块尾补 .result.get()）。
+        if (p.contains('project.exec {')) {
+            p = p
+                .replace('project.exec {', 'project.providers.exec {')
+                .replace("commandLine 'chmod', '+x', path\n            }", "commandLine 'chmod', '+x', path\n            }.result.get()")
+                .replace("environment \"CARGOKIT_JAVA_HOME\", System.properties['java.home']\n        }", "environment \"CARGOKIT_JAVA_HOME\", System.properties['java.home']\n        }.result.get()")
+        }
+        if (p != txt) f.setText(p, 'UTF-8')
+    }
+}
+
 // sentry_flutter 8.x 的 android/build.gradle 硬编码 languageVersion=1.6，
 // 而 Kotlin 2.x 编译器已不再支持 1.6（最低 2.0），会导致 :sentry_flutter:compileReleaseKotlin 失败。
 // 这里统一把子模块的 Kotlin languageVersion 抬到 2.0（sentry 的 Kotlin 代码本就用新语法，覆盖安全）。

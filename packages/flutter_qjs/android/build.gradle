@@ -20,7 +20,7 @@ android {
         namespace 'soko.ekibun.flutter_qjs'
     }
 
-    compileSdk 34
+    compileSdk 37
     ndkVersion "28.0.13004108"
 
     compileOptions {

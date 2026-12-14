@@ -20,7 +20,7 @@ android {
         namespace = "org.pkuism.flutter_saf"
     }
 
-    compileSdk = 34
+    compileSdk = 37
 
     splits{
         abi {

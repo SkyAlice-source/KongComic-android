@@ -33,7 +33,9 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.KongComic.reader"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.x 依赖 androidx.core 1.19，硬性要求 compileSdk 37。
+    // Flutter 3.44 的 flutter.compileSdkVersion 仍为 36，故显式覆盖到 37。
+    compileSdk = 37
     // Gradle 10 起移除「空格赋值」语法（`prop value`），统一写成 `prop = value`
     ndkVersion = "28.2.13676358"
     externalNativeBuild {
