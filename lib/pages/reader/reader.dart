@@ -57,6 +57,10 @@ part 'chapter_image_picker.dart';
 
 part 'images.dart';
 
+part 'images_gallery.dart';
+
+part 'images_continuous.dart';
+
 part 'gesture.dart';
 
 part 'comic_image.dart';
