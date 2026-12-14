@@ -55,7 +55,7 @@ Future<void> init() async {
 
   // Critical path - must complete before UI renders
   await App.init().wait();
-  await SingleInstanceCookieJar.createInstance();
+  await SingleInstanceCookieJar.createInstance().wait();
   try {
     var criticalFutures = [
       App.initComponents(),
@@ -71,12 +71,16 @@ Future<void> init() async {
   } catch (e, s) {
     Log.error("init", "$e\n$s");
   }
-  CacheManager().setLimitSize(appdata.settings['cacheSize']);
-  await _checkOldConfigs();
-  await initAutoBackup().wait();
-  await initFollowUpdateWorker().wait();
-  await AppNotifications.init().wait();
-  DownloadNotifier.start();
+  try {
+    CacheManager().setLimitSize(appdata.settings['cacheSize']);
+    await _checkOldConfigs();
+    await initAutoBackup().wait();
+    await initFollowUpdateWorker().wait();
+    await AppNotifications.init().wait();
+    DownloadNotifier.start();
+  } catch (e, s) {
+    Log.error("init", "Post-init step failed: $e\n$s");
+  }
 
   // Non-critical path - schedule to run after the UI is rendered
   _scheduleDeferredInit();

@@ -148,6 +148,7 @@ class _CategoriesPageState extends State<CategoriesPage>
     }
 
     return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
       // 整页（标签栏 + 内容）一起从系统返回手势里让出**顶部一条带**：
       // [kSystemGestureExclusionBand] 之内贴边横滑 = 切分类（系统不接管），
       // 之下贴边横滑 = 系统返回（滑动退出）。压到子页面下面时立刻撤销，
@@ -335,16 +336,20 @@ class _CategoryPageState extends State<_CategoryPage> {
       children.add(
         _chipRow([
           if (data.enableRankingPage)
-            _FilterChip(
+            KcPillChip(
               label: "Ranking".tl,
               selected: false,
+              surface: true,
+              horizontalPadding: kcSpaceLg,
               onTap: () =>
                   context.to(() => RankingPage(categoryKey: data.key)),
             ),
           for (var b in data.buttons)
-            _FilterChip(
+            KcPillChip(
               label: b.label.tl,
               selected: false,
+              surface: true,
+              horizontalPadding: kcSpaceLg,
               onTap: b.onTap,
             ),
         ]),
@@ -395,9 +400,11 @@ class _CategoryPageState extends State<_CategoryPage> {
       children.add(
         _chipRow([
           for (var i = 0; i < items.length; i++)
-            _FilterChip(
+            KcPillChip(
               label: items[i].label.ts(sourceKey),
               selected: _activeKey == '$p:${items[i].label}',
+              surface: true,
+              horizontalPadding: kcSpaceLg,
               onTap: () => _onTapItem(p, items[i], sourceKey, cd),
             ),
         ]),
@@ -605,61 +612,6 @@ class _CategoryPageState extends State<_CategoryPage> {
         ),
       );
         },
-      ),
-    );
-  }
-}
-
-/// 分类筛选胶囊：未选 = 冷灰画布上的纯白胶囊（带极轻投影）；选中 = 实心品牌红 + 纯白字。
-/// AMOLED 下 [kcAccentColor] 自动退化为灰阶高亮。
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final bg = selected ? kcAccentColor(context) : cs.surfaceContainerLow;
-    // 选中态不用外发光红阴影（此前 10dp 红阴影在 48dp ListView 底部被裁切出
-    // 一条明显的分层线）；未选中态保留极轻 Clash 阴影即可。
-    final shadow = selected ? null : kcClashChipShadow(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kcPillRadius),
-          boxShadow: shadow,
-        ),
-        child: Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(kcPillRadius),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(kcPillRadius),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: kcSpaceLg,
-                vertical: kcSpaceSm,
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: kcBody,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? kcOnAccentColor : cs.onSurface,
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

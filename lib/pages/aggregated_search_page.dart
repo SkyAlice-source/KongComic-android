@@ -213,27 +213,26 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
       bool hasError = false,
     }) {
       final bg = selected
-          ? kcAccentColor(context)
+          ? cs.onSurface
           : hasError
           ? cs.surfaceContainer
           : cs.surfaceContainerLow;
       final fg = selected
-          ? kcOnAccentColor
+          ? cs.surface
           : hasError
           ? cs.onSurfaceVariant.withValues(alpha: 0.65)
           : cs.onSurface;
       return KcPressScale(
         pressedScale: 0.96,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(kcPillRadius),
-            boxShadow: selected ? null : kcClashChipShadow(context),
+        child: Material(
+          color: bg,
+          shape: StadiumBorder(
+            side: selected
+                ? BorderSide.none
+                : BorderSide(color: kcTonalBorder(context), width: kcHairline),
           ),
-          child: Material(
-            color: bg,
-            borderRadius: BorderRadius.circular(kcPillRadius),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -257,7 +256,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
                       KcIcon(
                         Symbols.error_rounded,
                         size: 13,
-                        color: selected ? kcOnAccentColor : cs.error,
+                        color: selected ? cs.surface : cs.error,
                       ),
                       const SizedBox(width: kcSpaceXs),
                     ],
@@ -274,13 +273,13 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
               ),
             ),
           ),
-        ),
       );
     }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
       child: SingleChildScrollView(
+        clipBehavior: Clip.none,
         scrollDirection: Axis.horizontal,
         child: Row(
           spacing: kcSpaceSm,
@@ -411,12 +410,9 @@ class _ViewModeSwitch extends StatelessWidget {
                   width: segmentWidth,
                   child: Container(
                     decoration: BoxDecoration(
-                      // 选中 = 实心品牌红，与全站「当前项 / 开关 ON 用
-                      // kcAccentColor」的契约一致（此前白灰滑块与下方红色
-                      // 胶囊语言冲突，用户难一眼看出哪档生效）。AMOLED 下
-                      // 该色自动退化为中性灰面，仍保持零彩色。实心块已足够
-                      // 表达选中，不再叠描边 + 投影三层。
-                      color: kcAccentColor(context),
+                      // 选中滑块统一走墨黑反色（深色 / AMOLED 自动反白），
+                      // 与下方源筛选胶囊及全站 KcChoiceTabBar 视觉同源。
+                      color: cs.onSurface,
                       borderRadius: BorderRadius.circular(kcPillRadius),
                     ),
                   ),
@@ -460,9 +456,7 @@ class _ViewModeSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // 选中块是实心品牌红（AMOLED 下为深灰面），文字必须走 kcOnAccentColor
-    // 白字才有 4.8:1；沿用 cs.onSurface 会在红底上糊成一片。
-    final color = selected ? kcOnAccentColor : cs.onSurfaceVariant;
+    final color = selected ? cs.surface : cs.onSurfaceVariant;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,

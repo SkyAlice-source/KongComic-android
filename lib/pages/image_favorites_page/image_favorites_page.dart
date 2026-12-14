@@ -197,42 +197,43 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
                     (() {
                       final r = ranges[i];
                       final selected = timeFilterSelect == r.range;
-                      return DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(kcPillRadius),
-                          boxShadow: selected ? null : kcClashChipShadow(context),
-                        ),
-                        child: Material(
-                          // 方案 B：时间筛选选中态采用墨黑反色，不与漫画画面色彩争抢。
-                          color: selected
-                              ? cs.onSurface
-                              : cs.surfaceContainerLow,
-                          shape: const StadiumBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => pickTimeRange(r.range),
-                            child: Container(
-                              height: 32,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: kcSpaceMd + 2,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                r.range == TimeRange.all
-                                    ? "${r.label} ${comics.length}"
-                                    : r.label,
-                                style: TextStyle(
-                                  fontSize: kcCaption,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  color: selected
-                                      ? cs.surface
-                                      : cs.onSurfaceVariant,
+                      return Material(
+                        // 方案 B：时间筛选选中态采用墨黑反色，未选态扁平轻描边不浮起。
+                        color: selected
+                            ? cs.onSurface
+                            : cs.surfaceContainerLow,
+                        shape: StadiumBorder(
+                          side: selected
+                              ? BorderSide.none
+                              : BorderSide(
+                                  color: kcTonalBorder(context),
+                                  width: kcHairline,
                                 ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => pickTimeRange(r.range),
+                          child: Container(
+                            height: 32,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceMd + 2,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              r.range == TimeRange.all
+                                  ? "${r.label} ${comics.length}"
+                                  : r.label,
+                              style: TextStyle(
+                                fontSize: kcCaption,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: selected
+                                    ? cs.surface
+                                    : cs.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -245,35 +246,31 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage>
             ),
           ),
           const SizedBox(width: kcSpaceSm),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kcPillRadius),
-              boxShadow: kcClashChipShadow(context),
+          Material(
+            color: cs.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: kcTonalBorder(context), width: kcHairline),
             ),
-            child: Material(
-              color: cs.surfaceContainerLow,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: sort,
-                child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        "Sort".tl,
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurfaceVariant,
-                        ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: sort,
+              child: Container(
+                height: 32,
+                padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      "Sort".tl,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurfaceVariant,
                       ),
-                      const SizedBox(width: 2),
-                      KcIcon(Symbols.keyboard_arrow_down_rounded, size: 13, color: cs.onSurfaceVariant),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 2),
+                    KcIcon(Symbols.keyboard_arrow_down_rounded, size: 13, color: cs.onSurfaceVariant),
+                  ],
                 ),
               ),
             ),

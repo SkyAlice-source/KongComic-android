@@ -25,8 +25,14 @@ LIB = os.path.join(ROOT, "lib")
 
 # 默认值表：`final _data = <String, dynamic>{ ... };`
 _DATA_START = "final _data = <String, dynamic>{"
-# 字面量读取：`appdata.settings['key']` 或 `appdata.settings["key"]`
-USED_RE = re.compile(r"appdata\.settings\[(['\"])([^'\"]+)\1\]")
+# 字面量读取：`appdata.settings['key']` / `appdata.settings["key"]`
+# 以及经 reader 包装器读取：`_readReaderSetting('key')` / `_writeReaderSetting('key')`。
+# 包装器最终仍落到 `appdata.settings[key]`，所以同样必须有默认值；2026-12-05
+# 的消融实验实测出这个盲区：删掉新 key 的默认值后门禁竟仍 PASS（S1）。
+USED_RE = re.compile(
+    r"appdata\.settings\[(['\"])([^'\"]+)\1\]"
+    r"|_(?:read|write)ReaderSetting\(\s*(['\"])([^'\"]+)\3\s*\)"
+)
 # 默认值表内的键：`'key':` 或 `"key":`
 KEY_RE = re.compile(r"""['"]([^'"]+)['"]\s*:""")
 
@@ -59,7 +65,7 @@ def read_used() -> set[str]:
                 continue
             src = open(os.path.join(dirpath, name), encoding="utf-8").read()
             for m in USED_RE.finditer(src):
-                used.add(m.group(2))
+                used.add(m.group(2) or m.group(4))
     return used
 
 

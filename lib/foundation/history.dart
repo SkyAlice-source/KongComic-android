@@ -69,6 +69,20 @@ class History implements Comic {
   /// 1-based.
   Set<String> readEpisode;
 
+  /// 判断某章节是否已读（1-based）。
+  ///
+  /// 普通章节直接查 `'$episode'`；分组章节兼容 `'$group-$groupEpisode'` 与
+  /// 扁平索引 `'$episode'` 两种历史记录格式。统一收口避免调用方再误把 `int`
+  /// 传给 `Set<String>.contains`。
+  bool isEpisodeRead(int episode, {int? group, int? groupEpisode}) {
+    if (group != null && groupEpisode != null) {
+      if (readEpisode.contains('$group-$groupEpisode')) {
+        return true;
+      }
+    }
+    return readEpisode.contains('$episode');
+  }
+
   @override
   int? maxPage;
 
@@ -223,7 +237,8 @@ class HistoryManager with ChangeNotifier {
 
   late Database _db;
 
-  int get length => _db.select("select count(*) from history;").first[0] as int;
+  int get length =>
+      _db.select("select count(*) from history;").first.columnAt(0) as int;
 
   /// Cache of history ids. Improve the performance of find operation.
   Map<String, bool>? _cachedHistoryIds;
@@ -237,7 +252,7 @@ class HistoryManager with ChangeNotifier {
     if (isInitialized) {
       return;
     }
-    _db = sqlite3.open("${App.dataPath}/history.db");
+    _db = App.openAppDatabase('history.db');
 
     _db.execute("""
         create table if not exists history  (
@@ -738,7 +753,7 @@ class HistoryManager with ChangeNotifier {
     var res = _db.select("""
       select count(*) from history;
     """);
-    return res.first[0] as int;
+    return res.first.columnAt(0) as int;
   }
 
   void close() {

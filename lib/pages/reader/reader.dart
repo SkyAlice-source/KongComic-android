@@ -49,6 +49,12 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 part 'scaffold.dart';
 
+part 'scaffold_sheets.dart';
+
+part 'scaffold_status_widgets.dart';
+
+part 'chapter_image_picker.dart';
+
 part 'images.dart';
 
 part 'gesture.dart';

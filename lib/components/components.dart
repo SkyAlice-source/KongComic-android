@@ -77,6 +77,8 @@ part 'select.dart';
 part 'switch.dart';
 part 'side_bar.dart';
 part 'comic.dart';
+part 'comic_list.dart';
+part 'rating.dart';
 part 'effects.dart';
 part 'gesture.dart';
 part 'code.dart';

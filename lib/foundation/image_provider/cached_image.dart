@@ -97,7 +97,9 @@ class CachedImageProvider
               if (ImageDownloader.shouldPurgeUndecodableCache(bytes, url)) {
                 try {
                   await persisted.delete();
-                } catch (_) {}
+                } catch (e) {
+                  debugPrint('Failed to purge undecodable cache ${persisted.path}: $e');
+                }
               } else {
                 return bytes;
               }

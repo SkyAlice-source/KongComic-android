@@ -326,8 +326,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             surfaceContainer: container,
             surfaceContainerHigh: high,
             surfaceContainerHighest: highest,
-            onSurface: const Color(0xFFEDEAEB),
-            onSurfaceVariant: const Color(0xFFA9A6A7),
+            // AMOLED 纯黑下反色主胶囊与正文用柔和纯灰白 #DCDCDC（原 #EDEAEB
+            // 在关灯纯黑底上略刺眼且带暖红调），对比度仍达 14:1 以上，护眼且零偏色。
+            onSurface: const Color(0xFFDCDCDC),
+            onSurfaceVariant: const Color(0xFF9E9E9E),
             outline: const Color(0xFF3A3A3A),
             outlineVariant: const Color(0xFF2A2A2A),
             // 派生容器色一并压成中性灰，确保任何使用 primaryContainer/

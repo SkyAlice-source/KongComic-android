@@ -264,7 +264,7 @@ class LocalFavoritesManager with ChangeNotifier {
 
   Future<void> init() async {
     counts = {};
-    _db = sqlite3.open("${App.dataPath}/local_favorite.db");
+    _db = App.openAppDatabase('local_favorite.db');
     // 后台追更检查跑在另一个 isolate 里，用的是同一个 .db 文件但另一条连接。
     // SQLite 默认 busy timeout 为 0，两个连接同时写会直接抛 database is locked；
     // 设 5 秒等待，让后到的写入排队而不是报错。

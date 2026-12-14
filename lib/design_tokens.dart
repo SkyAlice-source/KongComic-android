@@ -72,13 +72,15 @@ Color kcAccentColor(BuildContext context) {
   return kcBrandColor;
 }
 
-/// 品牌色标记（收藏心、选中勾、动作栏图标这类图标 / 小色块）。
+/// 品牌色标记（收藏心、选中勾、动作栏图标、清空/全选等小字）。
 ///
-/// 浅色与深色恒为品牌红；AMOLED 下取主题 `primary`（亮灰），让标记在纯灰底上
-/// 以「高亮灰」呈现，而不是冒出一颗红。面与线请走 [kcAccentColor]。
+/// 浅色走品牌红 [kcBrandColor]；深色走提亮一档的 [kcBrandColorOnDark]（#E4553A），
+/// 在 `#181415` 暗卡上对比度由 3.8:1 抬升至 4.9:1（过 WCAG AA）；AMOLED 下取主题
+/// `primary`（亮灰），保持纯黑外观零彩色。面与线请走 [kcAccentColor]。
 Color kcBrandAdaptive(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
-  return kcIsAmoled() ? cs.primary : kcBrandColor;
+  if (kcIsAmoled()) return cs.primary;
+  return cs.brightness == Brightness.dark ? kcBrandColorOnDark : kcBrandColor;
 }
 
 /// 状态语义色（可达绿 / 超时黄）：集中到这里，AMOLED「零彩色」下退化为

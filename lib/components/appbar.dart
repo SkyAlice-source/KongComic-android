@@ -523,14 +523,13 @@ class _AppTabBarState extends State<AppTabBar> {
 
   void initPainter() {
     var old = painter;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     painter = _IndicatorPainter(
       controller: _controller,
-      // 选中胶囊走品牌红：AMOLED 的灰阶 primary 会把它做成一颗近白色药丸，
-      // 纯黑底上又亮又平；红色既是全站唯一强调色，也能和阅读 CTA / 开关同源。
-      color: kcAccentColor(context),
-      // 红底上必须配白字：AMOLED 的 onPrimary 是黑，红底黑字既脏又只有 4.3:1。
-      glow: isDark,
+      // 选中滑块统一走墨黑实心（深色 / AMOLED 自动反白），与漫画详情页主胶囊
+      // 和全站筛选胶囊同源，避免大块红药丸与封面色彩争抢。
+      color: cs.onSurface,
+      glow: false,
       padding: tabPadding,
       radius: tabRadius,
     );
@@ -657,7 +656,7 @@ class _AppTabBarState extends State<AppTabBar> {
           child: DefaultTextStyle(
             style: DefaultTextStyle.of(context).style.copyWith(
               color: i == _controller.animation?.value.round()
-                  ? kcOnAccentColor
+                  ? context.colorScheme.surface
                   : context.colorScheme.onSurface,
               fontWeight: FontWeight.w500,
             ),

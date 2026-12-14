@@ -25,7 +25,7 @@ from collections import Counter
 BASELINE = {
     "ts": 0,           # ts.sNN / AppFontSizes.sNN：已全部迁移，旧表定义也已删除
     "literal": 0,      # 裸数字 fontSize：已全部令牌化
-    "kcFont": 39,      # kcFontNN 精确值：剩 kcFont13(徽章/等宽例外) + kcFont15/11/22/24
+    "kcFont": 36,      # kcFontNN 精确值：剩 kcFont13(徽章/等宽例外) + kcFont15/11/22/24
 }
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")

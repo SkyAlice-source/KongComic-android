@@ -181,8 +181,22 @@ void main() {
       final element = tester.element(find.byType(KcCard));
       expect(kcIsAmoled(), isTrue);
       expect(kcAccentColor(element), isNot(kcBrandColor));
+      expect(kcBrandAdaptive(element), isNot(kcBrandColor));
+      expect(kcBrandAdaptive(element), isNot(kcBrandColorOnDark));
 
       await expectAccessible(tester, contrast: true);
+    });
+
+    testWidgets('深色（非 AMOLED）：kcBrandAdaptive 自动提亮至 kcBrandColorOnDark', (
+      tester,
+    ) async {
+      appdata.settings['theme_mode'] = 'dark';
+      await tester.pumpWidget(
+        host(const SizedBox(), brightness: Brightness.dark),
+      );
+      final element = tester.element(find.byType(SizedBox));
+      expect(kcIsAmoled(), isFalse);
+      expect(kcBrandAdaptive(element), kcBrandColorOnDark);
     });
   });
 

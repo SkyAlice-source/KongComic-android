@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/appdata.dart';
 import 'package:path/path.dart' as p;
@@ -113,7 +113,9 @@ class CustomCoverManager {
     if (oldPath != null) {
       try {
         await File(oldPath).delete();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to delete old custom cover $oldPath: $e');
+      }
     }
     appdata.implicitData[_key] = covers;
     appdata.writeImplicitData();

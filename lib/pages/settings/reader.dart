@@ -107,46 +107,45 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       return Expanded(
         child: KcPressScale(
           pressedScale: 0.97,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
+          child: Material(
+            color: active ? cs.onSurface : cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(kcRadius16),
-              boxShadow: active ? null : kcClashChipShadow(context),
+              side: active
+                  ? BorderSide.none
+                  : BorderSide(color: kcTonalBorder(context), width: kcHairline),
             ),
-            child: Material(
-              color: active ? kcAccentColor(context) : cs.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(kcRadius16),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: kcSpaceMd,
-                    vertical: 11,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      KcIcon(
-                        icon,
-                        size: 16,
-                        color: active ? kcOnAccentColor : cs.onSurfaceVariant,
-                        filled: active,
-                      ),
-                      const SizedBox(width: kcSpace6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: kcBody,
-                            fontWeight: FontWeight.w600,
-                            color: active ? kcOnAccentColor : cs.onSurface,
-                          ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceMd,
+                  vertical: 11,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    KcIcon(
+                      icon,
+                      size: 16,
+                      color: active ? cs.surface : cs.onSurfaceVariant,
+                      filled: active,
+                    ),
+                    const SizedBox(width: kcSpace6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w600,
+                          color: active ? cs.surface : cs.onSurface,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

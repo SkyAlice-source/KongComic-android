@@ -316,8 +316,12 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
       child: KcPressScale(
         pressedScale: 0.96,
         child: Material(
-          color: selected ? kcAccentColor(context) : cs.surface,
-          borderRadius: BorderRadius.circular(kcPillRadius),
+          color: selected ? cs.onSurface : cs.surface,
+          shape: StadiumBorder(
+            side: selected
+                ? BorderSide.none
+                : BorderSide(color: kcTonalBorder(context), width: kcHairline),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => _write('comicTileScale', targetScale, rebuildApp: false),
@@ -329,7 +333,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
                 style: TextStyle(
                   fontSize: kcCaption,
                   fontWeight: FontWeight.w600,
-                  color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
+                  color: selected ? cs.surface : cs.onSurfaceVariant,
                 ),
               ),
             ),
@@ -347,7 +351,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
   }) {
     final selected = _homeStyle == value;
     final cs = Theme.of(context).colorScheme;
-    final accent = kcAccentColor(context);
+    final borderAccent = kcBrandAdaptive(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -368,7 +372,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(kcRadius16),
                 border: Border.all(
-                  color: selected ? accent : Colors.transparent,
+                  color: selected ? borderAccent : Colors.transparent,
                   width: selected ? 1.5 : kcHairline,
                 ),
               ),
@@ -423,7 +427,9 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
   Widget _buildModeCard(String mode) {
     final selected = _mode == mode;
     final cs = Theme.of(context).colorScheme;
-    final accent = kcAccentColor(context);
+    // AMOLED 下 kcAccentColor 为深灰 surfaceContainerHigh，与预览暗卡几乎同色；
+    // 边框改用 kcBrandAdaptive（AMOLED 为亮灰 primary，深/浅色为品牌红），选中态清晰可辨。
+    final borderAccent = kcBrandAdaptive(context);
 
     return Semantics(
       button: true,
@@ -442,10 +448,10 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(kcCardRadius),
               color: selected
-                  ? accent.withValues(alpha: 0.08)
+                  ? borderAccent.withValues(alpha: 0.08)
                   : cs.surface,
               border: Border.all(
-                color: selected ? accent : Colors.transparent,
+                color: selected ? borderAccent : Colors.transparent,
                 width: selected ? 1.6 : 1,
               ),
             ),

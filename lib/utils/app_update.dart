@@ -635,7 +635,9 @@ class AppUpdate {
       if (apk.existsSync()) {
         try {
           apk.deleteSync();
-        } catch (_) {}
+        } catch (e) {
+          Log.warning("AppUpdate", "Failed to delete invalid cached APK: $e");
+        }
       }
       return false;
     }
@@ -816,7 +818,9 @@ class AppUpdate {
         // of re-verifying the same bad bytes.
         try {
           await apk.delete();
-        } catch (_) {}
+        } catch (e) {
+          Log.warning("AppUpdate", "Failed to delete hash-mismatched APK: $e");
+        }
         throw UpdateHashException(expected, actual);
       }
     }

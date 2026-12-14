@@ -18,6 +18,21 @@ class DownloadingPage extends StatefulWidget {
 class _DownloadingPageState extends State<DownloadingPage>
     with AutoListenMixin {
   DownloadTask? firstTask;
+  AutoListenHandle? _firstTaskHandle;
+
+  void _bindFirstTask(DownloadTask? current) {
+    // DownloadTask 重写了 ==（按 id/comicType）：队头任务取消后重新添加
+    // 同一漫画时是「新实例、相等值」，用 != 会误判未变，监听仍挂在已移出
+    // 队列的旧实例上 → 新任务进度不刷新、旧监听泄漏。必须比 identical。
+    if (!identical(current, firstTask)) {
+      _firstTaskHandle?.cancel();
+      _firstTaskHandle = null;
+      firstTask = current;
+      if (current != null) {
+        _firstTaskHandle = listen(current, update);
+      }
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -25,15 +40,7 @@ class _DownloadingPageState extends State<DownloadingPage>
     // Guard against re-registering the same listener: this hook can fire
     // several times, which would make [update] run (and setState) once per
     // duplicate registration.
-    final current = LocalManager().downloadingTasks.firstOrNull;
-    // DownloadTask 重写了 ==（按 id/comicType）：队头任务取消后重新添加
-    // 同一漫画时是「新实例、相等值」，用 != 会误判未变，监听仍挂在已移出
-    // 队列的旧实例上 → 新任务进度不刷新、旧监听泄漏。必须比 identical。
-    if (!identical(current, firstTask)) {
-      firstTask?.removeListener(update);
-      firstTask = current;
-      firstTask?.addListener(update);
-    }
+    _bindFirstTask(LocalManager().downloadingTasks.firstOrNull);
   }
 
   @override
@@ -42,19 +49,8 @@ class _DownloadingPageState extends State<DownloadingPage>
     super.initState();
   }
 
-  @override
-  void dispose() {
-    firstTask?.removeListener(update);
-    super.dispose();
-  }
-
   void update() {
-    var currentFirstTask = LocalManager().downloadingTasks.firstOrNull;
-    if (!identical(currentFirstTask, firstTask)) {
-      firstTask?.removeListener(update);
-      firstTask = currentFirstTask;
-      firstTask?.addListener(update);
-    }
+    _bindFirstTask(LocalManager().downloadingTasks.firstOrNull);
     if (mounted) {
       setState(() {});
     }

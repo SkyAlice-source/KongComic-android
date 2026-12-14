@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:kong_comic/foundation/history.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
@@ -156,6 +157,49 @@ class _App {
       // Keep the compile-time default if PackageInfo is unavailable.
     }
     isInitialized = true;
+  }
+
+  final Map<String, String> _openedDbPaths = {};
+
+  /// 返回指定数据库文件当前实际打开的路径（正常为主目录，触发降级时为兜底目录）。
+  String appDatabasePath(String fileName) =>
+      _openedDbPaths[fileName] ?? '$dataPath/$fileName';
+
+  /// 打开应用 SQLite 数据库，主目录不可写/损坏（如模拟器热覆盖安装触发
+  /// `SqliteException(14)`）时自动降级到外置存储或临时目录，防止启动阶段抛未捕获
+  /// 异常卡死在首屏 Logo。
+  Database openAppDatabase(String fileName) {
+    final primaryPath = '$dataPath/$fileName';
+    try {
+      final db = sqlite3.open(primaryPath);
+      _openedDbPaths[fileName] = primaryPath;
+      return db;
+    } on SqliteException catch (e, s) {
+      Log.error(
+        "DB",
+        "Failed to open $primaryPath ($e), falling back to secondary storage",
+        s,
+      );
+      final candidates = <String>[
+        if (externalStoragePath != null) externalStoragePath!,
+        Directory.systemTemp.path,
+      ];
+      Object? lastError;
+      for (final base in candidates) {
+        try {
+          final fallbackDir = Directory('$base/kong_comic_db_fallback');
+          fallbackDir.createSync(recursive: true);
+          final fallbackPath = '${fallbackDir.path}/$fileName';
+          final db = sqlite3.open(fallbackPath);
+          _openedDbPaths[fileName] = fallbackPath;
+          return db;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      Log.error("DB", "All fallback paths failed for $fileName: $lastError");
+      rethrow;
+    }
   }
 
   Future<void> initComponents() async {

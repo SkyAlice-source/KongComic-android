@@ -82,6 +82,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   bool isDownloaded = false;
 
   DownloadTask? _downloadTask;
+  AutoListenHandle? _downloadTaskHandle;
 
   void _findDownloadTask() {
     var target = LocalManager().downloadingTasks
@@ -93,10 +94,15 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               t.comicType == ComicType.fromKey(widget.sourceKey),
           orElse: () => null,
         );
-    if (target != _downloadTask) {
-      _downloadTask?.removeListener(_onDownloadProgress);
+    // DownloadTask 重写了 ==（按 id/comicType），取消后重新添加同一漫画会生成
+    // 新实例但值相等，必须按 identical 判断，避免继续监听已移出队列的旧实例。
+    if (!identical(target, _downloadTask)) {
+      _downloadTaskHandle?.cancel();
+      _downloadTaskHandle = null;
       _downloadTask = target;
-      _downloadTask?.addListener(_onDownloadProgress);
+      if (target != null) {
+        _downloadTaskHandle = listen(target, _onDownloadProgress);
+      }
     }
   }
 
@@ -179,7 +185,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   @override
   void dispose() {
     scrollController.dispose();
-    _downloadTask?.removeListener(_onDownloadProgress);
     super.dispose();
   }
 
@@ -247,11 +252,35 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 const SizedBox(height: kcSpaceSm),
                 FloatingActionButton.extended(
                   heroTag: 'comicReadFab',
-                  backgroundColor: kcAccentColor(context),
-                  foregroundColor: kcOnAccentColor,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                      width: kcHairline,
+                    ),
+                  ),
+                  elevation: 0,
+                  highlightElevation: 0,
+                  focusElevation: 0,
+                  hoverElevation: 0,
+                  disabledElevation: 0,
+                  backgroundColor: Theme.of(context).colorScheme.onSurface,
+                  foregroundColor: Theme.of(context).colorScheme.surface,
                   onPressed: hasReadHistory ? continueRead : () => read(),
-                  icon: const Icon(Symbols.menu_book_rounded),
-                  label: Text((hasReadHistory ? 'Continue' : 'Read').tl),
+                  icon: KcIcon(
+                    Symbols.play_arrow_rounded,
+                    size: 20,
+                    filled: true,
+                    color: kcIsAmoled()
+                        ? Theme.of(context).colorScheme.surface
+                        : kcAccentColor(context),
+                  ),
+                  label: Text(
+                    (hasReadHistory ? 'Continue' : 'Read').tl,
+                    style: const TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             )

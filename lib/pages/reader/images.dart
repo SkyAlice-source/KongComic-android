@@ -1237,7 +1237,10 @@ class _ContinuousModeState extends State<_ContinuousMode>
         try {
           var newOffset = scrollController.offset + pixelsPerTick;
           scrollController.jumpTo(newOffset);
-        } catch (_) {}
+        } catch (e) {
+          // 列表尚未挂载或正处于切换中时忽略单帧自动滚动。
+          debugPrint('Auto-scroll tick skipped: $e');
+        }
       },
     );
   }

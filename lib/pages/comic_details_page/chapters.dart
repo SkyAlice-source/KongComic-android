@@ -233,9 +233,16 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                               pressedScale: 0.96,
                               child: Material(
                                 color: active
-                                    ? kcAccentColor(context)
+                                    ? cs.onSurface
                                     : cs.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(kcPillRadius),
+                                shape: StadiumBorder(
+                                  side: active
+                                      ? BorderSide.none
+                                      : BorderSide(
+                                          color: kcTonalBorder(context),
+                                          width: kcHairline,
+                                        ),
+                                ),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
                                   onTap: () => setState(() => _selectedRange = r),
@@ -250,7 +257,7 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                                         fontSize: kcCaption,
                                         fontWeight: FontWeight.w600,
                                         color: active
-                                            ? kcOnAccentColor
+                                            ? cs.surface
                                             : cs.onSurfaceVariant,
                                       ),
                                     ),
@@ -276,7 +283,7 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                 }
                 var key = chapters.ids.elementAt(i);
                 var value = chapters[key]!;
-                bool visited = (history?.readEpisode ?? {}).contains(i + 1);
+                bool visited = history?.isEpisodeRead(i + 1) ?? false;
                 bool isCurrent = history != null && (i + 1) == history!.ep;
                 return _buildChapterTile(
                   context,
@@ -502,14 +509,14 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
                   }
                   chapterIndex += chapters.getGroupByIndex(j).length;
                 }
-                String rawIndex = (chapterIndex + 1).toString();
-                String groupedIndex = "${index + 1}-${i + 1}";
                 bool visited = false;
                 bool isCurrent = false;
                 if (history != null) {
-                  visited =
-                      history!.readEpisode.contains(groupedIndex) ||
-                      history!.readEpisode.contains(rawIndex);
+                  visited = history!.isEpisodeRead(
+                    chapterIndex + 1,
+                    group: index + 1,
+                    groupEpisode: i + 1,
+                  );
                   isCurrent = (chapterIndex + 1) == history!.ep;
                 }
                 return _buildChapterTile(

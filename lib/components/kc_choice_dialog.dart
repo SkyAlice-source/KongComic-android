@@ -218,7 +218,7 @@ class KcChoiceTabBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kcPillRadius),
-        boxShadow: kcClashChipShadow(context),
+        border: Border.all(color: kcTonalBorder(context), width: kcHairline),
       ),
       child: Row(
         children: [

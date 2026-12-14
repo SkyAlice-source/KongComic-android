@@ -164,16 +164,16 @@ class LocalComic with HistoryMixin implements Comic {
   );
 
   LocalComic.fromRow(Row row)
-    : id = row[0] as String,
-      title = row[1] as String,
-      subtitle = row[2] as String,
-      tags = _safeDecodeList(row[3]),
-      directory = row[4] as String,
-      chapters = _safeDecodeChapters(row[5]),
-      cover = row[6] as String,
-      comicType = ComicType(row[7] as int),
-      downloadedChapters = _safeDecodeList(row[8]),
-      createdAt = DateTime.fromMillisecondsSinceEpoch(row[9] as int);
+    : id = row.columnAt(0) as String,
+      title = row.columnAt(1) as String,
+      subtitle = row.columnAt(2) as String,
+      tags = _safeDecodeList(row.columnAt(3)),
+      directory = row.columnAt(4) as String,
+      chapters = _safeDecodeChapters(row.columnAt(5)),
+      cover = row.columnAt(6) as String,
+      comicType = ComicType(row.columnAt(7) as int),
+      downloadedChapters = _safeDecodeList(row.columnAt(8)),
+      createdAt = DateTime.fromMillisecondsSinceEpoch(row.columnAt(9) as int);
 
   File get coverFile => File(FilePath.join(baseDir, cover));
 
@@ -603,7 +603,9 @@ class LocalManager with ChangeNotifier {
               }
               try {
                 if (target.existsSync()) target.deleteSync();
-              } catch (_) {}
+              } catch (e) {
+                Log.warning("IO", "Failed to remove existing target ${target.path}: $e");
+              }
               if (target.path.startsWith('content://') ||
                   target.path.startsWith('android://')) {
                 // SAF destination: dart:io's File.copySync does not understand
@@ -738,7 +740,9 @@ class LocalManager with ChangeNotifier {
         for (var entity in rootDir.listSync(recursive: false)) {
           used.add(p.basename(entity.path));
         }
-      } catch (_) {}
+      } catch (e) {
+        Log.warning("IO", "Failed to list target root $root: $e");
+      }
       for (var comic in comics) {
         var source = Directory(comic.baseDir);
         bool exists;
@@ -772,7 +776,9 @@ class LocalManager with ChangeNotifier {
             if (await destination.exists()) {
               await destination.delete(recursive: true);
             }
-          } catch (_) {}
+          } catch (e) {
+            Log.warning("IO", "Failed to clean up partial move ${destination.path}: $e");
+          }
           failed++;
           continue;
         }
@@ -967,7 +973,9 @@ class LocalManager with ChangeNotifier {
       fallback = FilePath.join(App.dataPath, 'local');
       try {
         Directory(fallback).createSync(recursive: true);
-      } catch (_) {}
+      } catch (e) {
+        Log.warning("IO", "Failed to create fallback dir $fallback: $e");
+      }
     }
     if (p.equals(previousPath, fallback)) {
       // 默认目录就是当前目录，切换毫无意义，也不必打扰用户。
@@ -1034,7 +1042,9 @@ class LocalManager with ChangeNotifier {
     _pendingFallback = null;
     try {
       File(FilePath.join(App.dataPath, _pathFallbackFile)).deleteIgnoreError();
-    } catch (_) {}
+    } catch (e) {
+      Log.warning("IO", "Failed to delete path fallback marker: $e");
+    }
     notifyListeners();
   }
 
@@ -1402,7 +1412,7 @@ class LocalManager with ChangeNotifier {
   }
 
   Future<void> init() async {
-    _db = sqlite3.open('${App.dataPath}/local.db');
+    _db = App.openAppDatabase('local.db');
     _db.execute('''
       CREATE TABLE IF NOT EXISTS comics (
         id TEXT NOT NULL,
@@ -1492,7 +1502,7 @@ class LocalManager with ChangeNotifier {
     if (res.isEmpty) {
       return '1';
     }
-    return (int.parse((res.first[0])) + 1).toString();
+    return (int.parse(res.first.columnAt(0) as String) + 1).toString();
   }
 
   Future<void> add(LocalComic comic, [String? id]) async {
@@ -1627,7 +1637,7 @@ class LocalManager with ChangeNotifier {
     final res = _db.select('''
       SELECT COUNT(*) FROM comics;
     ''');
-    return res.first[0] as int;
+    return res.first.columnAt(0) as int;
   }
 
   LocalComic? findByName(String name) {

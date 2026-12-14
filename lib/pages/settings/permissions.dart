@@ -35,6 +35,7 @@ Future<bool> setStoragePathWithPrompt(BuildContext context, String path) async {
     return false;
   }
   final existingCount = await manager.countConflicts(path);
+  if (!context.mounted) return false;
   bool overwrite = true;
   if (existingCount > 0) {
     final choice = await showDialog<_ConflictChoice>(
@@ -107,7 +108,9 @@ Future<bool> useDownloadComicFolder(BuildContext context) async {
           ],
         ),
       );
-      if (open == true) await openStoragePermission(context);
+      if (open == true && context.mounted) {
+        await openStoragePermission(context);
+      }
       return false;
     }
     if (context.mounted) {
@@ -303,7 +306,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
                 }
               }
               final opened = await AppNotifications.openSettings();
-              if (!mounted || opened) return;
+              if (!context.mounted || opened) return;
               context.showMessage(
                 message:
                     "Cannot open system settings. Please grant the permission manually."
@@ -325,7 +328,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
             actionTitle: "Open".tl,
             callback: () async {
               final opened = await AppPower.requestIgnoreBatteryOptimizations();
-              if (!mounted || opened) return;
+              if (!context.mounted || opened) return;
               context.showMessage(
                 message:
                     "Cannot open system settings. Please grant the permission manually."
@@ -346,7 +349,7 @@ class _PermissionsSettingsState extends State<PermissionsSettings>
             actionTitle: "Open".tl,
             callback: () async {
               final opened = await App.openInstallPermissionSettings();
-              if (!mounted || opened) return;
+              if (!context.mounted || opened) return;
               context.showMessage(
                 message:
                     "Cannot open system settings. Please grant the permission manually."

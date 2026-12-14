@@ -1593,7 +1593,7 @@ class _BentoHeroInfoState extends State<_BentoHeroInfo> with AutoListenMixin {
                     KcPressScale(
                       pressedScale: 0.97,
                       child: Material(
-                        color: kcAccentColor(context),
+                        color: cs.onSurface,
                         shape: const StadiumBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
@@ -1609,7 +1609,9 @@ class _BentoHeroInfoState extends State<_BentoHeroInfo> with AutoListenMixin {
                                 KcIcon(
                                   Symbols.play_arrow_rounded,
                                   size: 15,
-                                  color: kcOnAccentColor,
+                                  color: kcIsAmoled()
+                                      ? cs.surface
+                                      : kcAccentColor(context),
                                   filled: true,
                                 ),
                                 const SizedBox(width: kcSpace6),
@@ -1617,10 +1619,10 @@ class _BentoHeroInfoState extends State<_BentoHeroInfo> with AutoListenMixin {
                                   history != null
                                       ? "Continue Reading".tl
                                       : "Read Now".tl,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: kcBody,
                                     fontWeight: FontWeight.w600,
-                                    color: kcOnAccentColor,
+                                    color: cs.surface,
                                   ),
                                 ),
                               ],
@@ -1630,28 +1632,27 @@ class _BentoHeroInfoState extends State<_BentoHeroInfo> with AutoListenMixin {
                       ),
                     ),
                     const SizedBox(width: kcSpaceSm),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(kcPillRadius),
-                        boxShadow: kcClashChipShadow(context),
+                    Material(
+                      color: cs.surfaceContainerLow,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: kcTonalBorder(context),
+                          width: kcHairline,
+                        ),
                       ),
-                      child: Material(
-                        color: cs.surfaceContainerLow,
-                        shape: const StadiumBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: openDetail,
-                          child: Container(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 15),
-                            alignment: Alignment.center,
-                            child: Text(
-                              "Details".tl,
-                              style: TextStyle(
-                                fontSize: kcBody,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
-                              ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: openDetail,
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                          alignment: Alignment.center,
+                          child: Text(
+                            "Details".tl,
+                            style: TextStyle(
+                              fontSize: kcBody,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurface,
                             ),
                           ),
                         ),
@@ -1872,6 +1873,7 @@ class _ClashBentoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
     final tint = accent ? kcBrandAdaptive(context) : cs.onSurfaceVariant;
     return KcPressScale(
       pressedScale: 0.97,
@@ -1882,7 +1884,14 @@ class _ClashBentoCard extends StatelessWidget {
         ),
         child: Material(
           color: kcTonalCard(context),
-          borderRadius: BorderRadius.circular(kcRadius22),
+          // 深色 / AMOLED 下无弥散投影，补一条 0.8dp 极细发丝描边，让纯黑底上的
+          // 4 张 Bento 卡片边缘依然清晰利落，不融进背景。
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kcRadius22),
+            side: isDark
+                ? BorderSide(color: kcTonalBorder(context), width: kcHairline)
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

@@ -265,14 +265,14 @@ class _AppSettingsState extends State<AppSettings> {
                 await CacheManager().clear();
               } catch (e, s) {
                 Log.error("Cache", "Failed to clear cache: $e", s);
-                if (mounted) {
+                if (context.mounted) {
                   context.showMessage(message: friendlyError(e));
                 }
                 return;
               } finally {
                 loadingDialog.close();
               }
-              if (!mounted) return;
+              if (!context.mounted) return;
               context.showMessage(message: "Cache cleared".tl);
               setState(() {});
             },
@@ -348,7 +348,9 @@ class _AppSettingsState extends State<AppSettings> {
                       var choice = await _showImportModeDialog(context);
                       if (choice == null || choice == _ConflictChoice.cancel) {
                         cancelled = true;
-                        context.showMessage(message: "Import cancelled".tl);
+                        if (context.mounted) {
+                          context.showMessage(message: "Import cancelled".tl);
+                        }
                       } else {
                         needRestart = await importAppData(
                           cacheFile,
@@ -533,7 +535,7 @@ class _AppSettingsState extends State<AppSettings> {
                     );
                     canAuthenticate = false;
                   }
-                  if (!mounted) return;
+                  if (!context.mounted) return;
                   if (!canAuthenticate) {
                     context.showMessage(message: "Biometrics not supported".tl);
                     setState(() {
@@ -609,8 +611,12 @@ class _StoragePathCard extends StatelessWidget {
       return KcPressScale(
         pressedScale: 0.96,
         child: Material(
-          color: primary ? kcAccentColor(context) : cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(kcPillRadius),
+          color: primary ? cs.onSurface : cs.surfaceContainerLow,
+          shape: StadiumBorder(
+            side: primary
+                ? BorderSide.none
+                : BorderSide(color: kcTonalBorder(context), width: kcHairline),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -625,7 +631,7 @@ class _StoragePathCard extends StatelessWidget {
                   KcIcon(
                     icon,
                     size: 16,
-                    color: primary ? kcOnAccentColor : cs.onSurface,
+                    color: primary ? cs.surface : cs.onSurface,
                   ),
                   const SizedBox(width: kcSpace6),
                   Text(
@@ -633,7 +639,7 @@ class _StoragePathCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: kcCaption,
                       fontWeight: FontWeight.w600,
-                      color: primary ? kcOnAccentColor : cs.onSurface,
+                      color: primary ? cs.surface : cs.onSurface,
                     ),
                   ),
                 ],
@@ -1542,8 +1548,12 @@ List<Widget> _buildConflictActions(BuildContext context) {
     return KcPressScale(
       pressedScale: 0.96,
       child: Material(
-        color: primary ? kcAccentColor(context) : cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(kcPillRadius),
+        color: primary ? cs.onSurface : cs.surfaceContainerLow,
+        shape: StadiumBorder(
+          side: primary
+              ? BorderSide.none
+              : BorderSide(color: kcTonalBorder(context), width: kcHairline),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => Navigator.of(context).pop(choice),
@@ -1557,7 +1567,7 @@ List<Widget> _buildConflictActions(BuildContext context) {
               style: TextStyle(
                 fontSize: kcBody,
                 fontWeight: FontWeight.w600,
-                color: primary ? kcOnAccentColor : cs.onSurface,
+                color: primary ? cs.surface : cs.onSurface,
               ),
             ),
           ),
@@ -1647,7 +1657,9 @@ Future<int> _calcDirBytesInIsolate(String path) => Isolate.run(() {
     if (entity is File) {
       try {
         sum += entity.lengthSync();
-      } catch (_) {}
+      } catch (_) {
+        // 统计期间文件可能被并发清理，跳过单文件。
+      }
     }
   }
   return sum;
@@ -1687,8 +1699,12 @@ class _StorageOverviewCardState extends State<_StorageOverviewCard> {
       return KcPressScale(
         pressedScale: 0.96,
         child: Material(
-          color: selected ? kcAccentColor(context) : cs.surface,
-          borderRadius: BorderRadius.circular(kcPillRadius),
+          color: selected ? cs.onSurface : cs.surface,
+          shape: StadiumBorder(
+            side: selected
+                ? BorderSide.none
+                : BorderSide(color: kcTonalBorder(context), width: kcHairline),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => widget.onLimitChanged(mb),
@@ -1702,7 +1718,7 @@ class _StorageOverviewCardState extends State<_StorageOverviewCard> {
                 style: TextStyle(
                   fontSize: kcCaption,
                   fontWeight: FontWeight.w600,
-                  color: selected ? kcOnAccentColor : cs.onSurfaceVariant,
+                  color: selected ? cs.surface : cs.onSurfaceVariant,
                 ),
               ),
             ),

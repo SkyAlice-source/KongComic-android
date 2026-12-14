@@ -41,7 +41,7 @@ Future<void> initAutoSourceUpdate() async {
     final summary = await autoUpdateAllSources();
     if (summary.total == 0 || !App.isInitialized) return;
     final context = App.rootNavigatorKey.currentContext;
-    if (context == null) return;
+    if (context == null || !context.mounted) return;
     var message = "Auto update sources result".tlParams({
       'ok': summary.ok.toString(),
       'fail': summary.fail.toString(),

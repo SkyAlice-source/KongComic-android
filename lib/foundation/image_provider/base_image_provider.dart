@@ -148,7 +148,9 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         if (!pixelFailure && enableResize) {
           try {
             return await decodeWithBuffer(data!, useResize: false);
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('Unresized image decode fallback failed: $e');
+          }
         }
 
         // 兜底 2：Skia 解码/解压失败（含 Could not decompress image、AVIF、
@@ -167,7 +169,9 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
               await codec.getNextFrame();
               try {
                 await CacheManager().writeCache(cacheKey, converted);
-              } catch (_) {}
+              } catch (e) {
+                debugPrint('Failed to persist platform-decoded cache $cacheKey: $e');
+              }
               return codec;
             } catch (_) {
               // 兜底字节仍解不了，继续走错误处理。

@@ -318,7 +318,7 @@ class _NetworkErrorState extends State<NetworkError> {
             vertical: kcSpaceMd,
           ),
           decoration: BoxDecoration(
-            color: cs.surfaceContainerLow,
+            color: kcTonalChip(context),
             borderRadius: BorderRadius.circular(kcCardRadius),
           ),
           child: Row(
@@ -420,7 +420,7 @@ class _NetworkErrorState extends State<NetworkError> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(kcSpaceMd),
                       decoration: BoxDecoration(
-                        color: cs.surfaceContainerLow,
+                        color: kcTonalChip(context),
                         borderRadius: BorderRadius.circular(kcCardRadius),
                       ),
                       child: ConstrainedBox(
@@ -459,6 +459,17 @@ class _NetworkErrorState extends State<NetworkError> {
       ),
     );
 
+    // 根 tab 页底部有浮岛导航栏，错误卡片若不预留底边距，底部的「去看本地漫画 /
+    // 重试 / 查看详情」按钮会被浮岛底栏压住点不到（K70 实机验证）。
+    final pane = context.findAncestorStateOfType<NaviPaneState>();
+    final bottomAvoid =
+        pane != null &&
+            pane.mounted &&
+            pane.isRootTabPage &&
+            MediaQuery.sizeOf(context).width < changePoint
+        ? pane.bottomBarHeight + kcSpaceSm
+        : 0.0;
+
     Widget body = LayoutBuilder(
       builder: (context, constraints) {
         // 平板 / 横屏下错误区会跟着内容区拉到 900dp 宽，建议卡片变成一条
@@ -485,9 +496,11 @@ class _NetworkErrorState extends State<NetworkError> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: contentMaxWidth),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: kcSpaceLg,
+                  padding: EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceLg,
+                    kcSpaceLg,
+                    kcSpaceLg + bottomAvoid,
                   ),
                   child: content,
                 ),
@@ -505,7 +518,10 @@ class _NetworkErrorState extends State<NetworkError> {
         ],
       );
     }
-    return Material(child: body);
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: body,
+    );
   }
 }
 

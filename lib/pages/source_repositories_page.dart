@@ -879,25 +879,19 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
   }
 
   Widget _buildCatalogFilterChips() {
-    final scheme = context.colorScheme;
     return SingleChildScrollView(
+      clipBehavior: Clip.none,
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(kcSpaceMd, kcSpaceXs, kcSpaceMd, 0),
+      padding: const EdgeInsets.symmetric(horizontal: kcSpaceLg),
       child: Row(
         children: _CatalogFilter.values.map((filter) {
-          final selected = _catalogFilter == filter;
           return Padding(
-            padding: const EdgeInsets.only(right: kcSpaceXs),
-            child: ChoiceChip(
-              label: Text(_catalogFilterLabel(filter)),
-              selected: selected,
-              onSelected: (_) => setState(() => _catalogFilter = filter),
-              selectedColor: kcAccentColor(context),
-              labelStyle: TextStyle(
-                color: selected ? kcOnAccentColor : scheme.onSurface,
-                fontSize: kcBody,
-              ),
-              visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.only(right: kcSpaceSm),
+            child: KcPillChip(
+              label: _catalogFilterLabel(filter),
+              selected: _catalogFilter == filter,
+              surface: true,
+              onTap: () => setState(() => _catalogFilter = filter),
             ),
           );
         }).toList(),

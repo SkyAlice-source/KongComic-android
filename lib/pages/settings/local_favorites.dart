@@ -54,7 +54,7 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
               count = await LocalFavoritesManager().removeInvalid();
             } catch (e) {
               // Without this the dialog closes never — it has no other exit.
-              if (mounted) {
+              if (context.mounted) {
                 context.showMessage(message: friendlyError(e));
               }
               return;

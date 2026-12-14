@@ -245,77 +245,69 @@ class _LocalComicsPageState extends State<LocalComicsPage>
             ),
           ),
           const Spacer(),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kcPillRadius),
-              boxShadow: kcClashChipShadow(context),
+          Material(
+            color: cs.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: kcTonalBorder(context), width: kcHairline),
             ),
-            child: Material(
-              color: cs.surfaceContainerLow,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _onImportPressed,
-                child: Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      KcIcon(
-                        Symbols.add_rounded,
-                        size: 15,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _onImportPressed,
+              child: Container(
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    KcIcon(
+                      Symbols.add_rounded,
+                      size: 15,
+                      color: cs.onSurface,
+                    ),
+                    const SizedBox(width: kcSpaceXs),
+                    Text(
+                      "Import".tl,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w600,
                         color: cs.onSurface,
                       ),
-                      const SizedBox(width: kcSpaceXs),
-                      Text(
-                        "Import".tl,
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           const SizedBox(width: kcSpaceSm),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kcPillRadius),
-              boxShadow: kcClashChipShadow(context),
+          Material(
+            color: cs.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: kcTonalBorder(context), width: kcHairline),
             ),
-            child: Material(
-              color: cs.surfaceContainerLow,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: sort,
-                child: Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _sortLabel(sortType),
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      KcIcon(
-                        Symbols.keyboard_arrow_down_rounded,
-                        size: 13,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: sort,
+              child: Container(
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _sortLabel(sortType),
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        fontWeight: FontWeight.w600,
                         color: cs.onSurfaceVariant,
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 2),
+                    KcIcon(
+                      Symbols.keyboard_arrow_down_rounded,
+                      size: 13,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -815,6 +807,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     // 旧导出目录可能含多个大文件，递归删除/重建走顶层 isolate 函数，
     // 避免实例方法闭包捕获 State/BuildContext/_AsyncCompleter 导致 Isolate.run 抛错。
     await _recreateDirInIsolate(cacheDir);
+    if (!mounted) return;
     var loadingController = showLoadingDialog(
       context,
       allowCancel: true,

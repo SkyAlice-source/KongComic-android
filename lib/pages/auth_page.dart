@@ -32,6 +32,7 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -88,7 +89,7 @@ class _AuthPageState extends State<AuthPage> {
                     child: KcPressScale(
                       pressedScale: 0.96,
                       child: Material(
-                        color: kcAccentColor(context),
+                        color: cs.onSurface,
                         borderRadius: BorderRadius.circular(kcPillRadius),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
@@ -98,10 +99,10 @@ class _AuthPageState extends State<AuthPage> {
                             child: Center(
                               child: Text(
                                 "Continue".tl,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: kcBody,
                                   fontWeight: FontWeight.w600,
-                                  color: kcOnAccentColor,
+                                  color: cs.surface,
                                 ),
                               ),
                             ),
@@ -153,7 +154,6 @@ class _AuthPageState extends State<AuthPage> {
             cancelButton: "Cancel".tl,
           ),
           IOSAuthMessages(
-            cancelButton: "Cancel".tl,
             localizedFallbackTitle: "Use password".tl,
           ),
         ],

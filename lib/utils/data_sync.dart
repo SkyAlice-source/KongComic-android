@@ -255,7 +255,9 @@ class DataSync with ChangeNotifier {
         for (var old in olds) {
           try {
             await client.remove(old.name!);
-          } catch (_) {}
+          } catch (e) {
+            Log.warning("Upload Data", "Failed to remove superseded remote snapshot ${old.name}: $e");
+          }
         }
         appdata.settings['dataVersion'] = nextVersion;
         await appdata.saveData(false);

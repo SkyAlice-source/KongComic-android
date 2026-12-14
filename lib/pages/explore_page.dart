@@ -207,8 +207,10 @@ class _ExplorePageState extends State<ExplorePage>
   }
 
   Widget buildBody(String i) {
+    final canvasColor = Theme.of(context).scaffoldBackgroundColor;
     if (i == kRecommendTabKey) {
       return Material(
+        color: canvasColor,
         child: ThinProgressScope.enabledScope(
           child: ExploreRecommendPage(
             key: const PageStorageKey(kRecommendTabKey),
@@ -217,6 +219,7 @@ class _ExplorePageState extends State<ExplorePage>
       );
     }
     return Material(
+      color: canvasColor,
       child: ThinProgressScope.enabledScope(
         child: _SingleExplorePage(i, key: PageStorageKey(i)),
       ),

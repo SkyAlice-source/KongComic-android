@@ -282,10 +282,8 @@ class OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final bg = isSelected
-        ? kcAccentColor(context)
-        : cs.surfaceContainerLow;
-    final textColor = isSelected ? kcOnAccentColor : cs.onSurfaceVariant;
+    final bg = isSelected ? cs.onSurface : cs.surfaceContainerLow;
+    final textColor = isSelected ? cs.surface : cs.onSurfaceVariant;
     return KcPressScale(
       pressedScale: 0.96,
       child: AnimatedContainer(
@@ -294,7 +292,9 @@ class OptionChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(kcPillRadius),
-          boxShadow: isSelected ? null : kcClashChipShadow(context),
+          border: isSelected
+              ? null
+              : Border.all(color: kcTonalBorder(context), width: kcHairline),
         ),
         child: Material(
           color: Colors.transparent,

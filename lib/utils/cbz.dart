@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_7zip/flutter_7zip.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/comic_source/comic_source.dart';
@@ -105,7 +106,9 @@ abstract class CBZ {
         metaData = ComicMetaData.fromJson(
           jsonDecode(metaDataFile.readAsStringSync()),
         );
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Failed to parse CBZ metadata.json, falling back to filename: $e');
+      }
     }
     metaData ??= ComicMetaData(
       title: file.name.substring(0, file.name.lastIndexOf('.')),

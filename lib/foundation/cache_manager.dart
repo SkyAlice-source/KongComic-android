@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:kong_comic/utils/io.dart';
 
 import 'app.dart';
+import 'log.dart';
 
 class CacheManager {
   static String get cachePath => '${App.cachePath}/cache';
@@ -78,7 +79,7 @@ class CacheManager {
 
   CacheManager._create() {
     Directory(cachePath).createSync(recursive: true);
-    _db = sqlite3.open('${App.dataPath}/cache.db');
+    _db = App.openAppDatabase('cache.db');
     _db.execute('''
       CREATE TABLE IF NOT EXISTS cache (
         key TEXT PRIMARY KEY NOT NULL,
@@ -95,10 +96,15 @@ class CacheManager {
     _db.execute(
       'CREATE INDEX IF NOT EXISTS idx_cache_dir_name ON cache(dir, name);',
     );
-    _scanDir('${App.dataPath}/cache.db', cachePath).then((value) {
-      _currentSize = value;
-      checkCache();
-    });
+    _scanDir(App.appDatabasePath('cache.db'), cachePath)
+        .then((value) {
+          _currentSize = value;
+          checkCache();
+        })
+        .catchError((Object e, StackTrace s) {
+          // 后台扫描失败不应成为未捕获异步异常，兜底保持当前统计值。
+          Log.error("Cache", "Background cache scan failed: $e", s);
+        });
   }
 
   /// Get the singleton instance of CacheManager.
@@ -152,9 +158,9 @@ class CacheManager {
       return null;
     }
     var row = res.first;
-    var dir = row[1] as String? ?? '';
-    var name = row[2] as String? ?? '';
-    var expires = row[3] as int? ?? 0;
+    var dir = row.columnAt(1) as String? ?? '';
+    var name = row.columnAt(2) as String? ?? '';
+    var expires = row.columnAt(3) as int? ?? 0;
     var file = File('$cachePath/$dir/$name');
     var now = DateTime.now().millisecondsSinceEpoch;
     if (expires < now) {
@@ -221,8 +227,8 @@ class CacheManager {
       [DateTime.now().millisecondsSinceEpoch],
     );
     for (var row in res) {
-      var dir = row[1] as String? ?? '';
-      var name = row[2] as String? ?? '';
+      var dir = row.columnAt(1) as String? ?? '';
+      var name = row.columnAt(2) as String? ?? '';
       var file = File('$cachePath/$dir/$name');
       if (await file.exists()) {
         var size = await file.length();
@@ -254,9 +260,9 @@ class CacheManager {
         break;
       }
       for (var row in res) {
-        var key = row[0] as String;
-        var dir = row[1] as String;
-        var name = row[2] as String;
+        var key = row.columnAt(0) as String;
+        var dir = row.columnAt(1) as String;
+        var name = row.columnAt(2) as String;
         var file = File('$cachePath/$dir/$name');
         if (await file.exists()) {
           var size = await file.length();
@@ -299,8 +305,8 @@ class CacheManager {
       return;
     }
     var row = res.first;
-    var dir = row[1] as String;
-    var name = row[2] as String;
+    var dir = row.columnAt(1) as String;
+    var name = row.columnAt(2) as String;
     var file = File('$cachePath/$dir/$name');
     var fileSize = 0;
     if (await file.exists()) {

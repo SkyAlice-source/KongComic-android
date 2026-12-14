@@ -1314,7 +1314,9 @@ class _SearchChip extends StatelessWidget {
                   ? cs.onSurface
                   : cs.surfaceContainerLow,
               borderRadius: BorderRadius.circular(kcRadius22),
-              boxShadow: selected ? null : kcClashChipShadow(context),
+              border: selected
+                  ? null
+                  : Border.all(color: kcTonalBorder(context), width: kcHairline),
             ),
             // 宽度必须收到文字上。带 alignment 的 Container 在 Wrap（有界宽）里
             // 会拉满整行 —— 检索选项的 select / multi-select 就渲染成一排满宽
@@ -1513,7 +1515,12 @@ class _SearchHistoryState extends State<_SearchHistory> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, kcSpaceMd),
+            padding: EdgeInsets.fromLTRB(
+              _gutter,
+              0,
+              _gutter,
+              kcSpaceMd + MediaQuery.paddingOf(context).bottom,
+            ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(kcRadius16),

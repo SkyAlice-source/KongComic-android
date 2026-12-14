@@ -279,7 +279,7 @@ class _LeftBarState extends State<_LeftBar>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
       child: Material(
-        color: isSelected ? kcAccentColor(context) : Colors.transparent,
+        color: isSelected ? scheme.onSurface : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kcPillRadius),
           side: isSelected
@@ -297,7 +297,7 @@ class _LeftBarState extends State<_LeftBar>
             ),
             child: Row(
               children: [
-                KcIcon(icon ?? Symbols.folder_rounded, size: 19, color: isSelected ? kcOnAccentColor : scheme.onSurfaceVariant),
+                KcIcon(icon ?? Symbols.folder_rounded, size: 19, color: isSelected ? scheme.surface : scheme.onSurfaceVariant),
                 const SizedBox(width: kcSpaceSm),
                 Expanded(
                   child: Text(
@@ -309,7 +309,7 @@ class _LeftBarState extends State<_LeftBar>
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w400,
-                      color: isSelected ? kcOnAccentColor : scheme.onSurface,
+                      color: isSelected ? scheme.surface : scheme.onSurface,
                     ),
                   ),
                 ),
@@ -327,14 +327,14 @@ class _LeftBarState extends State<_LeftBar>
     );
   }
 
-  /// 计数 chip：未选中=中性低对比胶囊；选中=红底上的白色薄片。
+  /// 计数 chip：未选中=中性低对比胶囊；选中=墨黑底上的反色薄片。
   Widget _countChip(int count, bool selected) {
     final scheme = context.colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
       decoration: BoxDecoration(
         color: selected
-            ? kcOnAccentColor.withValues(alpha: 0.22)
+            ? scheme.surface.withValues(alpha: 0.18)
             : scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kcPillRadius),
       ),
@@ -343,7 +343,7 @@ class _LeftBarState extends State<_LeftBar>
         style: TextStyle(
           fontSize: kcCaption,
           fontWeight: FontWeight.w500,
-          color: selected ? kcOnAccentColor : scheme.onSurfaceVariant,
+          color: selected ? scheme.surface : scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -851,14 +851,9 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
       final borderColor = selected
           ? Colors.transparent
           : scheme.outlineVariant.withValues(alpha: 0.45);
-      final shadow = selected ? null : kcClashChipShadow(context);
-      return DecoratedBox(
+      return KeyedSubtree(
         // 选中的那张挂 key，供切换后自动滚进视野。
         key: selected ? _selectedKey : null,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(kcRadius16),
-          boxShadow: shadow,
-        ),
         child: Material(
           color: bg,
           shape: RoundedRectangleBorder(
@@ -926,46 +921,40 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
     }
 
     Widget newFolderChip() {
-      return DecoratedBox(
-        decoration: BoxDecoration(
+      return Material(
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kcRadius16),
-          boxShadow: kcClashChipShadow(context),
-        ),
-        child: Material(
-          color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(kcRadius16),
-            side: BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: 0.45),
-              width: 0.5,
-            ),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.45),
+            width: 0.5,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => newFolder(),
-            child: Container(
-              height: 50,
-              padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  KcIcon(
-                    Symbols.add_rounded,
-                    size: 16,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => newFolder(),
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KcIcon(
+                  Symbols.add_rounded,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: kcSpaceXs),
+                Text(
+                  "Create".tl,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w600,
                     color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: kcSpaceXs),
-                  Text(
-                    "Create".tl,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: kcCaption,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
