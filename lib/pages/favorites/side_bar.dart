@@ -864,7 +864,7 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
           child: InkWell(
             onTap: selected ? null : onTap,
             child: Container(
-              height: 50,
+              constraints: const BoxConstraints(minHeight: 50),
               padding: const EdgeInsets.fromLTRB(
                 kcSpaceSm,
                 kcSpace6,
@@ -934,7 +934,7 @@ class _GroupPillsState extends State<_GroupPills> with AutoListenMixin {
         child: InkWell(
           onTap: () => newFolder(),
           child: Container(
-            height: 50,
+            constraints: const BoxConstraints(minHeight: 50),
             padding: const EdgeInsets.symmetric(horizontal: kcSpaceMd),
             child: Row(
               mainAxisSize: MainAxisSize.min,

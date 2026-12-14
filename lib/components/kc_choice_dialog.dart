@@ -213,49 +213,56 @@ class KcChoiceTabBar extends StatelessWidget {
     final activeBg = cs.onSurface;
     final activeFg = cs.surface;
     return Container(
-      height: kcDialogTabHeight,
+      constraints: const BoxConstraints(minHeight: kcDialogTabHeight),
       padding: const EdgeInsets.all(kcSpaceXs),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kcPillRadius),
         border: Border.all(color: kcTonalBorder(context), width: kcHairline),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Semantics(
-                selected: index == i,
-                button: true,
-                label: labels[i],
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(kcPillRadius),
-                  onTap: () => onChanged(i),
-                  child: AnimatedContainer(
-                    duration: kcReduceMotion(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 160),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: index == i ? activeBg : Colors.transparent,
-                      borderRadius: BorderRadius.circular(kcPillRadius),
-                    ),
-                    child: Text(
-                      labels[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: kcCaption,
-                        fontWeight:
-                            index == i ? FontWeight.w700 : FontWeight.w500,
-                        color: index == i ? activeFg : cs.onSurfaceVariant,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: index == i,
+                  button: true,
+                  label: labels[i],
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    onTap: () => onChanged(i),
+                    child: AnimatedContainer(
+                      duration: kcReduceMotion(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kcSpaceSm,
+                        vertical: kcSpaceXs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: index == i ? activeBg : Colors.transparent,
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                      ),
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight:
+                              index == i ? FontWeight.w700 : FontWeight.w500,
+                          color: index == i ? activeFg : cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

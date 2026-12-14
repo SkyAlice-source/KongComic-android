@@ -71,14 +71,15 @@ class KcPillChip extends StatelessWidget {
               : (surface ? cs.onSurface : cs.onSurfaceVariant));
     final borderColor = surface ? kcTonalBorder(context) : kcHairlineColor(context);
     // 视觉仍是 30/32dp 的窄胶囊，但外层 48dp 命中区补齐触控下限：过去
-    // InkWell 只有 32dp 高，相邻胶囊靠得很近时极易点空。
+    // InkWell 只有 32dp 高，相邻胶囊靠得很近时极易点空。改用 minHeight
+    // 约束后，大字号（1.5x–2.0x）下纵向自动撑开，不再截字或溢出。
     return Semantics(
       button: true,
       selected: selected,
       child: KcPressScale(
         pressedScale: 0.96,
-        child: SizedBox(
-          height: kcMinTapTarget,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kcMinTapTarget),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -89,8 +90,11 @@ class KcPillChip extends StatelessWidget {
                   duration: kcReduceMotion(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 160),
-                  height: height,
-                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  constraints: BoxConstraints(minHeight: height),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontalPadding,
+                    vertical: kcSpaceXs,
+                  ),
                   decoration: BoxDecoration(
                     color: bgColor,
                     borderRadius: BorderRadius.circular(kcPillRadius),
