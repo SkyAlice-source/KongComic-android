@@ -201,17 +201,63 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     setState(() {});
   }
 
+  ColorFilter? _resolveColorFilter(String mode) {
+    return switch (mode) {
+      'warm' => const ColorFilter.matrix(<double>[
+          1.0, 0.0, 0.0, 0.0, 0.0,
+          0.0, 0.92, 0.0, 0.0, 0.0,
+          0.0, 0.0, 0.78, 0.0, 0.0,
+          0.0, 0.0, 0.0, 1.0, 0.0,
+        ]),
+      'grayscale' => const ColorFilter.matrix(<double>[
+          0.2126, 0.7152, 0.0722, 0.0, 0.0,
+          0.2126, 0.7152, 0.0722, 0.0, 0.0,
+          0.2126, 0.7152, 0.0722, 0.0, 0.0,
+          0.0, 0.0, 0.0, 1.0, 0.0,
+        ]),
+      'invert' => const ColorFilter.matrix(<double>[
+          -1.0, 0.0, 0.0, 0.0, 255.0,
+          0.0, -1.0, 0.0, 0.0, 255.0,
+          0.0, 0.0, -1.0, 0.0, 255.0,
+          0.0, 0.0, 0.0, 1.0, 0.0,
+        ]),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOnChapterCommentsPage = context.reader.isOnChapterCommentsPage;
+    final filterMode =
+        (appdata.settings['readerColorFilter'] as String?) ?? 'none';
+    final colorFilter = _resolveColorFilter(filterMode);
+    final nightDim =
+        ((appdata.settings['readerNightDim'] as num?)?.toInt() ?? 0).clamp(
+          0,
+          70,
+        );
+    Widget readerCanvas = AbsorbPointer(
+      absorbing: context.reader.isPageAnimating,
+      child: widget.child,
+    );
+    if (colorFilter != null) {
+      readerCanvas = ColorFiltered(
+        colorFilter: colorFilter,
+        child: readerCanvas,
+      );
+    }
     return Stack(
       children: [
-        Positioned.fill(
-          child: AbsorbPointer(
-            absorbing: context.reader.isPageAnimating,
-            child: widget.child,
+        Positioned.fill(child: readerCanvas),
+        // 夜间额外压暗遮罩仅盖在漫画画布之上、上下工具栏之下，保证工具栏始终清晰可调回。
+        if (nightDim > 0)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: nightDim / 100.0),
+              ),
+            ),
           ),
-        ),
         // 页码 / 时钟 / 电量是「无工具栏时的 HUD」：它固定在屏幕左下、右下
         // （bottom: 13），而底栏打开后正好盖住这两处。以前底栏是 0.6 薄玻璃，
         // HUD 会从底栏后面透出来，看着像文字重叠的渲染错误；工具栏打开期间
@@ -670,6 +716,27 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
             onPressed: openChapterDrawer,
           ),
         ),
+      if (context.reader.imagesPerPage >= 2)
+        Tooltip(
+          message: "Offset +1".tl,
+          child: IconButton(
+            icon: KcIcon(
+              Symbols.view_column_rounded,
+              size: 22,
+              color: context.reader.isDualPageOffset
+                  ? kcBrandAdaptive(context)
+                  : null,
+            ),
+            onPressed: () {
+              context.reader.toggleDualPageOffset();
+              context.showMessage(
+                message: context.reader.isDualPageOffset
+                    ? "Page offset enabled".tl
+                    : "Page offset disabled".tl,
+              );
+            },
+          ),
+        ),
       Tooltip(
         message: "Display".tl,
         child: IconButton(
@@ -707,6 +774,20 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
           icon: Symbols.book_2_rounded,
           label: "Chapters".tl,
           onTap: openChapterDrawer,
+        ),
+      if (context.reader.imagesPerPage >= 2)
+        _buildLabeledHudButton(
+          icon: Symbols.view_column_rounded,
+          label: "Offset +1".tl,
+          active: context.reader.isDualPageOffset,
+          onTap: () {
+            context.reader.toggleDualPageOffset();
+            context.showMessage(
+              message: context.reader.isDualPageOffset
+                  ? "Page offset enabled".tl
+                  : "Page offset disabled".tl,
+            );
+          },
         ),
       _buildLabeledHudButton(
         icon: Symbols.brightness_6_rounded,

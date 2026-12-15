@@ -25,6 +25,7 @@ import 'package:kong_comic/network/download.dart';
 import 'package:kong_comic/network/cache.dart';
 import 'package:kong_comic/pages/downloading_page.dart';
 import 'package:kong_comic/pages/favorites/favorites_page.dart';
+import 'package:kong_comic/pages/migrate_comic_page.dart';
 import 'package:kong_comic/pages/reader/reader.dart';
 import 'package:kong_comic/utils/file_type.dart';
 import 'package:kong_comic/utils/io.dart';
@@ -640,6 +641,22 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         onPressed: share,
         vertical: true,
       ),
+      if (comicSource != null)
+        _ActionButton(
+          icon: const KcIcon(Symbols.swap_horiz_rounded, size: 21),
+          text: 'Migrate'.tl,
+          onPressed: () {
+            context.to(
+              () => MigrateComicPage(
+                sourceKey: comic.sourceKey,
+                comicId: comic.id,
+                title: comic.title,
+                comicType: comic.comicType,
+              ),
+            );
+          },
+          vertical: true,
+        ),
       Builder(
         builder: (btnCtx) => _ActionButton(
           icon: const KcIcon(Symbols.image_rounded, size: 21),

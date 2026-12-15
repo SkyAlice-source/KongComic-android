@@ -26,6 +26,66 @@ class _DownloadSettingsState extends State<DownloadSettings>
     if (mounted) setState(() {});
   }
 
+  void _openPerSourceThreadsDialog() {
+    final sources = ComicSource.enabled();
+    final raw = appdata.settings['sourceDownloadThreads'];
+    final overrides = raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : <String, dynamic>{};
+    const options = <int?>[null, 1, 2, 3, 5, 8];
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => ContentDialog(
+          title: "Per-source download threads".tl,
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 360,
+            child: sources.isEmpty
+                ? EmptyState(title: "No comic sources installed".tl)
+                : ListView.builder(
+                    itemCount: sources.length,
+                    itemBuilder: (_, i) {
+                      final s = sources[i];
+                      final cur = overrides[s.key] is num
+                          ? (overrides[s.key] as num).toInt()
+                          : null;
+                      return KcListTile(
+                        title: Text(s.name),
+                        subtitle: Text(
+                          cur == null
+                              ? "Default".tl
+                              : "$cur ${"Threads".tl}",
+                        ),
+                        onTap: () {
+                          final idx = options.indexOf(cur);
+                          final next = options[(idx + 1) % options.length];
+                          setDialogState(() {
+                            if (next == null) {
+                              overrides.remove(s.key);
+                            } else {
+                              overrides[s.key] = next;
+                            }
+                          });
+                          appdata.settings['sourceDownloadThreads'] = overrides;
+                          appdata.saveData();
+                        },
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            Button.filled(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text("OK".tl),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
@@ -44,6 +104,13 @@ class _DownloadSettingsState extends State<DownloadSettings>
           title: "Save chapters as CBZ".tl,
           subtitle: "Package each chapter as .cbz file after download".tl,
           settingKey: 'saveAsCbz',
+        ).toSliver(),
+        _SwitchSetting(
+          title: "Auto-delete read chapters".tl,
+          subtitle:
+              "Delete downloaded chapter files automatically after finishing a chapter"
+                  .tl,
+          settingKey: 'autoDeleteReadChapters',
         ).toSliver(),
         _SliderSetting(
           title: "Download Threads".tl,
@@ -65,6 +132,12 @@ class _DownloadSettingsState extends State<DownloadSettings>
             ),
           ),
         ),
+        _CallbackSetting(
+          title: "Per-source download threads".tl,
+          subtitle: "Override concurrency for rate-limited sources".tl,
+          actionTitle: "Configure".tl,
+          callback: _openPerSourceThreadsDialog,
+        ).toSliver(),
 
         // ── 导入 ──────────────────────────────────────────────
         _SettingPartTitle(

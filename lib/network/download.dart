@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/widgets.dart' show ChangeNotifier;
 import 'package:flutter_saf/flutter_saf.dart';
 import 'package:kong_comic/foundation/app.dart';
@@ -223,8 +224,28 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   var tasks = <int, _ImageDownloadWrapper>{};
 
-  int get _maxConcurrentTasks =>
-      (appdata.settings["downloadThreads"] as num).toInt();
+  /// 当前任务是否撞到源站 429 限流。一旦触发，临时把本任务并发压到 1，
+  /// 不改用户全局设置、不拖慢正常源，避免并发把限流图床直接打死。
+  bool _rateLimited = false;
+
+  void markRateLimited() {
+    if (_rateLimited) return;
+    _rateLimited = true;
+    Log.warning(
+      "Download",
+      "HTTP 429 detected for ${source.name}, throttling concurrency to 1",
+    );
+  }
+
+  int get _maxConcurrentTasks {
+    final overrides = appdata.settings["sourceDownloadThreads"];
+    final override = overrides is Map ? overrides[source.key] : null;
+    final raw = override is num
+        ? override
+        : (appdata.settings["downloadThreads"] as num);
+    final configured = raw.toInt().clamp(1, 16);
+    return _rateLimited ? 1 : configured;
+  }
 
   void _scheduleTasks() {
     if (_images == null) return;
@@ -719,8 +740,22 @@ class _ImageDownloadWrapper {
         return;
       }
       Log.error("Download", e.toString(), s);
+      final isRateLimited =
+          e is DioException && e.response?.statusCode == 429;
+      if (isRateLimited) {
+        task.markRateLimited();
+      }
       retry--;
       if (retry > 0) {
+        // 429 限流（如哔哩漫画图床）或临时抖动时做指数退避，避免 0ms 重试把限流打死。
+        final attempt = 3 - retry;
+        final delay = Duration(
+          milliseconds: isRateLimited ? 2000 * attempt : 600 * attempt,
+        );
+        await Future<void>.delayed(delay);
+        if (isCancelled) {
+          return;
+        }
         start();
         return;
       }

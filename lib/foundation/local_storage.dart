@@ -451,7 +451,7 @@ extension LocalManagerStorage on LocalManager {
         );
         moved++;
       }
-      _notify();
+      _notifyLibraryChanged();
       if (moved == 0) {
         return "Failed to move comics. Check storage permission and try again."
             .tl;
@@ -794,7 +794,7 @@ extension LocalManagerStorage on LocalManager {
     // 写进去会让其中的图片/视频对系统相册整体隐藏。
     // 提示只在切回的正是原目录时才撤，见 [_resolveFallbackFor]。
     await _resolveFallbackFor(newPath);
-    _notify();
+    _notifyLibraryChanged();
     return null;
   }
 
@@ -905,7 +905,7 @@ extension LocalManagerStorage on LocalManager {
           .tl;
     } finally {
       _isMigrating = false;
-      _notify();
+      _notifyLibraryChanged();
     }
     try {
       await source.deleteContents(recursive: true);

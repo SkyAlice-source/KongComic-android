@@ -106,7 +106,9 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = kcAccentColor(context);
+    // 用 kcBrandAdaptive：浅色品牌红、深色亮珊瑚红、AMOLED 亮灰，避免 AMOLED 下
+    // kcAccentColor 退化成深灰导致选中边框、展开竖线与更新按钮文字几乎隐形。
+    final accent = kcBrandAdaptive(context);
     // 卡片态：批量选中 → 强调色描边 + 薄染底（设置页选中卡的做法）；
     // 只是展开 → 只把描边换成强调色，不染底（整块面板染红会被读成报错）。
     final selected = widget.selecting && widget.selected;
@@ -132,7 +134,12 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
                       color: accent.withValues(alpha: selected ? 0.55 : 0.35),
                       width: kcHairline,
                     )
-                  : null,
+                  : (isDark
+                      ? Border.all(
+                          color: kcTonalBorder(context),
+                          width: kcHairline,
+                        )
+                      : null),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -467,6 +474,11 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
         ),
       if (source.searchPageData != null)
         metaBadge("Search".tl),
+      if (appdata.settings['sourceDownloadThreads'] is Map &&
+          (appdata.settings['sourceDownloadThreads'] as Map)[source.key] is num)
+        metaBadge(
+          "${((appdata.settings['sourceDownloadThreads'] as Map)[source.key] as num).toInt()} ${"Threads".tl}",
+        ),
       metaBadge(SourceRepositories.instance.originLabel(source.key), dim: true),
     ];
 
@@ -541,7 +553,7 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
   }) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = kcAccentColor(context);
+    final accent = kcBrandAdaptive(context);
     final background = primary
         ? accent.withValues(alpha: isDark ? 0.18 : 0.10)
         : (isDark
@@ -556,8 +568,8 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
         splashFactory: NoSplash.splashFactory,
         highlightColor: scheme.onSurface.withValues(alpha: 0.05),
         child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          constraints: const BoxConstraints(minHeight: 30),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: kcSpaceXs),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(kcRadius8),

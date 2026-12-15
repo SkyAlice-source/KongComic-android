@@ -463,6 +463,155 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                     ),
                   ),
                 ),
+                const SizedBox(height: kcSpaceSm),
+                // 自动裁白边（隔离后台 Isolate 裁剪四周纯白/纯黑留白）
+                Material(
+                  color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(kcRadius16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      final next = appdata.settings['autoCropBorders'] != true;
+                      appdata.settings['autoCropBorders'] = next;
+                      appdata.saveData();
+                      setSheetState(() {});
+                      reader.update();
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kcMinTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceLg,
+                          vertical: kcSpaceMd,
+                        ),
+                        child: Row(
+                          children: [
+                            KcIcon(
+                              Symbols.crop_rounded,
+                              size: 20,
+                              color: ctx.colorScheme.onSurface,
+                            ),
+                            const SizedBox(width: kcSpaceMd),
+                            Expanded(
+                              child: Text(
+                                "Auto crop borders".tl,
+                                style: TextStyle(
+                                  fontSize: kcBody,
+                                  fontWeight: FontWeight.w500,
+                                  color: ctx.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            KcSwitch(
+                              value: appdata.settings['autoCropBorders'] == true,
+                              semanticLabel: "Auto crop borders".tl,
+                              onChanged: (v) {
+                                appdata.settings['autoCropBorders'] = v;
+                                appdata.saveData();
+                                setSheetState(() {});
+                                reader.update();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: kcSpaceSm),
+                // 夜间额外压暗 + 护眼滤镜
+                Container(
+                  padding: const EdgeInsets.fromLTRB(
+                    kcSpaceLg,
+                    kcSpaceMd,
+                    kcSpaceLg,
+                    kcSpaceSm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(kcRadius16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          KcIcon(
+                            Symbols.brightness_low_rounded,
+                            size: 18,
+                            color: ctx.colorScheme.onSurface,
+                          ),
+                          const SizedBox(width: kcSpaceSm),
+                          Expanded(
+                            child: Text(
+                              "Night dim".tl,
+                              style: TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w500,
+                                color: ctx.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            "${(appdata.settings['readerNightDim'] as num?)?.toInt() ?? 0}%",
+                            style: TextStyle(
+                              fontSize: kcCaption,
+                              color: ctx.colorScheme.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: ((appdata.settings['readerNightDim'] as num?)
+                                    ?.toDouble() ??
+                                0)
+                            .clamp(0, 70),
+                        min: 0,
+                        max: 70,
+                        divisions: 14,
+                        onChanged: (v) {
+                          appdata.settings['readerNightDim'] = v.round();
+                          setSheetState(() {});
+                          update();
+                        },
+                        onChangeEnd: (_) => appdata.saveData(),
+                      ),
+                      Wrap(
+                        spacing: kcSpaceXs,
+                        runSpacing: kcSpaceXs,
+                        children: [
+                          for (final entry in [
+                            ('none', 'None'.tl),
+                            ('warm', 'Warm'.tl),
+                            ('grayscale', 'Grayscale'.tl),
+                            ('invert', 'Invert'.tl),
+                          ])
+                            KcPillChip(
+                              label: entry.$2,
+                              selected:
+                                  ((appdata.settings['readerColorFilter']
+                                          as String?) ??
+                                      'none') ==
+                                  entry.$1,
+                              surface: true,
+                              onTap: () {
+                                appdata.settings['readerColorFilter'] =
+                                    entry.$1;
+                                appdata.saveData();
+                                setSheetState(() {});
+                                update();
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );
@@ -1233,7 +1382,7 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                     ),
                   ),
                 ),
-                TextButton(
+                Button.text(
                   onPressed: () => Navigator.of(sheetContext).pop(),
                   child: Text(
                     "Cancel".tl,

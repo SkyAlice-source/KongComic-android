@@ -493,7 +493,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _GroupPills(favPage: favPage),
-          Expanded(child: Center(child: Text("No folders".tl))),
+          Expanded(child: EmptyState(title: "No folders".tl)),
         ],
       );
     }

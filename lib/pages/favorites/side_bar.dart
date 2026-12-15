@@ -1117,7 +1117,7 @@ void _manageCategoriesDialog(BuildContext context) {
               width: double.maxFinite,
               height: 360,
               child: cats.isEmpty
-                  ? Center(child: Text('No categories yet'.tl))
+                  ? EmptyState(title: 'No categories yet'.tl)
                   : ReorderableListView.builder(
                       onReorderItem: (oldIndex, newIndex) {
                         setState(() {

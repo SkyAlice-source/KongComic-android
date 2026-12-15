@@ -69,15 +69,67 @@ class LocalComicImageProvider
   /// `File(...)` 重新构造是打不开的，只有 [AndroidFile] 本体带着 descriptor。
   static final Map<String, File?> _coverPathCache = {};
 
+  /// 卡片封面缩略图像素上限（512×720 ≈ 368K px，560dpi 高分屏网格卡依然锐利，
+  /// 解码耗时与 RGBA 显存占用较原图 2560×1440 降低约 10 倍）。
+  static const int _coverMaxPixels = 512 * 720;
+
+  @override
+  bool get enableResize => true;
+
+  @override
+  int get targetMaxPixel => _coverMaxPixels;
+
+  @override
+  bool get preserveLongStrip => false;
+
+  @override
+  bool get enableRetry => false;
+
+  /// 按层惰性定位第一张封面图：先查当前层（`cover.*` 优先，其次天然序首图），
+  /// 仅当当前层无图时才按天然序逐个进入子目录，命中第一张立即返回，避免
+  /// `dir.list(recursive: true)` 扫描整本几十话上千张图片导致本地页卡顿。
+  static Future<File?> _findFirstImageLazy(
+    Directory dir, {
+    int maxDepth = 3,
+  }) async {
+    File? explicitCover;
+    final images = <File>[];
+    final subDirs = <Directory>[];
+
+    await for (final entity in dir.list(recursive: false, followLinks: false)) {
+      if (entity is File) {
+        final name = p.basename(entity.path);
+        if (!_isImageName(name)) continue;
+        if (p.basenameWithoutExtension(name).toLowerCase() == 'cover') {
+          explicitCover ??= entity;
+          break;
+        }
+        images.add(entity);
+      } else if (entity is Directory && maxDepth > 0) {
+        final name = p.basename(entity.path);
+        if (name.startsWith('.')) continue;
+        subDirs.add(entity);
+      }
+    }
+
+    if (explicitCover != null) return explicitCover;
+    if (images.isNotEmpty) {
+      images.sort((a, b) => _naturalCompare(p.basename(a.path), p.basename(b.path)));
+      return images.first;
+    }
+    if (subDirs.isEmpty || maxDepth <= 0) return null;
+
+    subDirs.sort((a, b) => _naturalCompare(p.basename(a.path), p.basename(b.path)));
+    for (final sub in subDirs) {
+      final found = await _findFirstImageLazy(sub, maxDepth: maxDepth - 1);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
   /// 在目录树里定位封面文件。
   ///
   /// 规则：**真封面（`cover.*`）优先**，否则取「天然序第一张图」。
-  ///
-  /// 必须递归遍历，不能只看一层：CBZ / 文件夹导入的目录是
-  /// `漫画名/章节/页码.png`，旧实现只看根目录 + 第一层子目录，两层结构直接
-  /// 找不到图（真机反馈「历史里本地漫画的封面裂了」）；即便找到，靠
-  /// `dir.list()` 的返回顺序会挑到 `ch2/002.png` 这种**内页**，封面自然
-  /// 「是错误的」。按路径天然序排一遍才能稳定拿到 `ch1/001.png`。
   static Future<File?> _locateCover(LocalComic comic) async {
     final cacheKey = "${comic.id}@${comic.baseDir}";
     if (_coverPathCache.containsKey(cacheKey)) {
@@ -87,24 +139,7 @@ class LocalComicImageProvider
     final dir = comic.directoryHandle;
     if (!await dir.exists()) return null;
 
-    File? explicitCover;
-    final images = <File>[];
-    await for (final entity in dir.list(recursive: true, followLinks: false)) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      if (!_isImageName(name)) continue;
-      if (p.basenameWithoutExtension(name).toLowerCase() == 'cover') {
-        explicitCover ??= entity;
-        continue;
-      }
-      images.add(entity);
-    }
-
-    File? result = explicitCover;
-    if (result == null && images.isNotEmpty) {
-      images.sort((a, b) => _naturalCompare(a.path, b.path));
-      result = images.first;
-    }
+    final result = await _findFirstImageLazy(dir);
     _coverPathCache[cacheKey] = result;
     return result;
   }

@@ -225,28 +225,33 @@ class _AppWebviewState extends State<AppWebview> {
       future: future,
       builder: (context, e) {
         if (e.error != null) {
-          return Center(
-            child: Text("Error: @error".tlParams({"error": e.error ?? ""})),
+          return NetworkError(
+            message: e.error.toString(),
+            withAppbar: false,
+            retry: () => setState(() {
+              _progress = 0;
+              future = _createWebviewEnvironment();
+            }),
           );
         }
         if (!e.hasData) {
-          return const SizedBox();
+          return const Center(child: KcChibiCrawlLoading(charWidth: 88));
         }
-        return createWebviewWithEnvironment(AppWebview.webViewEnvironment);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: createWebviewWithEnvironment(AppWebview.webViewEnvironment),
+            ),
+            if (_progress < 1.0)
+              // 首次打开网页时整块区域是空的（没有进度条可读），这里换爬行小人。
+              // 尺寸取 88 而不是整页档 110：WebView 加载常常只有一两秒，小人太大
+              // 反而像卡住。
+              const Positioned.fill(
+                child: Center(child: KcChibiCrawlLoading(charWidth: 88)),
+              ),
+          ],
+        );
       },
-    );
-
-    body = Stack(
-      children: [
-        Positioned.fill(child: body),
-        if (_progress < 1.0)
-          // 首次打开网页时整块区域是空的（没有进度条可读），这里换爬行小人。
-          // 尺寸取 88 而不是整页档 110：WebView 加载常常只有一两秒，小人太大
-          // 反而像卡住。
-          const Positioned.fill(
-            child: Center(child: KcChibiCrawlLoading(charWidth: 88)),
-          ),
-      ],
     );
 
     return Scaffold(

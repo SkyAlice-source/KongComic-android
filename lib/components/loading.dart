@@ -158,7 +158,7 @@ _ErrorStyle _errorStyle(KcErrorKind kind) {
       icon: Symbols.lock_rounded,
       title: "Sign-in needed".tl,
       suggestion:
-          "Log in to this source, then try again. If you're already logged in, sign in once more."
+          "Log in to this source, or try switching proxy lines, then retry."
               .tl,
     ),
     KcErrorKind.blocked => _ErrorStyle(

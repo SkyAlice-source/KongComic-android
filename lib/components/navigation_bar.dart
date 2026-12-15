@@ -675,6 +675,7 @@ class NaviPaneState extends State<NaviPane>
   Widget buildLeft() {
     final value = controller.value;
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
     final expanded = value == 3;
     final topInset = MediaQuery.of(context).padding.top;
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -682,7 +683,7 @@ class NaviPaneState extends State<NaviPane>
         _kFoldedSideBarWidth +
         (_kSideBarWidth - _kFoldedSideBarWidth) * ((value - 2).clamp(0, 1));
     return Material(
-      color: kcTonalCanvas(context),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SizedBox(
         width: totalWidth,
         height: double.infinity,
@@ -696,10 +697,12 @@ class NaviPaneState extends State<NaviPane>
           child: Center(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: cs.surfaceContainerLow,
+                color: kcTonalCard(context),
                 borderRadius: BorderRadius.circular(kcRadius20),
                 border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.45),
+                  color: isDark
+                      ? kcTonalBorder(context)
+                      : cs.outlineVariant.withValues(alpha: 0.45),
                   width: kcHairline,
                 ),
                 boxShadow: kcClashCardShadow(context),
@@ -757,11 +760,23 @@ class _SideNaviWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final fg = enabled ? cs.surface : cs.onSurfaceVariant;
-    final icon = IconTheme.merge(
-      data: IconThemeData(color: fg, size: 21),
-      child: enabled ? entry.activeIcon : entry.icon,
-    );
+    // 与手机端底部浮岛导航（_SingleBottomNaviWidget + _LiquidIndicator）保持完全一致的
+    // 配色语言：选中态为 primary（浅色品牌红 / 深色亮珊瑚红 / AMOLED 亮灰）+ 同色 18%
+    // 柔光药丸底，未选中态为 onSurface 80%，消除平板与手机两套配色分裂。
+    final fg = enabled ? cs.primary : cs.onSurface.withValues(alpha: 0.80);
+    final baseIcon = entry.icon;
+    final icon = baseIcon is KcIcon
+        ? KcIcon(
+            baseIcon.icon,
+            size: 21,
+            color: fg,
+            filled: enabled,
+            animateFill: true,
+          )
+        : IconTheme.merge(
+            data: IconThemeData(color: fg, size: 21),
+            child: enabled ? entry.activeIcon : baseIcon,
+          );
     // 保留 container:true + excludeSemantics:true，确保宽屏侧栏入口
     // 对 TalkBack / uiautomator 完整可见且不重复朗读。
     return Semantics(
@@ -786,7 +801,9 @@ class _SideNaviWidget extends StatelessWidget {
             ),
             height: 44,
             decoration: BoxDecoration(
-              color: enabled ? cs.onSurface : Colors.transparent,
+              color: enabled
+                  ? cs.primary.withValues(alpha: 0.18)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(kcCardRadius),
             ),
             child: showTitle

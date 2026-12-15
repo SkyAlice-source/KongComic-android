@@ -642,12 +642,7 @@ class _SourceRepositoriesPageState extends State<SourceRepositoriesPage>
             child: LinearProgressIndicator(
               value: total == 0 ? null : done / total,
               minHeight: 4,
-              color: scheme.brightness == Brightness.dark
-                  ? Color.alphaBlend(
-                      kcAccentColor(context).withValues(alpha: 0.34),
-                      scheme.surface,
-                    )
-                  : kcAccentColor(context),
+              color: kcBrandAdaptive(context),
               backgroundColor: scheme.surfaceContainerHighest,
             ),
           ),

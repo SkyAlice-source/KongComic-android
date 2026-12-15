@@ -237,7 +237,7 @@ Future<List<FavoriteItem>> updateComicsInfo(String folder) async {
                 const SizedBox(height: 4),
                 LinearProgressIndicator(
                   value: value / comics.length,
-                  color: kcAccentColor(context),
+                  color: kcBrandAdaptive(context),
                   backgroundColor: isDark
                       ? Color.alphaBlend(
                           cs.onSurface.withValues(alpha: 0.08),
@@ -510,7 +510,7 @@ Future<void> importNetworkFolder(
                 const SizedBox(height: 4),
                 LinearProgressIndicator(
                   value: isFinished ? 1 : null,
-                  color: kcAccentColor(context),
+                  color: kcBrandAdaptive(context),
                   backgroundColor: isDark
                       ? Color.alphaBlend(
                           cs.onSurface.withValues(alpha: 0.08),

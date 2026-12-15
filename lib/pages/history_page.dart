@@ -9,6 +9,7 @@ import 'package:kong_comic/foundation/comic_type.dart';
 import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/foundation/listen_mixin.dart';
 import 'package:kong_comic/pages/comic_details_page/comic_page.dart';
+import 'package:kong_comic/pages/reading_stats_page.dart';
 import 'package:kong_comic/pages/favorites/favorites_page.dart';
 import 'package:kong_comic/utils/translations.dart';
 
@@ -91,6 +92,28 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   /// 「一排常驻红图标」；清空历史本身仍带二次确认弹窗。
   /// 「多选」恢复为可见入口，长按任意一条历史同样能进，是两条并行路径。
   List<KcToolbarAction> _actionItems() => [
+    KcToolbarAction(
+      icon: Symbols.bar_chart_rounded,
+      label: "Statistics".tl,
+      onTap: () => context.to(() => const ReadingStatsPage()),
+    ),
+    KcToolbarAction(
+      icon: appdata.settings['incognitoMode'] == true
+          ? Symbols.visibility_off_rounded
+          : Symbols.visibility_rounded,
+      label: appdata.settings['incognitoMode'] == true
+          ? "Incognito on".tl
+          : "Incognito mode".tl,
+      onTap: () {
+        final next = appdata.settings['incognitoMode'] != true;
+        appdata.settings['incognitoMode'] = next;
+        appdata.saveData();
+        setState(() {});
+        context.showMessage(
+          message: next ? "Incognito on".tl : "Incognito off".tl,
+        );
+      },
+    ),
     KcToolbarAction(
       icon: Symbols.checklist_rounded,
       label: "Multi-Select".tl,

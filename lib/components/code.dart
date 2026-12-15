@@ -17,6 +17,7 @@ class _CodeEditorState extends State<CodeEditor> {
   var horizontalScrollController = ScrollController();
   var verticalScrollController = ScrollController();
   int lineCount = 1;
+  bool? _wordWrap;
 
   @override
   void initState() {
@@ -93,71 +94,112 @@ class _CodeEditorState extends State<CodeEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final wrap = _wordWrap ?? MediaQuery.sizeOf(context).width < 600;
     return FutureBuilder(
       future: future,
       builder: (context, value) {
         if (value.connectionState == ConnectionState.waiting) {
           return const SizedBox();
         }
-        return GestureDetector(
-          onTap: () {
-            _controller.selection = TextSelection.collapsed(
-              offset: _controller.text.length,
-            );
-            _focusNode.requestFocus();
+        final editorField = TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          maxLines: null,
+          cursorHeight: 1.5 * 14,
+          style: TextStyle(height: 1.5, fontSize: wrap ? kcCaption : kcBody),
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.all(kcSpaceSm),
+          ),
+          onChanged: (value) {
+            widget.onChanged?.call(value);
+            if (lineCount != calculateLineCount(value)) {
+              setState(() {
+                lineCount = calculateLineCount(value);
+              });
+            }
           },
-          child: Scrollbar(
-            thumbVisibility: true,
-            controller: verticalScrollController,
-            notificationPredicate: (notif) =>
-                notif.metrics.axis == Axis.vertical,
-            child: Scrollbar(
-              thumbVisibility: true,
-              controller: horizontalScrollController,
-              notificationPredicate: (notif) =>
-                  notif.metrics.axis == Axis.horizontal,
-              child: SizedBox.expand(
-                child: ScrollConfiguration(
-                  behavior: _CustomScrollBehavior(),
+        );
+
+        final Widget editorBody = wrap
+            ? Scrollbar(
+                thumbVisibility: true,
+                controller: verticalScrollController,
+                child: SizedBox.expand(
                   child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    controller: horizontalScrollController,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.vertical,
-                      controller: verticalScrollController,
-                      child: Row(
-                        children: [
-                          buildLineNumbers(),
-                          IntrinsicWidth(
-                            stepWidth: 100,
-                            child: TextField(
-                              controller: _controller,
-                              focusNode: _focusNode,
-                              maxLines: null,
-                              cursorHeight: 1.5 * 14,
-                              style: TextStyle(height: 1.5, fontSize: kcBody),
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.all(kcSpaceSm),
+                    scrollDirection: Axis.vertical,
+                    controller: verticalScrollController,
+                    child: editorField,
+                  ),
+                ),
+              )
+            : Scrollbar(
+                thumbVisibility: true,
+                controller: verticalScrollController,
+                notificationPredicate: (notif) =>
+                    notif.metrics.axis == Axis.vertical,
+                child: Scrollbar(
+                  thumbVisibility: true,
+                  controller: horizontalScrollController,
+                  notificationPredicate: (notif) =>
+                      notif.metrics.axis == Axis.horizontal,
+                  child: SizedBox.expand(
+                    child: ScrollConfiguration(
+                      behavior: const _CustomScrollBehavior(),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        controller: horizontalScrollController,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.vertical,
+                          controller: verticalScrollController,
+                          child: Row(
+                            children: [
+                              buildLineNumbers(),
+                              IntrinsicWidth(
+                                stepWidth: 100,
+                                child: editorField,
                               ),
-                              onChanged: (value) {
-                                widget.onChanged?.call(value);
-                                if (lineCount != calculateLineCount(value)) {
-                                  setState(() {
-                                    lineCount = calculateLineCount(value);
-                                  });
-                                }
-                              },
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
+              );
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceSm,
+                vertical: kcSpaceXs,
+              ),
+              child: Row(
+                children: [
+                  const Spacer(),
+                  KcPillChip(
+                    label: "Word wrap".tl,
+                    icon: Symbols.wrap_text_rounded,
+                    selected: wrap,
+                    surface: true,
+                    onTap: () => setState(() => _wordWrap = !wrap),
+                  ),
+                ],
               ),
             ),
-          ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  _controller.selection = TextSelection.collapsed(
+                    offset: _controller.text.length,
+                  );
+                  _focusNode.requestFocus();
+                },
+                child: editorBody,
+              ),
+            ),
+          ],
         );
       },
     );

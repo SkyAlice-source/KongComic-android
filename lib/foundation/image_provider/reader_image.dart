@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:kong_comic/foundation/js_engine.dart';
 import 'package:kong_comic/network/images.dart';
+import 'package:kong_comic/utils/image_crop.dart';
 import 'package:kong_comic/utils/io.dart';
 import 'base_image_provider.dart';
 import 'reader_image.dart' as image_provider;
@@ -66,6 +67,9 @@ class ReaderImageProvider
     }
     if (imageBytes == null) {
       throw "Error: Empty response body.";
+    }
+    if (appdata.settings['autoCropBorders'] == true) {
+      imageBytes = await autoCropComicBorder(imageBytes);
     }
     if (appdata.settings['enableCustomImageProcessing']) {
       var script = appdata.settings['customImageProcessing'].toString();
@@ -134,7 +138,8 @@ class ReaderImageProvider
   }
 
   @override
-  String get key => "$imageKey@$sourceKey@$cid@$eid@$enableResize";
+  String get key =>
+      "$imageKey@$sourceKey@$cid@$eid@$enableResize@${appdata.settings['autoCropBorders'] == true}";
 
   /// 落盘 key 由 [ImageDownloader.loadComicImage] 写成 4 段，不含 enableResize。
   /// 解码失败时按它删才能真正清掉损坏的缓存字节。

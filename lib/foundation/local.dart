@@ -256,7 +256,7 @@ class LocalManager with ChangeNotifier {
         comic.createdAt.millisecondsSinceEpoch,
       ],
     );
-    notifyListeners();
+    _notifyLibraryChanged();
   }
 
   void remove(String id, ComicType comicType) {
@@ -264,12 +264,11 @@ class LocalManager with ChangeNotifier {
       id,
       comicType.value,
     ]);
-    notifyListeners();
+    _notifyLibraryChanged();
   }
 
   void removeComic(LocalComic comic) {
     remove(comic.id, comic.comicType);
-    notifyListeners();
   }
 
   /// 本地漫画总数（COUNT 聚合查询，收藏总览「本地」入口卡徽标用；
@@ -452,12 +451,30 @@ class LocalManager with ChangeNotifier {
     return res.first['cnt'] as int;
   }
 
+  /// 在后台 Isolate 枚举并按天然序排列章节图片，避免打开数百页单行本时阻塞转场动画。
+  static List<String> _listLocalImagesSync(String dirPath) {
+    final dir = Directory(dirPath);
+    if (!dir.existsSync()) return const <String>[];
+    final files = <File>[];
+    for (final entity in dir.listSync(followLinks: false)) {
+      if (entity is File) {
+        final name = p.basename(entity.path);
+        if (name.startsWith('cover.') || name.startsWith('.')) {
+          continue;
+        }
+        files.add(entity);
+      }
+    }
+    files.sort((a, b) => compareNatural(p.basename(a.path), p.basename(b.path)));
+    return files.map((e) => "file://${e.path}").toList();
+  }
+
   Future<List<String>> getImages(String id, ComicType type, Object ep) async {
     if (ep is! String && ep is! int) {
       throw "Invalid page".tl;
     }
     var comic = find(id, type) ?? (throw "Local comic not found".tl);
-    var directory = Directory(comic.baseDir);
+    var dirPath = comic.baseDir;
     if (comic.hasChapters) {
       var cid = ep is int
           ? comic.chapters!.ids.elementAtOrNull(ep - 1)
@@ -466,8 +483,12 @@ class LocalManager with ChangeNotifier {
         throw "Chapter not found".tl;
       }
       cid = getChapterDirectoryName(cid);
-      directory = Directory(FilePath.join(directory.path, cid));
+      dirPath = FilePath.join(dirPath, cid);
     }
+    if (!comic.isSafDirectory) {
+      return Isolate.run(() => _listLocalImagesSync(dirPath));
+    }
+    var directory = Directory(dirPath);
     var files = <File>[];
     await for (var entity in directory.list()) {
       if (entity is File) {
@@ -530,8 +551,20 @@ class LocalManager with ChangeNotifier {
   /// "the user cancelled", since both end with an empty queue.
   bool lastTaskCompleted = false;
 
+  int _libraryVersion = 0;
+
+  /// 本地漫画列表版本号：仅在漫画增删改、存储目录切换或分类变更时自增，
+  /// 下载队列的排队/暂停/取消不会触发自增，供书架页避开无意义的网格全刷。
+  int get libraryVersion => _libraryVersion;
+
   /// 同 library 内的 extension 转发入口，避免直接调 `@protected` 的 [notifyListeners]。
   void _notify() => notifyListeners();
+
+  /// 漫画列表或存储目录变更时通知监听者，并递增 [libraryVersion]。
+  void _notifyLibraryChanged() {
+    _libraryVersion++;
+    notifyListeners();
+  }
 
   /// Deletes the directories in a separate isolate to avoid blocking the UI thread.
   static void _deleteDirectories(List<Directory> directories) {

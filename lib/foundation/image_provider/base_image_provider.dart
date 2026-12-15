@@ -16,15 +16,21 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   static const int maxImagePixel = 2560 * 1440;
   static const int _maxTextureDim = 8192;
 
-  static TargetImageSize _getTargetSize(int width, int height) {
+  static TargetImageSize _getTargetSize(
+    int width,
+    int height, {
+    int maxPixels = maxImagePixel,
+    bool preserveLongStrip = true,
+  }) {
     // ignore invalid size
     if (width <= 0 || height <= 0) {
       return TargetImageSize(width: width, height: height);
     }
-    // 超宽/超长条漫不做总像素压缩，但必须夹在安全 GPU 纹理上限内，
-    // 否则超出 GL_MAX_TEXTURE_SIZE 会直接报 Could not decompress image 或黑屏。
+    // 超宽/超长条漫不做总像素压缩（阅读器内页需要清晰度），但必须夹在安全 GPU
+    // 纹理上限内；封面缩略图（preserveLongStrip == false）则始终按卡片像素上限
+    // 降采样，避免 1200×6000 条漫首图当封面时吃掉 28MB RGBA 显存。
     final imageRatio = width / height;
-    if (imageRatio > 2 || imageRatio < 0.5) {
+    if (preserveLongStrip && (imageRatio > 2 || imageRatio < 0.5)) {
       if (width > _maxTextureDim || height > _maxTextureDim) {
         final scale = min(_maxTextureDim / width, _maxTextureDim / height);
         return TargetImageSize(
@@ -35,11 +41,11 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       return TargetImageSize(width: width, height: height);
     }
     // resize if too large
-    if (width * height > maxImagePixel) {
-      final ratio = sqrt(maxImagePixel / (width * height));
+    if (width * height > maxPixels) {
+      final ratio = sqrt(maxPixels / (width * height));
       return TargetImageSize(
-        width: (width * ratio).round(),
-        height: (height * ratio).round(),
+        width: (width * ratio).round().clamp(1, _maxTextureDim),
+        height: (height * ratio).round().clamp(1, _maxTextureDim),
       );
     }
     return TargetImageSize(width: width, height: height);
@@ -133,7 +139,14 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         final buffer = await ImmutableBuffer.fromUint8List(bytes);
         return decode(
           buffer,
-          getTargetSize: useResize ? _getTargetSize : null,
+          getTargetSize: useResize
+              ? (w, h) => _getTargetSize(
+                    w,
+                    h,
+                    maxPixels: targetMaxPixel,
+                    preserveLongStrip: preserveLongStrip,
+                  )
+              : null,
         );
       }
 
@@ -351,6 +364,12 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   }
 
   bool get enableResize => false;
+
+  /// 开启 [enableResize] 时的最大解码像素数（默认 2560×1440，封面缩略图子类可覆写压小）。
+  int get targetMaxPixel => maxImagePixel;
+
+  /// 是否保留超长条漫的总像素不压缩（内页为 true，卡片封面缩略图覆写为 false）。
+  bool get preserveLongStrip => true;
 
   /// 失败后是否按 1/2/4/8 秒退避重试。见 [CachedImageProvider.failFast]。
   bool get enableRetry => true;

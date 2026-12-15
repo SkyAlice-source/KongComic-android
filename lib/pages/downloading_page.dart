@@ -72,6 +72,9 @@ class _DownloadingPageState extends State<DownloadingPage>
                       .tl,
             )
           : ListView.builder(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom + kcSpaceLg,
+              ),
               itemCount: tasks.length + 1,
               itemBuilder: (BuildContext context, int i) {
                 if (i == 0) {
@@ -94,6 +97,7 @@ class _DownloadingPageState extends State<DownloadingPage>
     }
     var first = LocalManager().downloadingTasks.firstOrNull;
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     // 顶部速度 / 暂停区收成一张胶囊卡：之前是「裸行 + 一条 0.6 发丝底线」，
     // 细到几乎看不见，列表看起来仍然是一整块。现在每张卡独立成面，
     // 靠卡与卡之间的间隙 + 发丝描边分隔，比压线明显得多。
@@ -104,6 +108,9 @@ class _DownloadingPageState extends State<DownloadingPage>
       decoration: BoxDecoration(
         color: kcTonalCard(context),
         borderRadius: BorderRadius.circular(kcRadius22),
+        border: isDark
+            ? Border.all(color: kcTonalBorder(context), width: kcHairline)
+            : null,
         boxShadow: kcClashCardShadow(context),
       ),
       child: Row(
@@ -205,19 +212,23 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 136,
+      constraints: const BoxConstraints(minHeight: 136),
       margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpaceXs),
       padding: const EdgeInsets.all(kcSpaceMd),
       decoration: BoxDecoration(
         color: kcTonalCard(context),
         borderRadius: BorderRadius.circular(kcRadius22),
+        border: isDark
+            ? Border.all(color: kcTonalBorder(context), width: kcHairline)
+            : null,
         boxShadow: kcClashCardShadow(context),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 82,
-            height: double.infinity,
+            height: 112,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(kcRadius8),
               color: context.colorScheme.surfaceContainerLow,
@@ -235,95 +246,101 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile>
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.task.title,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        maxLines: 2,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 112),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.task.title,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    MenuButton(
-                      entries: [
-                        MenuEntry(
-                          icon: KcIcon(widget.task.isPaused
-                                ? Symbols.play_arrow_rounded
-                                : Symbols.pause_rounded, size: 18),
-                          text: widget.task.isPaused ? "Resume".tl : "Pause".tl,
-                          onClick: () {
-                            if (widget.task.isPaused) {
-                              widget.task.resume();
-                            } else {
-                              widget.task.pause();
-                            }
-                          },
-                        ),
-                        MenuEntry(
-                          icon: KcIcon(Symbols.close_rounded, size: 18),
-                          text: "Cancel".tl,
-                          onClick: () {
-                            widget.task.cancel();
-                          },
-                        ),
-                        MenuEntry(
-                          icon: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
-                          text: "Move To First".tl,
-                          onClick: () {
-                            LocalManager().moveToFirst(widget.task);
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                if (!widget.task.isPaused || widget.task.isError)
-                  Text(
-                    widget.task.message,
-                    style: TextStyle(
-                      fontSize: kcCaption,
-                      // 失败原因用语义错误色：暂停 / 进行中的那行是中性灰，
-                      // 一眼扫过整列时只有出错的那张卡会「亮」起来，不必逐行读
-                      // 文案才知道哪本没下完。
-                      color: widget.task.isError ? cs.error : null,
-                    ),
-                    maxLines: 3,
+                      MenuButton(
+                        entries: [
+                          MenuEntry(
+                            icon: KcIcon(widget.task.isPaused
+                                  ? Symbols.play_arrow_rounded
+                                  : Symbols.pause_rounded, size: 18),
+                            text: widget.task.isPaused ? "Resume".tl : "Pause".tl,
+                            onClick: () {
+                              if (widget.task.isPaused) {
+                                widget.task.resume();
+                              } else {
+                                widget.task.pause();
+                              }
+                            },
+                          ),
+                          MenuEntry(
+                            icon: KcIcon(Symbols.close_rounded, size: 18),
+                            text: "Cancel".tl,
+                            onClick: () {
+                              widget.task.cancel();
+                            },
+                          ),
+                          MenuEntry(
+                            icon: KcIcon(Symbols.keyboard_arrow_up_rounded, size: 18),
+                            text: "Move To First".tl,
+                            onClick: () {
+                              LocalManager().moveToFirst(widget.task);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 4),
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    end: widget.task.progress.clamp(0.0, 1.0),
+                  const SizedBox(height: kcSpaceSm),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!widget.task.isPaused || widget.task.isError)
+                        Text(
+                          widget.task.message,
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            // 失败原因用语义错误色：暂停 / 进行中的那行是中性灰，
+                            // 一眼扫过整列时只有出错的那张卡会「亮」起来，不必逐行读
+                            // 文案才知道哪本没下完。
+                            color: widget.task.isError ? cs.error : null,
+                          ),
+                          maxLines: 3,
+                        ),
+                      const SizedBox(height: 4),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          end: widget.task.progress.clamp(0.0, 1.0),
+                        ),
+                        duration: kcReduceMotion(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, val, _) => LinearProgressIndicator(
+                          value: val,
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(kcPillRadius),
+                          color: widget.task.isError
+                              ? cs.error
+                              : kcBrandAdaptive(context),
+                          backgroundColor: isDark
+                              ? Color.alphaBlend(
+                                  cs.onSurface.withValues(alpha: 0.08),
+                                  cs.surface,
+                                )
+                              : cs.surfaceContainerHighest,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                   ),
-                  duration: kcReduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, val, _) => LinearProgressIndicator(
-                    value: val,
-                    minHeight: 5,
-                    borderRadius: BorderRadius.circular(kcPillRadius),
-                    color: widget.task.isError
-                        ? cs.error
-                        : isDark
-                        ? Color.alphaBlend(
-                            kcAccentColor(context).withValues(alpha: 0.34),
-                            cs.surface,
-                          )
-                        : kcAccentColor(context),
-                    backgroundColor: isDark
-                        ? Color.alphaBlend(
-                            cs.onSurface.withValues(alpha: 0.08),
-                            cs.surface,
-                          )
-                        : cs.surfaceContainerHighest,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
+                ],
+              ),
             ),
           ),
         ],

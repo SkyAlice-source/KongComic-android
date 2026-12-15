@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:isolate';
+import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -36,13 +38,18 @@ const _downloadChannelNameKey = 'Downloads';
 const _downloadChannelDescKey = 'Comic downloads';
 const _downloadNotificationId = 30000;
 
-/// Handles notification taps and action-button presses. Routes download
-/// actions (pause/resume/cancel) to the active download task. The payload
-/// discriminates our download notification from the app-update / comic-update
-/// notifications, which we leave to their own flows.
-@pragma('vm:entry-point')
-void _onNotificationResponse(NotificationResponse response) {
-  final payload = response.payload;
+/// 主 Isolate 接收通知栏后台动作（暂停 / 继续 / 取消 / 换线）的端口名。
+///
+/// Android 上 `AndroidNotificationAction` 默认 `showsUserInterface: false`，
+/// 点击按钮走 `ActionBroadcastReceiver` → 后台 Isolate 的
+/// `onDidReceiveBackgroundNotificationResponse`，那里拿不到主 Isolate 的
+/// `LocalManager().downloadingTasks`；经进程内 `IsolateNameServer` 转发回主
+/// Isolate 即可在不拉起前台界面的前提下真正执行暂停/取消。
+const _notificationActionPortName = 'kongcomic_notification_action_port';
+
+ReceivePort? _notificationActionPort;
+
+void _handleNotificationAction(String? payload, String? actionId) {
   // 更新完成通知点击 → 重新拉起安装器（错过弹窗后无需重下）
   if (payload != null && payload.startsWith('app_update:')) {
     _retryInstall(payload.substring('app_update:'.length));
@@ -51,9 +58,9 @@ void _onNotificationResponse(NotificationResponse response) {
   // 正在下载更新的通知：取消按钮 → 停掉更新下载流程；换线按钮 → 让管线
   // 放弃当前线路、带着已下载的字节继续下一条。
   if (payload == 'app_update_download') {
-    if (response.actionId == 'cancel') {
+    if (actionId == 'cancel') {
       AppUpdate.cancelActiveDownload();
-    } else if (response.actionId == 'switch') {
+    } else if (actionId == 'switch') {
       AppUpdate.switchActiveDownload();
     }
     return;
@@ -71,20 +78,37 @@ void _onNotificationResponse(NotificationResponse response) {
   if (payload != 'download') return;
   // Tapping the notification body (not an action button) jumps straight to
   // the download page so the user can see/manage active downloads.
-  if (response.actionId == null) {
+  if (actionId == null) {
     _openDownloadPage();
     return;
   }
   final tasks = LocalManager().downloadingTasks;
   if (tasks.isEmpty) return;
   final task = tasks.first;
-  switch (response.actionId) {
+  switch (actionId) {
     case 'pause':
       task.pause();
     case 'resume':
       task.resume();
     case 'cancel':
       task.cancel();
+  }
+}
+
+/// Handles notification taps and foreground action-button presses.
+@pragma('vm:entry-point')
+void _onNotificationResponse(NotificationResponse response) {
+  _handleNotificationAction(response.payload, response.actionId);
+}
+
+/// Handles Android background notification actions (e.g. Pause / Resume / Cancel
+/// in the notification shade without bringing the app to foreground) by
+/// forwarding the action to the main UI isolate via [IsolateNameServer].
+@pragma('vm:entry-point')
+void _onBackgroundNotificationResponse(NotificationResponse response) {
+  final port = IsolateNameServer.lookupPortByName(_notificationActionPortName);
+  if (port != null) {
+    port.send(<String?>[response.payload, response.actionId]);
   }
 }
 
@@ -170,9 +194,27 @@ class AppNotifications {
     );
     const darwin = DarwinInitializationSettings();
     const settings = InitializationSettings(android: android, iOS: darwin);
+    // 注册进程内转发端口，接收后台 ActionBroadcastReceiver 传回的通知栏按钮事件。
+    _notificationActionPort?.close();
+    _notificationActionPort = ReceivePort()
+      ..listen((message) {
+        if (message is List && message.length == 2) {
+          _handleNotificationAction(
+            message[0] as String?,
+            message[1] as String?,
+          );
+        }
+      });
+    IsolateNameServer.removePortNameMapping(_notificationActionPortName);
+    IsolateNameServer.registerPortWithName(
+      _notificationActionPort!.sendPort,
+      _notificationActionPortName,
+    );
     await _plugin.initialize(
       settings: settings,
       onDidReceiveNotificationResponse: _onNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse:
+          _onBackgroundNotificationResponse,
     );
     await _migrateDownloadChannel();
     _initialized = true;
@@ -360,7 +402,11 @@ class AppNotifications {
           // Without this the background download had no exit at all: the only
           // control was to wait for a 40 MB asset over a throttled link.
           actions: [
-            AndroidNotificationAction('switch', 'Switch source'.tl),
+            AndroidNotificationAction(
+              'switch',
+              'Switch source'.tl,
+              cancelNotification: false,
+            ),
             AndroidNotificationAction('cancel', 'Cancel'.tl),
           ],
         ),
@@ -593,6 +639,7 @@ class AppNotifications {
       AndroidNotificationAction(
         isPaused ? 'resume' : 'pause',
         (isPaused ? 'Resume' : 'Pause').tl,
+        cancelNotification: false,
       ),
       AndroidNotificationAction('cancel', 'Cancel'.tl),
     ];

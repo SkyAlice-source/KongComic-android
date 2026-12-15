@@ -912,7 +912,7 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
       children: [
         LinearProgressIndicator(
           value: _progress,
-          color: kcAccentColor(context),
+          color: kcBrandAdaptive(context),
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? Color.alphaBlend(
                   Theme.of(

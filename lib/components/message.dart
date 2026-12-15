@@ -36,7 +36,9 @@ void showToast({
 double _toastBottomInset(BuildContext context) {
   final pane =
       context.findAncestorStateOfType<NaviPaneState>() ?? NaviPaneState.active;
-  if (pane == null || !pane.mounted || !pane.isRootTabPage) return 24;
+  if (pane == null || !pane.mounted || !pane.isRootTabPage) {
+    return 24 + MediaQuery.paddingOf(context).bottom;
+  }
   return pane.bottomBarHeight + kcSpaceSm;
 }
 
@@ -682,12 +684,7 @@ LoadingDialogController showLoadingDialog(
                     child: LinearProgressIndicator(
                       value: clamped,
                       minHeight: 6,
-                      color: isDark
-                          ? Color.alphaBlend(
-                              kcAccentColor(context).withValues(alpha: 0.45),
-                              cs.surface,
-                            )
-                          : kcAccentColor(context),
+                      color: kcBrandAdaptive(context),
                       backgroundColor: cs.onSurface.withValues(
                         alpha: isDark ? 0.12 : 0.08,
                       ),
@@ -1090,7 +1087,10 @@ Future<void> showInputDialog({
                   if (result == null) {
                     context.pop();
                   } else {
-                    setState(() => error = result.toString());
+                    final errorMsg = result is String
+                        ? result
+                        : friendlyError(result);
+                    setState(() => error = errorMsg);
                   }
                 },
                 child: Text(confirmText.tl),

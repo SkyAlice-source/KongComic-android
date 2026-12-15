@@ -71,6 +71,9 @@ class Appdata with Init {
   }
 
   void addSearchHistory(String keyword) {
+    if (settings['incognitoMode'] == true) {
+      return;
+    }
     if (searchHistory.contains(keyword)) {
       searchHistory.remove(keyword);
     }
@@ -257,7 +260,7 @@ class Settings with ChangeNotifier {
     'enablePageAnimation': true,
     'language': 'system', // system, zh-CN, zh-TW, en-US
     'cacheSize': 2048, // in MB
-    'downloadThreads': 5,
+    'downloadThreads': 3,
     'saveAsCbz': true,
     'deleteFolderAfterCbz': false,
     'enableLongPressToZoom': true,
@@ -349,6 +352,12 @@ class Settings with ChangeNotifier {
     'updateMirrorTemplate': '', // 自定义模板，必须含 {url}
     'updateMirrorLastGood': '', // 上次成功线路的 id，仅记录内置镜像
     'showRecommendOnExplore': true, // 发现页顶部「推荐」九宫格总开关
+    'autoCropBorders': false, // 阅读器自动裁剪四周纯白/纯黑留白
+    'readerNightDim': 0, // 阅读器夜间额外压暗遮罩（0–70%）
+    'readerColorFilter': 'none', // 阅读器护眼滤镜：none / warm / grayscale / invert
+    'incognitoMode': false, // 无痕模式：暂停写入阅读历史与搜索历史
+    'autoDeleteReadChapters': false, // 读完已下载章节后自动清理本地章节文件
+    'sourceDownloadThreads': <String, dynamic>{}, // 按漫画源覆盖下载线程数（sourceKey -> int）
   };
 
   operator [](String key) {

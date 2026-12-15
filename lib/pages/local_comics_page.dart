@@ -56,6 +56,8 @@ class _LocalComicsPageState extends State<LocalComicsPage>
     );
   }
 
+  int _lastLibraryVersion = 0;
+
   void update() {
     _gridKey.currentState?.refresh();
   }
@@ -64,15 +66,21 @@ class _LocalComicsPageState extends State<LocalComicsPage>
   void initState() {
     var sort = appdata.implicitData["local_sort"] ?? "name";
     sortType = LocalSortType.fromString(sort);
-    listen(LocalManager(), update);
-    listen(LocalManager(), _onDownloadListChanged);
+    _lastLibraryVersion = LocalManager().libraryVersion;
+    listen(LocalManager(), _onLocalManagerChanged);
     super.initState();
   }
 
-  /// Refreshes the "下载管理" entry's live task count without reloading the
-  /// comic grid.
-  void _onDownloadListChanged() {
-    if (mounted) setState(() {});
+  /// 仅当本地漫画列表版本号变化（增删改/目录切换）时刷新下方分页网格；
+  /// 下载队列变动只局部刷新顶部「下载管理」进度卡，避免反复重建整页封面。
+  void _onLocalManagerChanged() {
+    final currentVersion = LocalManager().libraryVersion;
+    if (currentVersion != _lastLibraryVersion) {
+      _lastLibraryVersion = currentVersion;
+      update();
+    } else if (mounted) {
+      setState(() {});
+    }
   }
 
   String _sortLabel(LocalSortType t) => switch (t) {
@@ -177,7 +185,7 @@ class _LocalComicsPageState extends State<LocalComicsPage>
                     minHeight: 4,
                     backgroundColor: cs.surface,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      kcAccentColor(context),
+                      kcBrandAdaptive(context),
                     ),
                   ),
                 ),

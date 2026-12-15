@@ -167,14 +167,10 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (useRanges && currentEp > 0 && currentEp <= chapters.length) ...[
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: kcSpaceSm,
-                            vertical: kcSpaceXs,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      Button.text(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kcSpaceSm,
+                          vertical: kcSpaceXs,
                         ),
                         onPressed: () {
                           final epIndex = reverse

@@ -168,7 +168,7 @@ extension LocalManagerDownloads on LocalManager {
     categories[category] = list;
     appdata.settings['comicCategories'] = categories;
     appdata.saveData();
-    _notify();
+    _notifyLibraryChanged();
   }
 
   /// Remove a comic from a category
@@ -185,7 +185,7 @@ extension LocalManagerDownloads on LocalManager {
     }
     appdata.settings['comicCategories'] = categories;
     appdata.saveData();
-    _notify();
+    _notifyLibraryChanged();
   }
 
   /// Get all category names
@@ -203,7 +203,7 @@ extension LocalManagerDownloads on LocalManager {
     categories.remove(oldName);
     appdata.settings['comicCategories'] = categories;
     appdata.saveData();
-    _notify();
+    _notifyLibraryChanged();
   }
 
   /// Delete a category
@@ -214,7 +214,7 @@ extension LocalManagerDownloads on LocalManager {
     categories.remove(name);
     appdata.settings['comicCategories'] = categories;
     appdata.saveData();
-    _notify();
+    _notifyLibraryChanged();
   }
 
   /// Get categories for a specific comic

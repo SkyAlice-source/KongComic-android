@@ -231,6 +231,17 @@ class _AppSettingsState extends State<AppSettings> {
               settingKey: "exitConfirm",
               subtitle: "Ask before exiting via back gesture at root".tl,
             ).toSliver(),
+          _SwitchSetting(
+            title: "Incognito mode".tl,
+            settingKey: "incognitoMode",
+            subtitle: "Pause recording reading and search history".tl,
+          ).toSliver(),
+          _CallbackSetting(
+            title: "Reading Statistics".tl,
+            subtitle: "Overview of read comics, activity, and top sources".tl,
+            actionTitle: "View".tl,
+            callback: () => context.to(() => const ReadingStatsPage()),
+          ).toSliver(),
         ],
         if (showStorage) ...[
           _SettingPartTitle(

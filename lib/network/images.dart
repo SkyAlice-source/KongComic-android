@@ -365,6 +365,20 @@ abstract class ImageDownloader {
         if (retryLimit < 0 || onLoadFailed == null) {
           rethrow;
         }
+        // 源站返回 429 限流时不能 0ms 连续重打（否则几百毫秒内打满限流直接报错）：
+        // 优先尊重 Retry-After，否则做 1.5s 起步的温和退避。
+        if (e is DioException && e.response?.statusCode == 429) {
+          final retryAfter = int.tryParse(
+            e.response?.headers.value('retry-after') ?? '',
+          );
+          final waitMs = retryAfter != null
+              ? (retryAfter.clamp(1, 15) * 1000)
+              : (1500 * (6 - retryLimit)).clamp(1500, 6000);
+          await Future<void>.delayed(Duration(milliseconds: waitMs));
+          if (cancelToken?.isCancelled ?? false) {
+            rethrow;
+          }
+        }
         var newConfig = await onLoadFailed();
         (configs['onLoadFailed'] as JSInvokable).free();
         onLoadFailed = null;

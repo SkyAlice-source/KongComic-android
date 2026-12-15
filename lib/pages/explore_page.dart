@@ -458,7 +458,7 @@ class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
         },
       );
     } else {
-      return Center(child: Text("Empty Page".tl));
+      return EmptyState(title: "Empty Page".tl);
     }
   }
 

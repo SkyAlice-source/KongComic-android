@@ -126,22 +126,28 @@ class ExploreRecommendPageState
     // 与网格状态都要用，且空状态要跟着提示一起居中。
     Widget refreshButton() => _loading
         ? const KcInlineSpinner(size: 20)
-        : TextButton.icon(
+        : Button.text(
             // 空结果也给「换一批」：源偶尔超时/限流时，整页只剩一句
             // 「暂无推荐」，用户没有重新拉取的入口。
             onPressed: () => _load(next: true),
-            icon: KcIcon(
-              // 交叉箭头 = 换一批；原来用的循环箭头（Refresh）会让人以为
-              // 只是重新加载眼前这一批，而内容其实不会变。
-              Symbols.shuffle_rounded,
-              size: 16,
-              color: cs.onSurfaceVariant,
-            ),
-            label: Text(
-              // 这个动作实际是「翻到下一页取另一批」，叫「刷新」会让人以为只是
-              // 重拉同一批（那样内容根本不会变），文案必须和真实语义对齐。
-              "Shuffle".tl,
-              style: TextStyle(fontSize: kcBody, color: cs.onSurfaceVariant),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KcIcon(
+                  // 交叉箭头 = 换一批；原来用的循环箭头（Refresh）会让人以为
+                  // 只是重新加载眼前这一批，而内容其实不会变。
+                  Symbols.shuffle_rounded,
+                  size: 16,
+                  color: cs.onSurfaceVariant,
+                ),
+                const SizedBox(width: kcSpaceXs),
+                Text(
+                  // 这个动作实际是「翻到下一页取另一批」，叫「刷新」会让人以为只是
+                  // 重拉同一批（那样内容根本不会变），文案必须和真实语义对齐。
+                  "Shuffle".tl,
+                  style: TextStyle(fontSize: kcBody, color: cs.onSurfaceVariant),
+                ),
+              ],
             ),
           );
 

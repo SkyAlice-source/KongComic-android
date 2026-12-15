@@ -987,7 +987,6 @@ class __CustomImageProcessingState extends State<_CustomImageProcessing> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: Appbar(
         title: Text("Custom Image Processing".tl),
         actions: [

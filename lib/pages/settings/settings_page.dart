@@ -18,6 +18,7 @@ import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/foundation/listen_mixin.dart';
 import 'package:kong_comic/foundation/log.dart';
 import 'package:kong_comic/foundation/update_mirror.dart';
+import 'package:kong_comic/pages/reading_stats_page.dart';
 import 'package:kong_comic/utils/data.dart';
 import 'package:kong_comic/utils/data_sync.dart';
 import 'package:kong_comic/utils/io.dart';
@@ -516,6 +517,7 @@ class _SettingsPageState extends State<SettingsPage> with AutoListenMixin {
         itemBuilder: (context, i) => KcPillChip(
           label: cats[i],
           selected: i == currentPage,
+          surface: true,
           onTap: () => setState(() => currentPage = i),
         ),
       ),

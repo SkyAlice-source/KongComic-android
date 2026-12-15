@@ -565,9 +565,10 @@ class _BodyState extends State<_Body> with AutoListenMixin {
         child: InkWell(
             onTap: onTap,
             child: Container(
-              height: 30,
+              constraints: const BoxConstraints(minHeight: 30),
               padding: EdgeInsets.symmetric(
                 horizontal: label == null ? kcSpaceSm : kcSpaceMd,
+                vertical: kcSpaceXs,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1237,6 +1238,7 @@ class _BodyState extends State<_Body> with AutoListenMixin {
   /// 另外两个中性底，形状统一为 10dp 圆角矩形 —— 不是胶囊。
   Widget buildCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
@@ -1247,7 +1249,12 @@ class _BodyState extends State<_Body> with AutoListenMixin {
           ),
           child: Material(
             color: kcTonalCard(context),
-            borderRadius: BorderRadius.circular(kcRadius22),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(kcRadius22),
+              side: isDark
+                  ? BorderSide(color: kcTonalBorder(context), width: kcHairline)
+                  : BorderSide.none,
+            ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -1320,14 +1327,14 @@ class _BodyState extends State<_Body> with AutoListenMixin {
     );
   }
 
-  /// 添加源表单按钮：主路径（源仓库）用墨黑实心全圆胶囊，次路径用轻描边纯白胶囊。
+  /// 添加源表单按钮：主路径（源仓库）用墨黑实心全圆胶囊，次路径用与卡片拉开层次的 tonal 浅底胶囊。
   Widget _formButton(
     String label, {
     required VoidCallback onPressed,
     bool primary = false,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final bg = primary ? cs.onSurface : cs.surfaceContainerLow;
+    final bg = primary ? cs.onSurface : kcTonalChip(context);
     final fg = primary ? cs.surface : cs.onSurface;
     return Material(
       color: bg,
@@ -1340,9 +1347,12 @@ class _BodyState extends State<_Body> with AutoListenMixin {
       child: InkWell(
         onTap: onPressed,
         child: Container(
-          height: 36,
+          constraints: const BoxConstraints(minHeight: 36),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: kcSpaceSm,
+            vertical: kcSpaceXs,
+          ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

@@ -149,7 +149,11 @@ void main() {
         'This source needs an update',
         'Update this source in Comic Sources; if the site has changed, remove it.',
       ),
-      ('Not login', 'Sign-in needed', 'Log in to this source, then try again.'),
+      (
+        'Not login',
+        'Sign-in needed',
+        'Log in to this source, or try switching proxy lines, then retry.',
+      ),
     ];
     for (final (message, title, suggestion) in cases) {
       await tester.pumpWidget(
