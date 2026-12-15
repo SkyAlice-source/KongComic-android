@@ -31,21 +31,21 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # 固定 JDK 17：runner 镜像的默认 JDK 会随镜像升级（曾升至 25），
-      # 而 Gradle 8.14.x 无法解析 class file major version 69，导致构建失败。
-      # 显式固定 JDK 版本可避免 CI 随镜像漂移而随机挂掉。
-      - name: Setup JDK 17
+      # 固定 JDK 21：AGP 9.3 的 release lint（lintVitalRelease）在 JDK 17 下会以
+      # NoSuchMethodError: JavaDocParser.parseDataItem 崩溃；与本地 Android Studio
+      # 自带 JBR 21 保持一致，避免 CI 随 runner 镜像漂移而随机挂掉。
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Verify JDK
         run: |
           echo "JAVA_HOME=$JAVA_HOME"
           java -version
 
-      - name: Point Flutter to JDK 17
+      - name: Point Flutter to JDK 21
         run: flutter config --jdk-dir "$JAVA_HOME"
 
       - name: Restore dependencies
