@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_memory_info/flutter_memory_info.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -339,6 +338,7 @@ class _ReaderState extends State<Reader>
     setImageCacheSize();
     Future.delayed(const Duration(milliseconds: 200), () {
       if (!mounted) return;
+      if (appdata.settings['incognitoMode'] == true) return;
       LocalFavoritesManager().onRead(cid, type);
     });
   }
@@ -362,7 +362,7 @@ class _ReaderState extends State<Reader>
   }
 
   void setImageCacheSize() async {
-    var availableRAM = await MemoryInfo.getFreePhysicalMemorySize();
+    var availableRAM = await App.getFreePhysicalMemorySize();
     if (!mounted) return;
     if (availableRAM == null) return;
     int maxImageCacheSize;
@@ -394,7 +394,7 @@ class _ReaderState extends State<Reader>
       _updateHistoryTimer!.cancel();
       _updateHistoryTimer = null;
       final pendingHistory = history;
-      if (pendingHistory != null) {
+      if (pendingHistory != null && appdata.settings['incognitoMode'] != true) {
         HistoryManager().addHistoryAsync(pendingHistory);
       }
     }
@@ -494,13 +494,33 @@ class _ReaderState extends State<Reader>
       _updateHistoryTimer!.cancel();
       _updateHistoryTimer = null;
       final pendingHistory = history;
-      if (pendingHistory != null) {
+      if (pendingHistory != null && appdata.settings['incognitoMode'] != true) {
         HistoryManager().addHistoryAsync(pendingHistory);
       }
     }
   }
 
+  /// 读完一话后自动清理该话本地下载文件（仅对联网源下载的章节生效，绝不删除
+  /// 用户手动导入的 `ComicType.local` 本地漫画）。
+  @override
+  void maybeAutoDeleteReadChapter() {
+    if (appdata.settings['autoDeleteReadChapters'] != true) return;
+    if (type == ComicType.local) return;
+    if (page < maxPage) return;
+    final chapters = widget.chapters;
+    if (chapters == null || chapters.length <= 1) return;
+    final chapterId = chapters.ids.elementAtOrNull(chapter - 1);
+    if (chapterId == null) return;
+    final localComic = LocalManager().find(cid, type);
+    if (localComic == null ||
+        !localComic.downloadedChapters.contains(chapterId)) {
+      return;
+    }
+    LocalManager().deleteComicChapters(localComic, [chapterId]);
+  }
+
   void updateHistory() {
+    if (appdata.settings['incognitoMode'] == true) return;
     if (history != null) {
       // page >= maxPage handles both last image page and chapter comments page
       if (page >= maxPage) {
@@ -623,11 +643,29 @@ abstract mixin class _ImagePerPageHandler {
     }
   }
 
-  bool showSingleImageOnFirstPage() => appdata.settings.getReaderSetting(
-    cid,
-    type.sourceKey,
-    'showSingleImageOnFirstPage',
-  );
+  /// 双页模式临时「偏移 +1 页」开关：遇到跨页大图错位时一键调整配对，不改全局设置。
+  bool _dualPageOffset = false;
+
+  bool get isDualPageOffset => _dualPageOffset;
+
+  void toggleDualPageOffset() {
+    _dualPageOffset = !_dualPageOffset;
+    if (page > maxPage) {
+      page = maxPage;
+    }
+    update();
+  }
+
+  void update();
+
+  bool showSingleImageOnFirstPage() {
+    final base = appdata.settings.getReaderSetting(
+      cid,
+      type.sourceKey,
+      'showSingleImageOnFirstPage',
+    );
+    return (base == true) != _dualPageOffset;
+  }
 
   /// The number of images displayed on one screen
   int get imagesPerPage {
@@ -919,6 +957,7 @@ mixin _ReaderLocation on State<Reader> {
       // already assigned but `images` still holding the previous chapter's
       // list, which pairs the new chapter with the old page count.
       flushPendingHistory();
+      maybeAutoDeleteReadChapter();
       chapter = c;
       page = 1;
       _jumpToLastPageOnLoad = toLastPage;
@@ -927,6 +966,8 @@ mixin _ReaderLocation on State<Reader> {
     }
     return false;
   }
+
+  void maybeAutoDeleteReadChapter();
 
   Timer? autoPageTurningTimer;
 

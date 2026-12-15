@@ -25,8 +25,8 @@ dependencies:
   photo_view:
     path: packages/photo_view
   mime: ^2.0.0
-  share_plus: ^12.0.1
-  package_info_plus: ^9.0.1
+  share_plus: ^13.3.1
+  package_info_plus: ^10.2.2
   scrollable_positioned_list:
     path: packages/flutter.widgets/packages/scrollable_positioned_list
   flutter_reorderable_grid_view: ^5.4.0
@@ -47,7 +47,7 @@ dependencies:
   flutter_saf:
     path: packages/flutter_saf
   dynamic_color: ^2.1.0
-  syntax_highlight: ^0.5.0
+  syntax_highlight: ^0.4.0
   flutter_7zip:
     path: packages/flutter_7zip
   flex_seed_scheme: ^4.0.1
@@ -57,7 +57,6 @@ dependencies:
   cached_network_image: ^4.0.3
   file_selector: ^1.1.0
   battery_plus: ^7.0.0
-  flutter_memory_info: ^0.0.3
   desktop_webview_window:
     path: packages/flutter_desktop_webview/packages/desktop_webview_window
   shimmer_animation: ^2.2.2

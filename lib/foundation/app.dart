@@ -225,6 +225,17 @@ class _App {
     }
   }
 
+  /// 返回 Android 当前可用物理内存（字节），用于阅读器自适应调整图片缓存上限。
+  Future<int?> getFreePhysicalMemorySize() async {
+    if (!isAndroid) return null;
+    try {
+      const channel = MethodChannel("kong_comic/method_channel");
+      return await channel.invokeMethod<int>("getFreePhysicalMemorySize");
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Ask the Android system to install the APK at [path]. The file is shared
   /// with the installer via a FileProvider configured in AndroidManifest.xml.
   ///

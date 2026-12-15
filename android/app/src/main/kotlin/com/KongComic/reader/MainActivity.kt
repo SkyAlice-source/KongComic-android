@@ -2,6 +2,7 @@ package com.KongComic.reader
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Intent
@@ -169,6 +170,10 @@ class MainActivity : FlutterFragmentActivity() {
 
                 "getDeviceAbi" -> {
                     res.success(getDeviceAbi())
+                }
+
+                "getFreePhysicalMemorySize" -> {
+                    res.success(getFreePhysicalMemorySize())
                 }
 
                 // 通用平台图片解码兜底（AVIF / HEIC / HEIF / CMYK JPEG / 容错 JPEG / 超大图）：
@@ -542,6 +547,19 @@ class MainActivity : FlutterFragmentActivity() {
         } else {
             @Suppress("DEPRECATION")
             Build.CPU_ABI
+        }
+    }
+
+    /// 返回当前可用物理内存（字节），供阅读器按可用 RAM 自适应调整 ImageCache 上限。
+    /// 替代旧插件 flutter_memory_info（长期未维护且锁死 win32 ^5.9.0）。
+    private fun getFreePhysicalMemorySize(): Long? {
+        return try {
+            val am = getSystemService(ActivityManager::class.java) ?: return null
+            val info = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(info)
+            info.availMem
+        } catch (_: Exception) {
+            null
         }
     }
 
