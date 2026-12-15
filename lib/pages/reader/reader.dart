@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -152,6 +152,20 @@ class _ReaderState extends State<Reader>
   /// 发现「完全没反应」，而设置页上显示的还是作用域里的新值。
   dynamic readerSetting(String key) =>
       appdata.settings.getReaderSetting(cid, type.sourceKey, key);
+
+  /// 写入「当前这本书实际生效」的阅读设置：单本覆盖 → 本设备覆盖 → 全局。
+  ///
+  /// 与 [readerSetting] 对称。调用方负责在合适时机 [appdata.saveData]（滑块拖动
+  /// 过程中逐帧落盘会卡，通常在 onChangeEnd 统一保存）。
+  void writeReaderSetting(String key, dynamic value) {
+    if (appdata.settings.isComicSpecificSettingsEnabled(cid, type.sourceKey)) {
+      appdata.settings.setReaderSetting(cid, type.sourceKey, key, value);
+    } else if (appdata.settings.isDeviceSpecificSettingsEnabled()) {
+      appdata.settings.setDeviceReaderSetting(key, value);
+    } else {
+      appdata.settings[key] = value;
+    }
+  }
 
   /// The maximum page number for images only (excluding chapter comments page).
   /// This is used for display purposes and history recording.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/utils/tags_translation.dart';
 
 /// 搜索页/标签翻译中各 [TranslationType] 的稳定配色。

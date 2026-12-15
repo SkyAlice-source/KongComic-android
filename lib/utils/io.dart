@@ -392,6 +392,17 @@ Future<void> saveFile({
   }
 }
 
+/// 通知 Android 系统媒体库扫描刚写入的本地图片路径，让系统相册立即可见。
+Future<void> scanMediaFiles(List<String> paths) async {
+  if (!App.isAndroid || paths.isEmpty) return;
+  try {
+    const channel = MethodChannel("kong_comic/method_channel");
+    await channel.invokeMethod("scanMediaFiles", {"paths": paths});
+  } catch (e) {
+    Log.warning("IO", "scanMediaFiles failed: $e");
+  }
+}
+
 final class _IOOverrides extends IOOverrides {
   @override
   Directory createDirectory(String path) {
@@ -545,18 +556,42 @@ class Share {
     await s.SharePlus.instance.share(s.ShareParams(text: text));
   }
 
+  /// 准备独立分享临时目录并清理上一次残留，避免 `App.cachePath` 堆积历史分享图。
+  static Future<String> prepareShareTempDir() async {
+    final dirPath = FilePath.join(App.cachePath, 'share_tmp');
+    final dir = Directory(dirPath);
+    if (await dir.exists()) {
+      try {
+        await for (final entity in dir.list()) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      } catch (_) {}
+    } else {
+      await dir.create(recursive: true);
+    }
+    return dirPath;
+  }
+
   /// Share multiple files at once (e.g. all pages of a chapter).
   ///
-  /// [mimeTypes] 与 [paths] 一一对应（可选）；缺失时会按文件内容推断。
+  /// 常见格式（JPEG/PNG/GIF/WebP）直接以文件路径构造 [s.XFile]，避免把整章
+  /// 原图全量读回内存导致 OOM；仅对 AVIF/HEIC 等接收方不识别的格式按张读入
+  /// 并转码为 PNG 后落盘分享。
+  ///
+  /// [mimeTypes] 与 [paths] 一一对应（可选）；缺失时会按文件内容或后缀推断。
   static Future<void> shareFiles({
     required List<String> paths,
     List<String>? mimeTypes,
   }) async {
-    final payloads = <ShareImageData>[];
+    final files = <s.XFile>[];
+    final names = <String>[];
     for (var i = 0; i < paths.length; i++) {
       try {
         final path = paths[i];
-        final data = await File(path).readAsBytes();
+        final file = File(path);
+        if (!await file.exists()) continue;
         // Windows 上路径可能混用 `\` 与 `/`（例如应用内相对路径、测试临时目录）。
         // 只按 Platform.pathSeparator 切会把 `folder/page.jpg` 整个当成文件名，
         // share_plus 再拼到临时 UUID 目录时就会因父目录不存在而写失败。
@@ -568,18 +603,42 @@ class Share {
                 mimeTypes[i].isNotEmpty)
             ? mimeTypes[i]
             : null;
-        payloads.add(
-          ShareImageData(
-            data: data,
-            filename: name,
-            mime: declared ?? detectFileType(data, nameHint: name).mime,
-          ),
-        );
+        var mime = declared;
+        if (mime == null) {
+          // 仅读前 32 字节做魔数嗅探，不把整张图读进内存
+          final raf = await file.open();
+          Uint8List header;
+          try {
+            header = await raf.read(32);
+          } finally {
+            await raf.close();
+          }
+          mime = detectFileType(header, nameHint: name).mime;
+        }
+        if (_kWidelySupportedImageMimes.contains(mime)) {
+          files.add(s.XFile(path, name: name, mimeType: mime));
+          names.add(name);
+          continue;
+        }
+        // 非主流格式（AVIF/HEIC/JXL 等）：单张读入并转 PNG，写完即释放字节
+        final data = await file.readAsBytes();
+        final png = await transcodeToPng(data);
+        if (png != null) {
+          final pngName = '${_withoutExtension(name)}.png';
+          files.add(s.XFile.fromData(png, name: pngName, mimeType: 'image/png'));
+          names.add(pngName);
+        } else if (mime.startsWith('image/')) {
+          files.add(s.XFile(path, name: name, mimeType: mime));
+          names.add(name);
+        }
       } catch (_) {
         // 单个文件读失败不影响其余图片
       }
     }
-    await shareImages(payloads);
+    if (files.isEmpty) return;
+    await s.SharePlus.instance.share(
+      s.ShareParams(files: files, fileNameOverrides: names),
+    );
   }
 }
 

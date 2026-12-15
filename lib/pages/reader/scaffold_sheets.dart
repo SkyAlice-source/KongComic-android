@@ -464,61 +464,62 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                   ),
                 ),
                 const SizedBox(height: kcSpaceSm),
-                // 自动裁白边（隔离后台 Isolate 裁剪四周纯白/纯黑留白）
-                Material(
-                  color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(kcRadius16),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () {
-                      final next = appdata.settings['autoCropBorders'] != true;
-                      appdata.settings['autoCropBorders'] = next;
+                // 自动裁白边（支持单本 / 设备覆盖，在后台 Isolate 裁剪四周纯白/纯黑留白）
+                Builder(
+                  builder: (_) {
+                    final cropOn = reader.readerSetting('autoCropBorders') == true;
+                    void setCrop(bool next) {
+                      reader.writeReaderSetting('autoCropBorders', next);
                       appdata.saveData();
                       setSheetState(() {});
                       reader.update();
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: kcMinTapTarget,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: kcSpaceLg,
-                          vertical: kcSpaceMd,
-                        ),
-                        child: Row(
-                          children: [
-                            KcIcon(
-                              Symbols.crop_rounded,
-                              size: 20,
-                              color: ctx.colorScheme.onSurface,
+                    }
+
+                    return Material(
+                      color: ctx.colorScheme.onSurface.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(kcRadius16),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => setCrop(!cropOn),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: kcMinTapTarget,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceLg,
+                              vertical: kcSpaceMd,
                             ),
-                            const SizedBox(width: kcSpaceMd),
-                            Expanded(
-                              child: Text(
-                                "Auto crop borders".tl,
-                                style: TextStyle(
-                                  fontSize: kcBody,
-                                  fontWeight: FontWeight.w500,
+                            child: Row(
+                              children: [
+                                KcIcon(
+                                  Symbols.crop_rounded,
+                                  size: 20,
                                   color: ctx.colorScheme.onSurface,
                                 ),
-                              ),
+                                const SizedBox(width: kcSpaceMd),
+                                Expanded(
+                                  child: Text(
+                                    "Auto crop borders".tl,
+                                    style: TextStyle(
+                                      fontSize: kcBody,
+                                      fontWeight: FontWeight.w500,
+                                      color: ctx.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                KcSwitch(
+                                  value: cropOn,
+                                  semanticLabel: "Auto crop borders".tl,
+                                  onChanged: setCrop,
+                                ),
+                              ],
                             ),
-                            KcSwitch(
-                              value: appdata.settings['autoCropBorders'] == true,
-                              semanticLabel: "Auto crop borders".tl,
-                              onChanged: (v) {
-                                appdata.settings['autoCropBorders'] = v;
-                                appdata.saveData();
-                                setSheetState(() {});
-                                reader.update();
-                              },
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
                 const SizedBox(height: kcSpaceSm),
                 // 夜间额外压暗 + 护眼滤镜
@@ -555,7 +556,7 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                             ),
                           ),
                           Text(
-                            "${(appdata.settings['readerNightDim'] as num?)?.toInt() ?? 0}%",
+                            "${(reader.readerSetting('readerNightDim') as num?)?.toInt() ?? 0}%",
                             style: TextStyle(
                               fontSize: kcCaption,
                               color: ctx.colorScheme.onSurfaceVariant,
@@ -567,7 +568,7 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                         ],
                       ),
                       Slider(
-                        value: ((appdata.settings['readerNightDim'] as num?)
+                        value: ((reader.readerSetting('readerNightDim') as num?)
                                     ?.toDouble() ??
                                 0)
                             .clamp(0, 70),
@@ -575,39 +576,128 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                         max: 70,
                         divisions: 14,
                         onChanged: (v) {
-                          appdata.settings['readerNightDim'] = v.round();
+                          reader.writeReaderSetting(
+                            'readerNightDim',
+                            v.round(),
+                          );
                           setSheetState(() {});
                           update();
                         },
                         onChangeEnd: (_) => appdata.saveData(),
                       ),
-                      Wrap(
-                        spacing: kcSpaceXs,
-                        runSpacing: kcSpaceXs,
-                        children: [
-                          for (final entry in [
+                      // 护眼滤镜：4 项等宽横排一行，与顶部 4 枚阅读模式卡对齐，
+                      // 不再把带 Center 撑宽的 KcPillChip 塞进 Wrap 导致竖排居中。
+                      Builder(
+                        builder: (filterCtx) {
+                          final cs = Theme.of(filterCtx).colorScheme;
+                          final curFilter =
+                              (reader.readerSetting('readerColorFilter')
+                                  as String?) ??
+                              'none';
+                          final options = [
                             ('none', 'None'.tl),
                             ('warm', 'Warm'.tl),
                             ('grayscale', 'Grayscale'.tl),
                             ('invert', 'Invert'.tl),
-                          ])
-                            KcPillChip(
-                              label: entry.$2,
-                              selected:
-                                  ((appdata.settings['readerColorFilter']
-                                          as String?) ??
-                                      'none') ==
-                                  entry.$1,
-                              surface: true,
-                              onTap: () {
-                                appdata.settings['readerColorFilter'] =
-                                    entry.$1;
-                                appdata.saveData();
-                                setSheetState(() {});
-                                update();
-                              },
-                            ),
-                        ],
+                          ];
+                          return Row(
+                            children: [
+                              for (var i = 0; i < options.length; i++) ...[
+                                if (i > 0) const SizedBox(width: kcSpaceXs),
+                                Expanded(
+                                  child: Builder(
+                                    builder: (_) {
+                                      final entry = options[i];
+                                      final active = curFilter == entry.$1;
+                                      return Semantics(
+                                        button: true,
+                                        selected: active,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: kcMinTapTarget,
+                                          ),
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    kcPillRadius,
+                                                  ),
+                                              onTap: () {
+                                                reader.writeReaderSetting(
+                                                  'readerColorFilter',
+                                                  entry.$1,
+                                                );
+                                                appdata.saveData();
+                                                setSheetState(() {});
+                                                update();
+                                              },
+                                              child: Center(
+                                                child: AnimatedContainer(
+                                                  duration: kcReduceMotion(
+                                                          filterCtx,
+                                                        )
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 160,
+                                                        ),
+                                                  width: double.infinity,
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        minHeight: 32,
+                                                      ),
+                                                  alignment: Alignment.center,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: kcSpaceXs,
+                                                        vertical: kcSpaceXs,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: active
+                                                        ? cs.onSurface
+                                                        : cs.surfaceContainerLow,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          kcPillRadius,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: active
+                                                          ? Colors.transparent
+                                                          : kcTonalBorder(
+                                                              filterCtx,
+                                                            ),
+                                                      width: kcHairline,
+                                                    ),
+                                                  ),
+                                                  child: FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    child: Text(
+                                                      entry.$2,
+                                                      maxLines: 1,
+                                                      style: TextStyle(
+                                                        fontSize: kcCaption,
+                                                        fontWeight: active
+                                                            ? FontWeight.w600
+                                                            : FontWeight.w500,
+                                                        color: active
+                                                            ? cs.surface
+                                                            : cs.onSurface,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -641,10 +731,297 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
           text: "Set as Cover".tl,
           onClick: setAsCover,
         ),
+        MenuEntry(
+          icon: const KcIcon(Symbols.refresh_rounded, size: 18),
+          text: "Reload page".tl,
+          onClick: reloadCurrentImage,
+        ),
       ],
       title: "Share".tl,
       darkFrosted: true,
     );
+  }
+
+  /// 清空当前页磁盘缓存与内存缓存并强制重新拉取，解决单页因网络抖动裂图或裁边异常。
+  void reloadCurrentImage() async {
+    final images = context.reader.images;
+    if (images == null || images.isEmpty) return;
+    final pageIdx = await selectImage();
+    if (pageIdx == null || !mounted) return;
+    await _reloadImageAt(pageIdx);
+  }
+
+  /// 长按漫画页弹出的轻量单页快捷操作条：
+  /// 直接针对当前长按页执行重下 / 保存 / 分享 / 设为封面，免去进缩略图网格挑页。
+  void openQuickPageMenu(Offset location) {
+    final images = context.reader.images;
+    if (images == null || images.isEmpty) return;
+    var pageIdx = _currentImageIndex;
+    final keyAtOffset = context.reader._imageViewController
+        ?.getImageKeyByOffset(location);
+    if (keyAtOffset != null) {
+      final idx = images.indexOf(keyAtOffset);
+      if (idx >= 0) pageIdx = idx;
+    }
+    if (pageIdx < 0 || pageIdx >= images.length) return;
+
+    final pageTitle = context.reader.widget.chapters != null
+        ? "EP.${context.reader.chapter} · P.${pageIdx + 1}"
+        : "P.${pageIdx + 1}";
+
+    _showReaderSheet((sheetCtx) {
+      final cs = Theme.of(sheetCtx).colorScheme;
+
+      Widget actionTile({
+        required IconData icon,
+        required String label,
+        required VoidCallback onTap,
+      }) {
+        return Expanded(
+          child: KcPressScale(
+            pressedScale: 0.96,
+            child: Material(
+              color: cs.onSurface.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(kcRadius16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  onTap();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: kcSpaceMd,
+                    horizontal: kcSpaceXs,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KcIcon(
+                        icon,
+                        size: 20,
+                        color: cs.onSurface.withValues(alpha: 0.90),
+                      ),
+                      const SizedBox(height: kcSpace6),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w500,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceSm,
+          kcSpaceLg,
+          kcSpaceLg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  "Page Actions".tl,
+                  style: TextStyle(
+                    fontSize: kcSectionTitle,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(width: kcSpaceSm),
+                Text(
+                  pageTitle,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w500,
+                    color: cs.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: kcSpaceMd),
+            Row(
+              spacing: kcSpaceSm,
+              children: [
+                actionTile(
+                  icon: Symbols.refresh_rounded,
+                  label: "Reload".tl,
+                  onTap: () => _reloadImageAt(pageIdx),
+                ),
+                actionTile(
+                  icon: Symbols.download_rounded,
+                  label: "Save".tl,
+                  onTap: () => _saveImageAt(pageIdx),
+                ),
+                actionTile(
+                  icon: Symbols.share_rounded,
+                  label: "Share".tl,
+                  onTap: () => _shareImageAt(pageIdx),
+                ),
+                actionTile(
+                  icon: Symbols.photo_library_rounded,
+                  label: "Cover".tl,
+                  onTap: () => _setCoverAt(pageIdx),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Future<Uint8List?> _readImageBytesAt(int pageIdx) async {
+    final images = context.reader.images;
+    if (images == null || pageIdx < 0 || pageIdx >= images.length) return null;
+    final imageKey = images[pageIdx];
+    if (imageKey.startsWith("file://")) {
+      try {
+        return await File(imageKey.substring(7)).readAsBytes();
+      } catch (e) {
+        Log.warning("Reader", "Failed to read local page #$pageIdx: $e");
+        return null;
+      }
+    }
+    try {
+      final cache = await CacheManager().findCache(
+        "$imageKey@${context.reader.type.sourceKey}@${context.reader.cid}@${context.reader.eid}",
+      );
+      if (cache != null) {
+        return await cache.readAsBytes();
+      }
+    } catch (e) {
+      Log.warning("Reader", "Failed to read cached page #$pageIdx: $e");
+    }
+    try {
+      await for (final event in ImageDownloader.loadComicImage(
+        imageKey,
+        context.reader.type.sourceKey,
+        context.reader.cid,
+        context.reader.eid,
+      )) {
+        if (event.imageBytes != null) {
+          return event.imageBytes;
+        }
+      }
+    } catch (e) {
+      Log.warning("Reader", "Failed to download page #$pageIdx: $e");
+    }
+    return null;
+  }
+
+  Future<void> _reloadImageAt(int pageIdx) async {
+    final images = context.reader.images;
+    if (images == null || pageIdx < 0 || pageIdx >= images.length) return;
+    final imageKey = images[pageIdx];
+    final sourceKey = context.reader.type.comicSource?.key;
+    final cid = context.reader.cid;
+    final eid = context.reader.eid;
+    final cacheKey = "$imageKey@$sourceKey@$cid@$eid";
+    await CacheManager().delete(cacheKey);
+    ReaderImageProvider.bumpReloadVersion(cacheKey);
+    if (!mounted) return;
+    context.reader.update();
+    context.showMessage(message: "Reloading page…".tl);
+  }
+
+  Future<void> _saveImageAt(int pageIdx) async {
+    final data = await _readImageBytesAt(pageIdx);
+    if (!mounted) return;
+    if (data == null) {
+      context.showMessage(message: "Failed to load image".tl);
+      return;
+    }
+    final images = context.reader.images;
+    final hint = (images != null && pageIdx >= 0 && pageIdx < images.length)
+        ? images[pageIdx]
+        : null;
+    final originalExt = detectImageExt(data, nameHint: hint);
+    final choice = await showImageSaveDialog(
+      context,
+      initialName: buildImageSaveName(
+        comicTitle: context.reader.widget.name,
+        ep: context.reader.chapter,
+        page: pageIdx + 1,
+      ),
+      originalExt: originalExt,
+      darkFrosted: true,
+    );
+    if (choice == null || !mounted) return;
+    final saved = await prepareImageForSave(data, choice.format);
+    await saveFile(data: saved.data, filename: "${choice.name}${saved.type.ext}");
+  }
+
+  Future<void> _shareImageAt(int pageIdx) async {
+    final data = await _readImageBytesAt(pageIdx);
+    if (!mounted) return;
+    if (data == null) {
+      context.showMessage(message: "Failed to load image".tl);
+      return;
+    }
+    final images = context.reader.images;
+    final hint = (images != null && pageIdx >= 0 && pageIdx < images.length)
+        ? images[pageIdx]
+        : null;
+    final fileType = detectFileType(data, nameHint: hint);
+    final filename =
+        "${safeShareFileName(context.reader.widget.name)}_EP${context.reader.chapter}_P${pageIdx + 1}${fileType.ext}";
+    try {
+      await Share.shareFile(
+        data: data,
+        filename: filename,
+        mime: fileType.mime,
+      );
+    } catch (_) {
+      if (mounted) {
+        context.showMessage(message: "Failed to share image".tl);
+      }
+    }
+  }
+
+  Future<void> _setCoverAt(int pageIdx) async {
+    final data = await _readImageBytesAt(pageIdx);
+    if (!mounted) return;
+    if (data == null) {
+      context.showMessage(message: "Failed to load image".tl);
+      return;
+    }
+    try {
+      final success = await CustomCoverManager.setCustomCover(
+        context.reader.type.sourceKey,
+        context.reader.cid,
+        null,
+        data: data,
+      );
+      if (!mounted) return;
+      context.showMessage(
+        message: success
+            ? "Cover updated successfully".tl
+            : "Failed to update cover".tl,
+      );
+      if (success) update();
+    } catch (e, s) {
+      Log.error("Update cover", e, s);
+      if (mounted) {
+        context.showMessage(message: "Failed to update cover".tl);
+      }
+    }
   }
 
   Widget _buildLabeledHudButton({
@@ -764,6 +1141,8 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
             currentPage: _currentImageIndex,
             title: "Select Image to Share".tl,
             allowSelectAll: true,
+            comicTitle: context.reader.widget.name,
+            chapter: context.reader.chapter,
           ),
         ),
       );

@@ -186,10 +186,13 @@ class _KcValuePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.75),
+        color: isDark
+            ? cs.surfaceContainerHighest
+            : cs.surfaceContainerHighest.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(kcPillRadius),
       ),
       child: Text(
@@ -198,7 +201,7 @@ class _KcValuePill extends StatelessWidget {
           fontSize: kcCaption,
           height: 1.3,
           fontWeight: FontWeight.w600,
-          color: cs.onSurfaceVariant,
+          color: isDark ? cs.onSurface : cs.onSurfaceVariant,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),

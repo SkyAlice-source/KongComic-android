@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/foundation/comic_source/comic_source.dart';
 import 'package:kong_comic/foundation/favorites.dart';
@@ -8,10 +8,92 @@ import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/utils/translations.dart';
 
+/// 以居中弹窗展示阅读统计（供主页顶栏快捷入口调用）。
+Future<void> showReadingStatsDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => ContentDialog(
+      title: "Reading Statistics".tl,
+      headerIcon: Symbols.bar_chart_rounded,
+      contentPadding: ContentDialog.hPadding,
+      content: const Padding(
+        padding: EdgeInsets.only(top: kcSpaceSm),
+        child: ReadingStatsContent(inDialog: true),
+      ),
+      actions: [
+        Button.filled(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text("OK".tl),
+        ),
+      ],
+    ),
+  );
+}
+
 /// 阅读统计页：基于本机 `history.db`、收藏库与本地书架即时聚合阅读概览、
 /// 近 7 天活跃趋势与常看漫画源分布，零外部依赖。
 class ReadingStatsPage extends StatelessWidget {
   const ReadingStatsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: Appbar(title: Text("Reading Statistics".tl)),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceSm,
+          kcSpaceLg,
+          MediaQuery.paddingOf(context).bottom + kcSpaceLg,
+        ),
+        children: const [ReadingStatsContent()],
+      ),
+    );
+  }
+}
+
+/// 统计近 7 天每日阅读次数、本周阅读总数与连续阅读天数（连签）。
+///
+/// 宽容规则：若今天尚未阅读但昨天有记录，连签从昨天往前推算，不会在当天清零。
+({List<int> dailyCounts, int weekComics, int streakDays})
+computeReadingActivity(Iterable<DateTime> readTimes, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  // 统一用 UTC 日历日做「天数」运算：本地 DateTime 跨夏令时切换时一天只有
+  // 23/25 小时，直接 difference().inDays 或 subtract(Duration(days: 1))
+  // 会把昨天算成今天，连签也会在切换日断掉。
+  DateTime dayOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
+  DateTime prevDay(DateTime d) =>
+      DateTime.utc(d.year, d.month, d.day - 1);
+  final todayStart = dayOf(current);
+  final dailyCounts = List<int>.filled(7, 0);
+  final activeDays = <DateTime>{};
+  for (final time in readTimes) {
+    final d = dayOf(time);
+    activeDays.add(d);
+    final diff = todayStart.difference(d).inDays;
+    if (diff >= 0 && diff < 7) {
+      dailyCounts[6 - diff]++;
+    }
+  }
+  final weekComics = dailyCounts.fold<int>(0, (a, b) => a + b);
+  var streakDays = 0;
+  var cursor = activeDays.contains(todayStart) ? todayStart : prevDay(todayStart);
+  while (activeDays.contains(cursor)) {
+    streakDays++;
+    cursor = prevDay(cursor);
+  }
+  return (
+    dailyCounts: dailyCounts,
+    weekComics: weekComics,
+    streakDays: streakDays,
+  );
+}
+
+/// 阅读统计内容体：复用于全屏页 [ReadingStatsPage] 与主页快捷弹窗 [showReadingStatsDialog]。
+class ReadingStatsContent extends StatelessWidget {
+  const ReadingStatsContent({super.key, this.inDialog = false});
+
+  final bool inDialog;
 
   @override
   Widget build(BuildContext context) {
@@ -26,17 +108,16 @@ class ReadingStatsPage extends StatelessWidget {
     final totalFavorites = LocalFavoritesManager().totalComics;
     final totalLocal = LocalManager().totalComics;
 
-    // 近 7 天每天阅读的漫画数
+    // 近 7 天每天阅读的漫画数 + 连续阅读天数
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
-    final dailyCounts = List<int>.filled(7, 0);
-    for (final h in histories) {
-      final d = DateTime(h.time.year, h.time.month, h.time.day);
-      final diff = todayStart.difference(d).inDays;
-      if (diff >= 0 && diff < 7) {
-        dailyCounts[6 - diff]++;
-      }
-    }
+    final activity = computeReadingActivity(
+      histories.map((h) => h.time),
+      now: now,
+    );
+    final dailyCounts = activity.dailyCounts;
+    final weekComics = activity.weekComics;
+    final streakDays = activity.streakDays;
     final maxDaily = dailyCounts.fold<int>(1, math.max);
 
     // 漫画源分布（Top 5）
@@ -50,15 +131,20 @@ class ReadingStatsPage extends StatelessWidget {
     final topSources = sourceCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
+    final cardColor = inDialog
+        ? cs.onSurface.withValues(alpha: isDark ? 0.06 : 0.04)
+        : kcTonalCard(context);
+    final cardPadding = inDialog ? kcSpaceMd : kcSpaceLg;
+
     Widget cardBox({required Widget child}) => Container(
-      padding: const EdgeInsets.all(kcSpaceLg),
+      padding: EdgeInsets.all(cardPadding),
       decoration: BoxDecoration(
-        color: kcTonalCard(context),
-        borderRadius: BorderRadius.circular(kcRadius22),
+        color: cardColor,
+        borderRadius: BorderRadius.circular(inDialog ? kcRadius16 : kcRadius22),
         border: isDark
             ? Border.all(color: kcTonalBorder(context), width: kcHairline)
             : null,
-        boxShadow: kcClashCardShadow(context),
+        boxShadow: inDialog ? null : kcClashCardShadow(context),
       ),
       child: child,
     );
@@ -93,16 +179,10 @@ class ReadingStatsPage extends StatelessWidget {
       ),
     );
 
-    return Scaffold(
-      appBar: Appbar(title: Text("Reading Statistics".tl)),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          kcSpaceLg,
-          kcSpaceSm,
-          kcSpaceLg,
-          MediaQuery.paddingOf(context).bottom + kcSpaceLg,
-        ),
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           Row(
             children: [
               Expanded(
@@ -147,17 +227,51 @@ class ReadingStatsPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  "Last 7 Days".tl,
-                  style: TextStyle(
-                    fontSize: kcBody,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        "Last 7 Days".tl,
+                        style: TextStyle(
+                          fontSize: kcBody,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (histories.isNotEmpty)
+                      Text(
+                        "@week this week · @streak d streak".tlParams({
+                          'week': '$weekComics',
+                          'streak': '$streakDays',
+                        }),
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          color: cs.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: kcSpaceMd),
-                SizedBox(
-                  height: 112,
+                if (histories.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: kcSpaceLg),
+                    child: Center(
+                      child: Text(
+                        "Start reading comics to see your reading trends here."
+                            .tl,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 112,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -279,7 +393,6 @@ class ReadingStatsPage extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
+      );
   }
 }

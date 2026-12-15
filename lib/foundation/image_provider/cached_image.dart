@@ -2,7 +2,7 @@ import 'dart:async' show Future, unawaited;
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/comic_type.dart';
 import 'package:kong_comic/foundation/local.dart';
@@ -83,7 +83,7 @@ class CachedImageProvider
     try {
       if (url.startsWith("file://")) {
         var file = File(url.substring(7));
-        return file.readAsBytes();
+        return await file.readAsBytes();
       }
       // 第一层离线兜底：优先读独立持久化封面缓存（清空阅读缓存时不删除）
       if (url.isNotEmpty) {

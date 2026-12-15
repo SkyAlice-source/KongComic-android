@@ -1,6 +1,6 @@
 import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/local.dart';
 import 'package:kong_comic/utils/io.dart';

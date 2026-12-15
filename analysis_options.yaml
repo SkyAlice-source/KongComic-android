@@ -13,6 +13,8 @@ analyzer:
   exclude:
     # vendored 的 path 依赖（packages/）是第三方 fork，不做静态检查
     - packages/**
+    - build/**
+    - android/**
 
 linter:
   # The lint rules applied to this project can be customized in the

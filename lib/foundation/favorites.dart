@@ -330,7 +330,7 @@ class LocalFavoritesManager with ChangeNotifier {
       } else {
         appdata.settings['followUpdatesFolder'] = null;
       }
-    } catch (e, _) {
+    } catch (e) {
       Log.error(
         "Favorites",
         "Schema migration failed, continuing with initCounts",

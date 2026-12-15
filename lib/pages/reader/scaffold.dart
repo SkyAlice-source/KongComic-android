@@ -116,6 +116,11 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
         sliderFocus.nextFocus();
       }
     });
+    // 监听全局设置变化，确保外部（设置页/历史页）切换无痕模式或色彩滤镜时
+    // 顶栏图标与画布状态双向实时刷新。
+    listen(appdata.settings, () {
+      if (mounted) setState(() {});
+    });
     if (rotation != null) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
@@ -229,13 +234,12 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
   Widget build(BuildContext context) {
     final isOnChapterCommentsPage = context.reader.isOnChapterCommentsPage;
     final filterMode =
-        (appdata.settings['readerColorFilter'] as String?) ?? 'none';
+        (context.reader.readerSetting('readerColorFilter') as String?) ??
+        'none';
     final colorFilter = _resolveColorFilter(filterMode);
     final nightDim =
-        ((appdata.settings['readerNightDim'] as num?)?.toInt() ?? 0).clamp(
-          0,
-          70,
-        );
+        ((context.reader.readerSetting('readerNightDim') as num?)?.toInt() ?? 0)
+            .clamp(0, 70);
     Widget readerCanvas = AbsorbPointer(
       absorbing: context.reader.isPageAnimating,
       child: widget.child,
@@ -433,6 +437,23 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
                             ),
                     ),
                     const SizedBox(width: 4),
+                    if (appdata.settings['incognitoMode'] == true)
+                      Tooltip(
+                        message: "Incognito on".tl,
+                        child: IconButton(
+                          icon: KcIcon(
+                            Symbols.visibility_off_rounded,
+                            size: 20,
+                            color: kcBrandAdaptive(barCtx),
+                          ),
+                          onPressed: () {
+                            appdata.settings['incognitoMode'] = false;
+                            appdata.saveData();
+                            setState(() {});
+                            context.showMessage(message: "Incognito off".tl);
+                          },
+                        ),
+                      ),
                     if (shouldShowChapterComments())
                       Tooltip(
                         message: "Chapter Comments".tl,
@@ -1135,10 +1156,19 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
         colorScheme: baseTheme.colorScheme.copyWith(
           primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
           surface: kcReaderHudBg,
-          surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
+          // 用 alphaBlend 预混合为不透明深灰：原先用 Colors.white.withValues(alpha: 0.14)，
+          // 下游控件（如 _KcValuePill）一旦再调 `.withValues(alpha: 0.75)` 会把透明度覆盖成
+          // 75% 亮白，导致暗色弹窗里滑块数字白字配白底发白看不清。
+          surfaceContainerLow: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.08),
+            kcReaderHudBg,
+          ),
           surfaceContainer: kcReaderHudBg,
           surfaceContainerHigh: kcReaderHudBg,
-          surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
+          surfaceContainerHighest: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.14),
+            kcReaderHudBg,
+          ),
           onSurface: Colors.white,
           onSurfaceVariant: Colors.white.withValues(alpha: 0.74),
         ),

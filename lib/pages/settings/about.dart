@@ -364,7 +364,7 @@ Future<void> checkUpdateUi([
 MarkdownStyleSheet _mdStyleSheet(BuildContext context) {
   final theme = Theme.of(context);
   final base = theme.textTheme.bodyMedium!;
-  return MarkdownStyleSheet.fromTheme(theme).copyWith(
+  return MarkdownStyleSheet(
     p: base,
     listBullet: base,
     a: base.copyWith(

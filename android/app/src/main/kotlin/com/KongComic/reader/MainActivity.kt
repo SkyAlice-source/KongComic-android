@@ -11,6 +11,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -337,6 +338,27 @@ class MainActivity : FlutterFragmentActivity() {
                             res.success("")
                         }
                     }
+                }
+
+                // 批量导出图片后通知系统媒体库扫描，避免相册里长时间刷不出新保存的图片。
+                "scanMediaFiles" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val paths = call.argument<List<String>>("paths")
+                        ?.filter { it.isNotEmpty() && !it.startsWith("content://") }
+                        ?: emptyList()
+                    if (paths.isNotEmpty()) {
+                        try {
+                            MediaScannerConnection.scanFile(
+                                applicationContext,
+                                paths.toTypedArray(),
+                                null,
+                                null
+                            )
+                        } catch (e: Exception) {
+                            Log.w("MainActivity", "scanMediaFiles failed: ${e.message}")
+                        }
+                    }
+                    res.success(null)
                 }
 
                 "installApk" -> {

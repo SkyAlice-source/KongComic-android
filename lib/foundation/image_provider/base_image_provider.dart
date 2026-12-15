@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:ui' as ui show Codec, FrameInfo;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:kong_comic/foundation/cache_manager.dart';
 import 'package:kong_comic/foundation/log.dart';
@@ -151,6 +151,7 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       }
 
       Future<ui.Codec> decodeFallbackChain({bool pixelFailure = false}) async {
+        final rawData = data!;
         // 兜底 1 只对「decode() 自己抛错」有意义（带 getTargetSize 的缩放解码
         // 路径对少数 WebP/交错 PNG 会失败）。
         //
@@ -160,7 +161,7 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         // 平台转码兜底整个跳过（这正是章节 AVIF 图一直解不出来的原因）。
         if (!pixelFailure && enableResize) {
           try {
-            return await decodeWithBuffer(data!, useResize: false);
+            return await decodeWithBuffer(rawData, useResize: false);
           } catch (e) {
             debugPrint('Unresized image decode fallback failed: $e');
           }
@@ -169,8 +170,8 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         // 兜底 2：Skia 解码/解压失败（含 Could not decompress image、AVIF、
         // HEIC/HEIF、CMYK/容错 JPEG、超大条漫等）时，交给 Android 平台
         // ImageDecoder (API 28+) / BitmapFactory 转码为标准 JPEG/PNG。
-        if (!_looksLikeTextError(data!)) {
-          final converted = await tryPlatformDecodeFallback(data);
+        if (!_looksLikeTextError(rawData)) {
+          final converted = await tryPlatformDecodeFallback(rawData);
           if (converted != null) {
             try {
               final codec = await decodeWithBuffer(
@@ -196,9 +197,9 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         scheduleMicrotask(() {
           PaintingBinding.instance.imageCache.evict(key);
         });
-        if (_looksLikeTextError(data)) {
+        if (_looksLikeTextError(rawData)) {
           final preview = const Utf8Decoder(allowMalformed: true)
-              .convert(data.sublist(0, min(data.length, 240)))
+              .convert(rawData.sublist(0, min(rawData.length, 240)))
               .trim();
           throw Exception("Expected image data, but got text: $preview");
         }

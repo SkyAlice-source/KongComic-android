@@ -27,6 +27,8 @@ class _ChapterImagePickerPage extends StatefulWidget {
   final int currentPage;
   final String title;
   final bool allowSelectAll;
+  final String? comicTitle;
+  final int? chapter;
 
   const _ChapterImagePickerPage({
     required this.images,
@@ -36,6 +38,8 @@ class _ChapterImagePickerPage extends StatefulWidget {
     required this.currentPage,
     this.title = "Select Cover",
     this.allowSelectAll = false,
+    this.comicTitle,
+    this.chapter,
   });
 
   @override
@@ -47,9 +51,33 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
   /// Cache futures so FutureBuilder doesn't re-fetch on every rebuild.
   final Map<int, Future<Uint8List?>> _futures = {};
   bool _isLoadingFull = false;
+  int _batchDone = 0;
+  int _batchTotal = 0;
+  bool _batchCancelled = false;
 
   /// Multi-select mode (only used when [widget.allowSelectAll] is true).
   final Set<int> _selected = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // 多选分享默认预勾选当前正在阅读的那一页：只想分享当前页时点一次「分享」即可。
+    if (widget.allowSelectAll &&
+        widget.currentPage >= 0 &&
+        widget.currentPage < widget.images.length) {
+      _selected.add(widget.currentPage);
+    }
+  }
+
+  String _buildOutputFileName(int index, String ext) {
+    final base = safeShareFileName(
+      (widget.comicTitle != null && widget.comicTitle!.trim().isNotEmpty)
+          ? widget.comicTitle!
+          : widget.cid,
+    );
+    final epPart = widget.chapter != null ? '_EP${widget.chapter}' : '';
+    return '$base${epPart}_P${index + 1}$ext';
+  }
 
   /// 在 [didChangeDependencies] 里用 initialScrollOffset 创建（需要 MediaQuery
   /// 的宽度来估算格子高度），因此这里先留空，build 时已必然初始化完毕。
@@ -246,46 +274,190 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
       showToast(message: "Select at least one page".tl, context: context);
       return;
     }
-    setState(() => _isLoadingFull = true);
+    setState(() {
+      _isLoadingFull = true;
+      _batchDone = 0;
+      _batchTotal = indices.length;
+      _batchCancelled = false;
+    });
     try {
+      final shareDir = await Share.prepareShareTempDir();
       final paths = <String>[];
       final mimes = <String>[];
       for (final i in indices) {
+        if (_batchCancelled || !mounted) return;
         // Prefer an already-in-memory image; fall back to cache, then a single
         // on-demand download — only for the pages the user actually selected.
         Uint8List? data = _loadedImages[i];
         data ??= await _loadImage(i);
         if (data == null) {
-          await _loadOnDemand(i, autoSelect: false);
+          await _loadOnDemand(i, autoSelect: false, silent: true);
           data = _loadedImages[i];
+        }
+        if (_batchCancelled || !mounted) return;
+        if (mounted) {
+          setState(() => _batchDone++);
         }
         if (data == null) continue;
         // 带上图片地址兜底：部分格式（AVIF/HEIC 等）头部识别不出时会退到
-        // URL 扩展名，避免生成「1670_P1.」这种没有后缀、接收方当文件处理的名字。
+        // URL 扩展名，避免生成没有后缀、接收方当文件处理的名字。
         final hint = i < widget.images.length ? widget.images[i] : null;
         final type = detectFileType(data, nameHint: hint);
-        final name = "${safeShareFileName(widget.cid)}_P${i + 1}${type.ext}";
-        final file = File(FilePath.join(App.cachePath, name));
+        final name = _buildOutputFileName(i, type.ext);
+        final file = File(FilePath.join(shareDir, name));
         await file.writeAsBytes(data);
         paths.add(file.path);
         mimes.add(type.mime);
-        // 写完就丢：_loadedImages 里的字节不会再被这个页面用到，而全选分享
-        // 一个几十页的章节时，几十份原图字节 + ImageCache 里的解码位图足够
-        // 把中低端机直接 OOM。注释里「同一时间只保留一页」的承诺靠这句兑现。
+        // 写完就丢：_loadedImages 里的字节不会再被这个页面用到，避免中低端机 OOM。
         _loadedImages.remove(i);
       }
-      if (!mounted) return;
+      if (!mounted || _batchCancelled) return;
       if (paths.isEmpty) {
         showToast(message: "No images available".tl, context: context);
         return;
       }
       Navigator.of(context).pop(_ImagePickerResult(paths: paths, mimes: mimes));
     } catch (e) {
-      if (mounted) {
+      if (mounted && !_batchCancelled) {
         showToast(message: "Failed to load images".tl, context: context);
       }
     } finally {
-      if (mounted) setState(() => _isLoadingFull = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingFull = false;
+          _batchDone = 0;
+          _batchTotal = 0;
+        });
+      }
+    }
+  }
+
+  /// 批量保存选中的图片：单张走系统保存对话框，多张选一次目录后顺序落盘。
+  Future<void> _saveSelected() async {
+    final indices = _selected.toList()..sort();
+    if (indices.isEmpty) {
+      showToast(message: "Select at least one page".tl, context: context);
+      return;
+    }
+    if (indices.length == 1) {
+      final i = indices.first;
+      setState(() {
+        _isLoadingFull = true;
+        _batchDone = 0;
+        _batchTotal = 1;
+        _batchCancelled = false;
+      });
+      try {
+        Uint8List? data = _loadedImages[i];
+        data ??= await _loadImage(i);
+        if (data == null) {
+          await _loadOnDemand(i, autoSelect: false, silent: true);
+          data = _loadedImages[i];
+        }
+        if (!mounted || _batchCancelled) return;
+        if (data == null) {
+          showToast(message: "Failed to load image".tl, context: context);
+          return;
+        }
+        final hint = i < widget.images.length ? widget.images[i] : null;
+        final type = detectFileType(data, nameHint: hint);
+        final name = _buildOutputFileName(i, type.ext);
+        setState(() => _isLoadingFull = false);
+        await saveFile(data: data, filename: name);
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isLoadingFull = false;
+            _batchDone = 0;
+            _batchTotal = 0;
+          });
+        }
+      }
+      return;
+    }
+
+    final dir = await DirectoryPicker().pickDirectory();
+    if (dir == null || !mounted) return;
+    setState(() {
+      _isLoadingFull = true;
+      _batchDone = 0;
+      _batchTotal = indices.length;
+      _batchCancelled = false;
+    });
+    int savedCount = 0;
+    int failedCount = 0;
+    final savedPaths = <String>[];
+    try {
+      for (final i in indices) {
+        if (_batchCancelled || !mounted) break;
+        Uint8List? data;
+        try {
+          data = _loadedImages[i];
+          data ??= await _loadImage(i);
+          if (data == null) {
+            await _loadOnDemand(i, autoSelect: false, silent: true);
+            data = _loadedImages[i];
+          }
+        } catch (e) {
+          Log.warning("Reader", "Failed to load image #$i for batch save: $e");
+        }
+        if (_batchCancelled || !mounted) break;
+        if (mounted) {
+          setState(() => _batchDone++);
+        }
+        if (data == null) {
+          failedCount++;
+          continue;
+        }
+        try {
+          final hint = i < widget.images.length ? widget.images[i] : null;
+          final type = detectFileType(data, nameHint: hint);
+          final name = _buildOutputFileName(i, type.ext);
+          final outPath = FilePath.join(dir.path, name);
+          await File(outPath).writeAsBytes(data);
+          savedCount++;
+          savedPaths.add(outPath);
+        } catch (e) {
+          failedCount++;
+          Log.warning("Reader", "Failed to write image #$i to ${dir.path}: $e");
+        } finally {
+          _loadedImages.remove(i);
+        }
+      }
+      if (savedPaths.isNotEmpty) {
+        await scanMediaFiles(savedPaths);
+      }
+      if (mounted && !_batchCancelled) {
+        if (savedCount > 0 && failedCount == 0) {
+          showToast(
+            message: "Saved @count images".tlParams({"count": savedCount}),
+            context: context,
+          );
+        } else if (savedCount > 0 && failedCount > 0) {
+          showToast(
+            message: "Saved @saved images, @failed failed".tlParams({
+              "saved": savedCount,
+              "failed": failedCount,
+            }),
+            context: context,
+          );
+        } else if (failedCount > 0) {
+          showToast(message: "Failed to save images".tl, context: context);
+        }
+      }
+    } catch (e) {
+      Log.warning("Reader", "Batch save failed: $e");
+      if (mounted && !_batchCancelled) {
+        showToast(message: "Failed to save images".tl, context: context);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingFull = false;
+          _batchDone = 0;
+          _batchTotal = 0;
+        });
+      }
     }
   }
 
@@ -343,61 +515,136 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final baseDark = ThemeData.dark(useMaterial3: true);
-    final pickerTheme = baseDark.copyWith(
-      scaffoldBackgroundColor: kcReaderHudBg,
-      colorScheme: baseDark.colorScheme.copyWith(
-        primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
-        surface: kcReaderHudBg,
-        surfaceContainerLow: Colors.white.withValues(alpha: 0.08),
-        surfaceContainer: Colors.white.withValues(alpha: 0.10),
-        surfaceContainerHigh: kcReaderHudBg,
-        surfaceContainerHighest: Colors.white.withValues(alpha: 0.14),
-        onSurface: Colors.white,
-        onSurfaceVariant: Colors.white.withValues(alpha: 0.72),
-      ),
-    );
+    final appTheme = Theme.of(context);
+    final isDark = appTheme.brightness == Brightness.dark;
+    final pageBg = isDark ? kcReaderHudBg : appTheme.colorScheme.surface;
+    final pageFg = isDark ? Colors.white : appTheme.colorScheme.onSurface;
+    final ThemeData pickerTheme;
+    if (isDark) {
+      final baseDark = ThemeData.dark(useMaterial3: true);
+      pickerTheme = baseDark.copyWith(
+        scaffoldBackgroundColor: kcReaderHudBg,
+        colorScheme: baseDark.colorScheme.copyWith(
+          primary: kcIsAmoled() ? kcDarkForeground : kcBrandColorOnDark,
+          surface: kcReaderHudBg,
+          surfaceContainerLow: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.08),
+            kcReaderHudBg,
+          ),
+          surfaceContainer: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.10),
+            kcReaderHudBg,
+          ),
+          surfaceContainerHigh: kcReaderHudBg,
+          surfaceContainerHighest: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.14),
+            kcReaderHudBg,
+          ),
+          onSurface: Colors.white,
+          onSurfaceVariant: Colors.white.withValues(alpha: 0.72),
+        ),
+      );
+    } else {
+      pickerTheme = appTheme;
+    }
     return Theme(
       data: pickerTheme,
       child: Scaffold(
-        backgroundColor: kcReaderHudBg,
+        backgroundColor: pageBg,
         appBar: AppBar(
-          backgroundColor: kcReaderHudBg,
-          foregroundColor: Colors.white,
+          backgroundColor: pageBg,
+          foregroundColor: pageFg,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: Tooltip(
             message: "Back".tl,
             child: IconButton(
-              icon: const KcIcon(
+              icon: KcIcon(
                 Symbols.arrow_back_rounded,
                 size: kcBackIconSize,
-                color: Colors.white,
+                color: pageFg,
               ),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
           title: Text(
             widget.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: kcAppbarTitle,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: pageFg,
             ),
           ),
           actions: [
             if (widget.allowSelectAll) ...[
+              TextButton(
+                onPressed: () => setState(() {
+                  _selected.clear();
+                  // currentPage 可能因章节内容变化越界（initState 已校验过一次）。
+                  if (widget.currentPage >= 0 &&
+                      widget.currentPage < widget.images.length) {
+                    _selected.add(widget.currentPage);
+                  }
+                }),
+                style: TextButton.styleFrom(
+                  foregroundColor: pageFg,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
+                  minimumSize: const Size(0, kcMinTapTarget),
+                ),
+                child: Text(
+                  "Current".tl,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight:
+                        _selected.length == 1 &&
+                            _selected.contains(widget.currentPage)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color:
+                        _selected.length == 1 &&
+                            _selected.contains(widget.currentPage)
+                        ? kcBrandAdaptive(context)
+                        : pageFg.withValues(alpha: 0.84),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  if (_selected.length == widget.images.length) {
+                    _selected.clear();
+                  } else {
+                    _selected
+                      ..clear()
+                      ..addAll(List.generate(widget.images.length, (i) => i));
+                  }
+                }),
+                style: TextButton.styleFrom(
+                  foregroundColor: pageFg,
+                  padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm),
+                  minimumSize: const Size(0, kcMinTapTarget),
+                ),
+                child: Text(
+                  _selected.length == widget.images.length
+                      ? "Clear".tl
+                      : "Select All".tl,
+                  style: TextStyle(
+                    fontSize: kcCaption,
+                    fontWeight: FontWeight.w500,
+                    color: pageFg.withValues(alpha: 0.84),
+                  ),
+                ),
+              ),
               if (_selected.isNotEmpty)
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.only(right: kcSpaceXs),
+                    padding: const EdgeInsets.only(right: kcSpaceSm),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: kcSpaceSm,
                         vertical: kcSpaceXs,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
+                        color: pageFg.withValues(alpha: isDark ? 0.12 : 0.08),
                         borderRadius: BorderRadius.circular(kcPillRadius),
                       ),
                       child: Text(
@@ -405,10 +652,11 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
                           "count": _selected.length,
                           "total": widget.images.length,
                         }),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: kcCaption,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: pageFg,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -446,10 +694,53 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
             if (_isLoadingFull)
               Container(
                 color: Colors.black54,
-                child: const Center(
-                  child: KcChibiCrawlLoading(
-                    charWidth: 110,
-                    color: Colors.white,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const KcChibiCrawlLoading(
+                        charWidth: 110,
+                        color: Colors.white,
+                      ),
+                      if (_batchTotal > 0) ...[
+                        const SizedBox(height: kcSpaceSm),
+                        Text(
+                          "Preparing @done/@total".tlParams({
+                            "done": _batchDone,
+                            "total": _batchTotal,
+                          }),
+                          style: const TextStyle(
+                            fontSize: kcBody,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: kcSpaceMd),
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(kcPillRadius),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => setState(() => _batchCancelled = true),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kcSpaceLg,
+                              vertical: kcSpaceSm,
+                            ),
+                            child: Text(
+                              "Cancel".tl,
+                              style: const TextStyle(
+                                fontSize: kcBody,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -537,6 +828,8 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
 
   Widget _imageTile(int index, Uint8List data, bool selected) {
     final order = _selectionOrder(index);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tileFg = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
     return AnimatedScale(
       scale: selected ? 0.94 : 1.0,
       duration: kcReduceMotion(context)
@@ -549,7 +842,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
           Container(
             decoration: BoxDecoration(
               border: Border.all(
-                color: Colors.white.withValues(alpha: selected ? 0.28 : 0.10),
+                color: tileFg.withValues(alpha: selected ? 0.28 : 0.12),
                 width: kcHairline,
               ),
               borderRadius: BorderRadius.circular(kcCardRadius),
@@ -565,6 +858,16 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
                     cacheWidth: _thumbDecodeWidth(context),
                     filterQuality: FilterQuality.medium,
                     gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => ColoredBox(
+                      color: tileFg.withValues(alpha: 0.06),
+                      child: Center(
+                        child: KcIcon(
+                          Symbols.broken_image_rounded,
+                          size: 22,
+                          color: tileFg.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ),
                   ),
                   if (selected)
                     ColoredBox(color: Colors.black.withValues(alpha: 0.14)),
@@ -594,6 +897,8 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
 
   Widget _placeholderTile(int index, bool selected, bool loading) {
     final order = _selectionOrder(index);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tileFg = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
     return AnimatedScale(
       scale: selected ? 0.94 : 1.0,
       duration: kcReduceMotion(context)
@@ -605,21 +910,21 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: selected ? 0.10 : 0.06),
+              color: tileFg.withValues(alpha: selected ? 0.10 : 0.06),
               border: Border.all(
-                color: Colors.white.withValues(alpha: selected ? 0.28 : 0.10),
+                color: tileFg.withValues(alpha: selected ? 0.28 : 0.12),
                 width: kcHairline,
               ),
               borderRadius: BorderRadius.circular(kcCardRadius),
             ),
             child: Center(
               child: loading
-                  ? const KcInlineSpinner(size: 16, color: Colors.white)
+                  ? KcInlineSpinner(size: 16, color: tileFg)
                   : Text(
                       "${index + 1}",
                       style: TextStyle(
                         fontSize: kcSubtitle,
-                        color: Colors.white.withValues(alpha: 0.50),
+                        color: tileFg.withValues(alpha: 0.50),
                       ),
                     ),
             ),
@@ -829,40 +1134,22 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
           ),
           child: Row(
             children: [
-              // 单手拇指区快捷选区：当前页 / 全选或清除，全部收在底部分享这一排
-              quickChip(
-                label: "Current".tl,
-                active:
-                    count == 1 && _selected.contains(widget.currentPage),
-                onTap: () => setState(() {
-                  _selected
-                    ..clear()
-                    ..add(widget.currentPage);
-                }),
-              ),
-              const SizedBox(width: kcSpace6),
-              quickChip(
-                label: count == widget.images.length
-                    ? "Clear".tl
-                    : "Select All".tl,
-                onTap: () => setState(() {
-                  if (count == widget.images.length) {
-                    _selected.clear();
-                  } else {
-                    _selected
-                      ..clear()
-                      ..addAll(List.generate(widget.images.length, (i) => i));
-                  }
-                }),
-              ),
+              // 选区控制（当前页 / 全选）已移至顶栏，底部浮岛只留核心动作，
+              // 确保主按钮「分享 (N)」始终有充裕空间，不再被挤成「分...」。
               if (count == 1) ...[
-                const SizedBox(width: kcSpace6),
                 quickChip(
                   label: "Cover".tl,
                   onTap: _setCoverSelected,
                 ),
+                const SizedBox(width: kcSpaceSm),
               ],
-              const SizedBox(width: kcSpaceSm),
+              if (canShare) ...[
+                quickChip(
+                  label: "Save".tl,
+                  onTap: _saveSelected,
+                ),
+                const SizedBox(width: kcSpaceSm),
+              ],
               Expanded(
                 child: actionButton(
                   primary: true,

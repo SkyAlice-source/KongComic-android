@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // MenuEntry / showMenuX 经 components.dart 的 part（menu.dart）导出；
 // HugeIcons、design tokens 也全部由 components.dart 转出；

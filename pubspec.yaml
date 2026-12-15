@@ -2,18 +2,20 @@ name: kong_comic
 description: "A comic app."
 publish_to: 'none'
 
-version: 1.6.4+220
+version: 1.6.5+221
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
-  flutter: 3.44.0
+  flutter: 3.50.3
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   path_provider: any
   intl: any
-  sqlite3: ^3.5.1
+  sqlite3: ^3.9.3
   flutter_qjs:
     path: packages/flutter_qjs
   crypto: ^3.0.6
@@ -50,7 +52,7 @@ dependencies:
   syntax_highlight: ^0.4.0
   flutter_7zip:
     path: packages/flutter_7zip
-  flex_seed_scheme: ^4.0.1
+  flex_seed_scheme: ^5.0.1
   flutter_localizations:
     sdk: flutter
   yaml: ^3.1.3

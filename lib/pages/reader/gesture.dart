@@ -23,6 +23,16 @@ class _ReaderGestureDetectorState
 
   int fingers = 0;
 
+  /// 已计入 [fingers] 的触点。工具栏区域 / 零坐标事件在 onPointerDown 就提前
+  /// return，onPointerUp 却仍会无条件递减，会把另一根还按在内容区的手指算掉。
+  final Set<int> _countedPointers = {};
+
+  void _releasePointer(int pointer) {
+    if (_countedPointers.remove(pointer)) {
+      fingers = _countedPointers.length;
+    }
+  }
+
   late _ReaderState reader;
 
   /// Whether a point falls within the visible toolbar area.
@@ -77,9 +87,11 @@ class _ReaderGestureDetectorState
         if (_isInToolbarArea(event.position)) {
           return;
         }
-        fingers++;
+        _countedPointers.add(event.pointer);
+        fingers = _countedPointers.length;
         _lastTapPointer = event.pointer;
         _lastTapMoveDistance = Offset.zero;
+        _longPressTriggered = false;
         _tapGestureRecognizer.addPointer(event);
         if (_dragInProgress) {
           for (var dragListener in _dragListeners) {
@@ -98,6 +110,13 @@ class _ReaderGestureDetectorState
                 dragListener.onStart?.call(event.position);
                 dragListener.onMove?.call(_lastTapMoveDistance!);
               }
+            } else if (!reader.isOnChapterCommentsPage &&
+                !reader.isLoading &&
+                !context.readerScaffold.isOpen) {
+              _longPressTriggered = true;
+              _previousEvent = null;
+              HapticFeedback.mediumImpact();
+              context.readerScaffold.openQuickPageMenu(event.position);
             }
           }
         });
@@ -113,7 +132,7 @@ class _ReaderGestureDetectorState
         }
       },
       onPointerUp: (event) {
-        if (fingers > 0) fingers--;
+        _releasePointer(event.pointer);
         if (_dragInProgress) {
           for (var dragListener in _dragListeners) {
             dragListener.onEnd?.call();
@@ -124,7 +143,7 @@ class _ReaderGestureDetectorState
         _lastTapMoveDistance = null;
       },
       onPointerCancel: (event) {
-        if (fingers > 0) fingers--;
+        _releasePointer(event.pointer);
         if (_dragInProgress) {
           for (var dragListener in _dragListeners) {
             dragListener.onEnd?.call();
@@ -170,6 +189,8 @@ class _ReaderGestureDetectorState
 
   bool _dragInProgress = false;
 
+  bool _longPressTriggered = false;
+
   bool get _enableDoubleTapToZoom => appdata.settings.getReaderSetting(
     reader.cid,
     reader.type.sourceKey,
@@ -177,6 +198,11 @@ class _ReaderGestureDetectorState
   );
 
   void onTapUp(TapUpDetails event) {
+    if (_longPressTriggered) {
+      _longPressTriggered = false;
+      _previousEvent = null;
+      return;
+    }
     if (event.globalPosition == Offset.zero &&
         event.localPosition == Offset.zero) {
       _previousEvent = null;

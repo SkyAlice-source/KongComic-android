@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/app_page_route.dart';
 import 'package:kong_comic/foundation/comic_source/comic_source.dart';
 import 'package:kong_comic/foundation/comic_type.dart';
+import 'package:kong_comic/foundation/custom_cover.dart';
 import 'package:kong_comic/foundation/favorites.dart';
 import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/pages/comic_details_page/comic_page.dart';
@@ -18,12 +19,16 @@ class MigrateComicPage extends StatefulWidget {
     required this.comicId,
     required this.title,
     required this.comicType,
+    this.popOnComplete = false,
   });
 
   final String sourceKey;
   final String comicId;
   final String title;
   final ComicType comicType;
+
+  /// 为 true 时迁移完成后直接返回上一页（供按源批量迁移页逐本迁移使用）。
+  final bool popOnComplete;
 
   @override
   State<MigrateComicPage> createState() => _MigrateComicPageState();
@@ -206,11 +211,38 @@ class _MigrateComicPageState extends State<MigrateComicPage> {
           'max_page': oldHistory.maxPage,
         })..group = oldHistory.group;
         await HistoryManager().addHistoryAsync(migrated);
+        // 勾选「移除旧收藏」时按「迁移」语义把旧源历史一并移除；否则保留为复制。
+        if (removeOldFavorite) {
+          HistoryManager().remove(widget.comicId, widget.comicType);
+        }
+      }
+    }
+
+    // 同步迁移自定义封面（若有）
+    final customCover = CustomCoverManager.getCustomCoverPath(
+      widget.sourceKey,
+      widget.comicId,
+    );
+    if (customCover != null && customCover.isNotEmpty) {
+      await CustomCoverManager.setCustomCover(
+        target.sourceKey,
+        target.id,
+        customCover,
+      );
+      if (removeOldFavorite) {
+        await CustomCoverManager.removeCustomCover(
+          widget.sourceKey,
+          widget.comicId,
+        );
       }
     }
 
     if (!mounted) return;
     context.showMessage(message: "Migration complete".tl);
+    if (widget.popOnComplete) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     Navigator.of(context).pushReplacement(
       AppPageRoute(
         builder: (_) => ComicPage(
@@ -397,6 +429,136 @@ class _MigrateComicPageState extends State<MigrateComicPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 按漫画源 key 筛选出归属于该源的全部本地收藏条目。
+List<FavoriteItem> filterFavoritesBySource(
+  Iterable<FavoriteItem> items,
+  String sourceKey,
+) {
+  final targetType = ComicType.fromKey(sourceKey);
+  return items.where((item) => item.type == targetType).toList();
+}
+
+/// 按源批量迁移页：汇总指定漫画源下的全部本地收藏，点击任意条目逐本迁移，
+/// 完成后自动刷新剩余列表。
+class BatchMigrateSourcePage extends StatefulWidget {
+  const BatchMigrateSourcePage({
+    super.key,
+    required this.sourceKey,
+    required this.sourceName,
+    this.itemsLoader,
+  });
+
+  final String sourceKey;
+  final String sourceName;
+
+  /// 可选数据加载器（测试时注入，避免依赖真实 SQLite 实例）。
+  @visibleForTesting
+  final List<FavoriteItem> Function()? itemsLoader;
+
+  @override
+  State<BatchMigrateSourcePage> createState() => _BatchMigrateSourcePageState();
+}
+
+class _BatchMigrateSourcePageState extends State<BatchMigrateSourcePage> {
+  List<FavoriteItem> _items = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    // 首帧前直接赋值即可（initState 里 setState 没有意义）。
+    _items = _readItems();
+  }
+
+  List<FavoriteItem> _readItems() {
+    final all = widget.itemsLoader != null
+        ? widget.itemsLoader!()
+        : LocalFavoritesManager().getAllComics();
+    return filterFavoritesBySource(all, widget.sourceKey);
+  }
+
+  void _loadItems() {
+    setState(() => _items = _readItems());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    return Scaffold(
+      appBar: Appbar(
+        title: Text(
+          "${"Batch migrate favorites".tl} · ${widget.sourceName}",
+        ),
+      ),
+      body: _items.isEmpty
+          ? EmptyState(
+              title: "No favorites in this source".tl,
+              subtitle:
+                  "All favorites from this source have been migrated or none exist."
+                      .tl,
+            )
+          : ListView.builder(
+              padding: EdgeInsets.fromLTRB(
+                kcSpaceLg,
+                kcSpaceSm,
+                kcSpaceLg,
+                MediaQuery.paddingOf(context).bottom + kcSpaceLg,
+              ),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: kcSpaceSm),
+                  decoration: BoxDecoration(
+                    color: kcTonalCard(context),
+                    borderRadius: BorderRadius.circular(kcRadius16),
+                    border: isDark
+                        ? Border.all(
+                            color: kcTonalBorder(context),
+                            width: kcHairline,
+                          )
+                        : null,
+                    boxShadow: kcClashCardShadow(context),
+                  ),
+                  child: KcListTile(
+                    showDivider: false,
+                    title: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: item.author.isNotEmpty
+                        ? Text(
+                            item.author,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : null,
+                    chevron: true,
+                    onTap: () async {
+                      final migrated = await Navigator.of(context).push<bool>(
+                        AppPageRoute(
+                          builder: (_) => MigrateComicPage(
+                            sourceKey: widget.sourceKey,
+                            comicId: item.id,
+                            title: item.name,
+                            comicType: item.type,
+                            popOnComplete: true,
+                          ),
+                        ),
+                      );
+                      if (migrated == true && mounted) {
+                        _loadItems();
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
     );
   }
 }

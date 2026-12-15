@@ -117,6 +117,7 @@ class Appdata with Init {
     "updateMirrorLastGood",
     "disableSyncFields",
     "deviceId",
+    "incognitoMode",
   ];
 
   /// Sync data from another device.

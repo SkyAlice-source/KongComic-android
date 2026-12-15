@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 自动登记 / 注销监听的 mixin —— 根治「收藏角标刷新」那类根因 bug
 ///（手写 `addListener` + `removeListener` 配对，漏 dispose 或忘调用导致

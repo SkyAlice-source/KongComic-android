@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:kong_comic/foundation/app.dart';
 import 'package:kong_comic/foundation/image_provider/cached_image.dart';

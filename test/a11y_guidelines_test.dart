@@ -11,7 +11,7 @@
 // 口径说明：KC 组件按**真实使用组合**测（开关嵌在 KcListTile 里并带标题标签）；
 // textContrastGuideline 靠采样语义节点四角像素算对比度，对「半透明胶囊 + 相邻
 // 异色控件」会误报（把红底和邻行灰字配成一对），所以只在不透明纯文本场景启用。
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/foundation/appdata.dart';

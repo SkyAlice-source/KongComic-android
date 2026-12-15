@@ -257,7 +257,7 @@ class ImportComic {
         }
       }
       controller.close();
-      return registerComics(imported, false);
+      return await registerComics(imported, false);
     } catch (e, s) {
       Log.error("Import Comic", e.toString(), s);
       App.rootContext.showMessage(message: "Failed to import comic".tl);

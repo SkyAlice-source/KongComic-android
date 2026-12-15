@@ -809,6 +809,50 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
             useDeviceSettings: useDeviceSpecificSettings,
           ).toSliver(),
+          _SwitchSetting(
+            title: "Auto crop borders".tl,
+            settingKey: "autoCropBorders",
+            onChanged: () {
+              widget.onChanged?.call("autoCropBorders");
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ).toSliver(),
+          _SliderSetting(
+            title: "Night dim".tl,
+            settingsIndex: "readerNightDim",
+            interval: 5,
+            min: 0,
+            max: 70,
+            divisions: 14,
+            roundToInt: true,
+            valueSuffix: '%',
+            onChanged: () {
+              setState(() {});
+              widget.onChanged?.call("readerNightDim");
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ).toSliver(),
+          SelectSetting(
+            title: "Color filter".tl,
+            settingKey: "readerColorFilter",
+            optionTranslation: {
+              "none": "None".tl,
+              "warm": "Warm".tl,
+              "grayscale": "Grayscale".tl,
+              "invert": "Invert".tl,
+            },
+            onChanged: () {
+              setState(() {});
+              widget.onChanged?.call("readerColorFilter");
+            },
+            comicId: isEnabledSpecificSettings ? widget.comicId : null,
+            comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+            useDeviceSettings: useDeviceSpecificSettings,
+          ).toSliver(),
           _CallbackSetting(
             title: "Custom Image Processing".tl,
             callback: () => context.to(() => _CustomImageProcessing()),

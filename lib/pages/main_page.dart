@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/foundation/appdata.dart';
 import 'package:kong_comic/pages/categories_page.dart';
 import 'package:kong_comic/pages/history_page.dart';
+import 'package:kong_comic/pages/reading_stats_page.dart';
 import 'package:kong_comic/pages/search_page.dart';
 import 'package:kong_comic/pages/settings/settings_page.dart';
 import 'package:kong_comic/foundation/listen_mixin.dart';
@@ -53,6 +54,7 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
     // 不会重建本 State，导致顶栏 paneActions 缓存的布局切换图标不刷新。
     // 改为直接监听 settings，任何 comicDisplayMode 变化都让本页重建并刷新图标/文案。
     _displayMode = _readDisplayMode();
+    _incognitoMode = _readIncognitoMode();
     listen(appdata.settings, _onSettingsChanged);
     super.initState();
   }
@@ -61,16 +63,21 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
   ///
   /// `appdata.settings` 是整张 Settings 表的 ChangeNotifier，阅读进度、任意开关
   /// 都会 notify —— 无条件 `setState` 等于每次翻页退出都重建整棵 tab 树（5 个页面
-  /// 全在重建范围内）。只有真的影响顶栏图标的那一个键变了才需要重建。
+  /// 全在重建范围内）。只有真的影响顶栏图标的键变了才需要重建。
   String _displayMode = '';
+  bool _incognitoMode = false;
 
   String _readDisplayMode() =>
       appdata.settings['comicDisplayMode']?.toString() ?? 'brief';
 
+  bool _readIncognitoMode() => appdata.settings['incognitoMode'] == true;
+
   void _onSettingsChanged() {
     final mode = _readDisplayMode();
-    if (mode == _displayMode) return;
+    final incognito = _readIncognitoMode();
+    if (mode == _displayMode && incognito == _incognitoMode) return;
     _displayMode = mode;
+    _incognitoMode = incognito;
     if (mounted) setState(() {});
   }
 
@@ -133,6 +140,26 @@ class _MainPageState extends State<MainPage> with AutoListenMixin {
         });
       },
       paneActions: [
+        if (_incognitoMode)
+          PaneActionEntry(
+            icon: KcIcon(
+              Symbols.visibility_off_rounded,
+              size: 22,
+              color: kcBrandAdaptive(context),
+            ),
+            label: "Incognito on".tl,
+            onTap: () {
+              appdata.settings['incognitoMode'] = false;
+              appdata.saveData();
+              context.showMessage(message: "Incognito off".tl);
+            },
+          ),
+        if (_pages[index] is HomePage)
+          PaneActionEntry(
+            icon: const KcIcon(Symbols.bar_chart_rounded, size: 22),
+            label: "Reading Statistics".tl,
+            onTap: () => showReadingStatsDialog(context),
+          ),
         if (_showLayoutToggle)
           PaneActionEntry(
             // 与收藏 / 历史页同一颗图标：形状即当前布局，点击淡入切换成另一种。

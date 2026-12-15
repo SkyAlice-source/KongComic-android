@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
@@ -125,6 +125,24 @@ const List<_SettingSearchEntry> _kSettingSearchIndex = [
   _SettingSearchEntry("Quick collect image", 0, subTab: 1),
   _SettingSearchEntry("Custom Image Processing", 0, subTab: 0),
   _SettingSearchEntry(
+    "Auto crop borders",
+    0,
+    subTab: 0,
+    keywords: "auto crop border trim margin 自动裁白边 裁剪 白边",
+  ),
+  _SettingSearchEntry(
+    "Night dim",
+    0,
+    subTab: 0,
+    keywords: "night dim brightness dark overlay 夜间压暗 亮度 遮罩 护眼",
+  ),
+  _SettingSearchEntry(
+    "Color filter",
+    0,
+    subTab: 0,
+    keywords: "color filter warm grayscale invert 护眼滤镜 暖黄 黑白 反色",
+  ),
+  _SettingSearchEntry(
     "Number of images preloaded",
     0,
     subTab: 0,
@@ -202,6 +220,20 @@ const List<_SettingSearchEntry> _kSettingSearchIndex = [
     subtitle: "Package each chapter as .cbz file after download",
   ),
   _SettingSearchEntry(
+    "Auto-delete read chapters",
+    3,
+    subTab: 0,
+    subtitle: "Delete downloaded chapter files automatically after finishing a chapter",
+    keywords: "auto delete read chapter cleanup 已读下载自动清理 删除 清理",
+  ),
+  _SettingSearchEntry(
+    "Per-source download threads",
+    3,
+    subTab: 0,
+    subtitle: "Override concurrency for rate-limited sources",
+    keywords: "per source rate limit threads concurrency 按源限流 线程 并发",
+  ),
+  _SettingSearchEntry(
     "Delete folder after CBZ packaging",
     3,
     subTab: 0,
@@ -248,6 +280,20 @@ const List<_SettingSearchEntry> _kSettingSearchIndex = [
     5,
     subTab: 0,
     subtitle: "Ask before exiting via back gesture at root",
+  ),
+  _SettingSearchEntry(
+    "Incognito mode",
+    5,
+    subTab: 0,
+    subtitle: "Pause recording reading and search history",
+    keywords: "incognito private mode history 无痕模式 隐私 不记录历史",
+  ),
+  _SettingSearchEntry(
+    "Reading Statistics",
+    5,
+    subTab: 0,
+    subtitle: "Overview of read comics, activity, and top sources",
+    keywords: "reading statistics stats chart 阅读统计 统计 趋势",
   ),
   _SettingSearchEntry("Proxy", 5, subTab: 1, keywords: "proxy http socks 代理 代理服务器"),
   _SettingSearchEntry("All files access", 5, subTab: 2),

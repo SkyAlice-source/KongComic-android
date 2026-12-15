@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/design_tokens.dart';
 
 /// 全站统一的语义色角标。

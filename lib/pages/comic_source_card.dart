@@ -297,6 +297,21 @@ class _ComicSourceCardState extends State<_ComicSourceCard> {
                                     text: "Pin to top".tl,
                                     onClick: () => widget.pinToTop(source),
                                   ),
+                                  MenuEntry(
+                                    icon: const KcIcon(
+                                      Symbols.swap_horiz_rounded,
+                                      size: 18,
+                                    ),
+                                    text: "Batch migrate favorites".tl,
+                                    onClick: () {
+                                      context.to(
+                                        () => BatchMigrateSourcePage(
+                                          sourceKey: source.key,
+                                          sourceName: source.name,
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 MenuEntry.divider(),
                                 MenuEntry(
                                   icon: KcIcon(

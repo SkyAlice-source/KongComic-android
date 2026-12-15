@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:kong_comic/foundation/log.dart';
 import 'package:kong_comic/pages/auth_page.dart';
@@ -770,6 +772,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           localizationsDelegates: [
             GlobalMaterialLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
           ],
           locale: () {
             var lang = appdata.settings['language'];
@@ -834,10 +837,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   ),
                 );
               }
-              return _SystemUiProvider(
-                Material(
-                  color: App.isLinux ? Colors.transparent : null,
-                  child: widget,
+              // 兼容尚未迁移到 material_ui 的第三方依赖（flutter_markdown_plus /
+              // photo_view / flutter_reorderable_grid_view / shimmer_animation 等），
+              // 将新版 ThemeData 与 Localizations 桥接给旧包子树。
+              // ignore: deprecated_member_use
+              return MaterialUiCompatibilityBridge(
+                child: _SystemUiProvider(
+                  Material(
+                    color: App.isLinux ? Colors.transparent : null,
+                    child: widget,
+                  ),
                 ),
               );
             }

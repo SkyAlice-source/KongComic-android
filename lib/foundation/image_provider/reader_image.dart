@@ -1,6 +1,6 @@
 import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:kong_comic/foundation/js_engine.dart';
 import 'package:kong_comic/network/images.dart';
@@ -35,6 +35,29 @@ class ReaderImageProvider
   @override
   final bool enableResize;
 
+  /// 单页手动重载版本号：点击「重新加载当前页」时递增，确保 ImageProvider.key 变化并强制重新拉取。
+  ///
+  /// 静态 Map 只增不减会随会话累积，超过上限时按插入顺序淘汰最久未重载的条目
+  /// （被淘汰的页会退回版本 0，最多是旧缓存 key 再命中一次，无功能影响）。
+  static final Map<String, int> _reloadVersions = {};
+  static const int _kMaxReloadVersionEntries = 512;
+
+  static void bumpReloadVersion(String cacheKey) {
+    final next = (_reloadVersions.remove(cacheKey) ?? 0) + 1;
+    _reloadVersions[cacheKey] = next; // 重新插入以刷新 LRU 顺序
+    if (_reloadVersions.length > _kMaxReloadVersionEntries) {
+      _reloadVersions.remove(_reloadVersions.keys.first);
+    }
+  }
+
+  bool get _autoCropEnabled =>
+      appdata.settings.getReaderSetting(
+        cid,
+        sourceKey ?? 'local',
+        'autoCropBorders',
+      ) ==
+      true;
+
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
     Uint8List? imageBytes;
@@ -68,7 +91,7 @@ class ReaderImageProvider
     if (imageBytes == null) {
       throw "Error: Empty response body.";
     }
-    if (appdata.settings['autoCropBorders'] == true) {
+    if (_autoCropEnabled) {
       imageBytes = await autoCropComicBorder(imageBytes);
     }
     if (appdata.settings['enableCustomImageProcessing']) {
@@ -139,7 +162,7 @@ class ReaderImageProvider
 
   @override
   String get key =>
-      "$imageKey@$sourceKey@$cid@$eid@$enableResize@${appdata.settings['autoCropBorders'] == true}";
+      "$imageKey@$sourceKey@$cid@$eid@$enableResize@$_autoCropEnabled@${_reloadVersions[cacheKey] ?? 0}";
 
   /// 落盘 key 由 [ImageDownloader.loadComicImage] 写成 4 段，不含 enableResize。
   /// 解码失败时按它删才能真正清掉损坏的缓存字节。

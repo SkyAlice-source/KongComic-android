@@ -148,6 +148,12 @@ abstract mixin class _ComicPageActions {
       }
       if (shareTags.length >= 4) break;
     }
+    String? progressLabel;
+    if (history != null && history!.ep > 0) {
+      progressLabel = history!.page > 0
+          ? 'EP.${history!.ep} · P.${history!.page}'
+          : 'EP.${history!.ep}';
+    }
     showKcShareSheet(
       ctx,
       title: comic.title,
@@ -157,6 +163,7 @@ abstract mixin class _ComicPageActions {
       tags: shareTags,
       description: comic.description,
       url: comic.url,
+      progressLabel: progressLabel,
       coverProvider: CachedImageProvider(
         comic.cover,
         sourceKey: comic.sourceKey,
