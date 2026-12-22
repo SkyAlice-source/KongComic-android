@@ -114,6 +114,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
   bool disableScroll = false;
 
   late List<bool> cached;
+  bool? _lastAutoCropEnabled;
 
   Timer? _autoScrollTimer;
   bool _autoScrolling = false;
@@ -466,6 +467,12 @@ class _ContinuousModeState extends State<_ContinuousMode>
 
   @override
   Widget build(BuildContext context) {
+    final autoCropEnabled = reader.readerSetting('autoCropBorders') == true;
+    if (_lastAutoCropEnabled != null &&
+        _lastAutoCropEnabled != autoCropEnabled) {
+      cached.fillRange(0, cached.length, false);
+    }
+    _lastAutoCropEnabled = autoCropEnabled;
     // 切章后必须回到新章节第 1 页：否则偏移沿用上一话的位置（实测落在
     // 第 3~4 页），开头几页用户永远读不到。
     final chapter = reader.chapter;
@@ -473,6 +480,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
       _lastRenderedChapter = chapter;
     } else if (_lastRenderedChapter != chapter) {
       _lastRenderedChapter = chapter;
+      cached = List.filled(reader.maxPage + 2, false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (itemScrollController.isAttached && reader.maxPage > 0) {
@@ -593,11 +601,13 @@ class _ContinuousModeState extends State<_ContinuousMode>
         Widget child = ColoredBox(
           color: context.colorScheme.surface,
           child: ComicImage(
+            key: ValueKey('$chapter:$index'),
             filterQuality: FilterQuality.medium,
             image: image,
             width: width,
             height: height,
             fit: null, // use reader setting
+            gaplessPlayback: true,
             onInit: (state) => imageStates.add(state),
             onDispose: (state) => imageStates.remove(state),
           ),
@@ -995,6 +1005,7 @@ ImageProvider _createImageProviderFromKey(
     enableResize: reader
         .mode
         .isContinuous, // For continuous mode, we need to resize the image to improve performance
+    autoCropEnabled: reader.readerSetting('autoCropBorders') == true,
   );
 }
 

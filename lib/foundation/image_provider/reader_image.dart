@@ -13,14 +13,32 @@ import 'package:kong_comic/foundation/appdata.dart';
 class ReaderImageProvider
     extends BaseImageProvider<image_provider.ReaderImageProvider> {
   /// Image provider for normal image.
-  const ReaderImageProvider(
+  ///
+  /// [autoCropEnabled] 与 [reloadVersion] 必须在构造时快照为不可变字段：
+  /// Flutter 的 `Image` / `ComicImage` / `PhotoView` 通过 `oldWidget.image != widget.image`
+  /// 判断是否重新加载，且 `ImageCache` 要求 key 的 `hashCode` / `==` 在生命周期内恒定。
+  /// 若在 getter 里动态读取全局设置，切换「自动裁白边」或点击重载时新旧实例会读到
+  /// 同一个新值，导致 `old == new` 永远成立、当前屏图片无法刷新。
+  ReaderImageProvider(
     this.imageKey,
     this.sourceKey,
     this.cid,
     this.eid,
     this.page, {
     this.enableResize = false,
-  });
+    bool? autoCropEnabled,
+    int? reloadVersion,
+  }) : autoCropEnabled =
+           autoCropEnabled ??
+           (appdata.settings.getReaderSetting(
+                 cid,
+                 sourceKey ?? 'local',
+                 'autoCropBorders',
+               ) ==
+               true),
+       reloadVersion =
+           reloadVersion ??
+           (_reloadVersions["$imageKey@$sourceKey@$cid@$eid"] ?? 0);
 
   final String imageKey;
 
@@ -34,6 +52,12 @@ class ReaderImageProvider
 
   @override
   final bool enableResize;
+
+  /// 构造时快照的自动裁边开关状态，确保 `key` / `==` / `hashCode` 不可变。
+  final bool autoCropEnabled;
+
+  /// 构造时快照的手动重载版本号，确保点击重载后必然触发 `didUpdateWidget`。
+  final int reloadVersion;
 
   /// 单页手动重载版本号：点击「重新加载当前页」时递增，确保 ImageProvider.key 变化并强制重新拉取。
   ///
@@ -49,14 +73,6 @@ class ReaderImageProvider
       _reloadVersions.remove(_reloadVersions.keys.first);
     }
   }
-
-  bool get _autoCropEnabled =>
-      appdata.settings.getReaderSetting(
-        cid,
-        sourceKey ?? 'local',
-        'autoCropBorders',
-      ) ==
-      true;
 
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
@@ -91,7 +107,7 @@ class ReaderImageProvider
     if (imageBytes == null) {
       throw "Error: Empty response body.";
     }
-    if (_autoCropEnabled) {
+    if (autoCropEnabled) {
       imageBytes = await autoCropComicBorder(imageBytes);
     }
     if (appdata.settings['enableCustomImageProcessing']) {
@@ -162,7 +178,7 @@ class ReaderImageProvider
 
   @override
   String get key =>
-      "$imageKey@$sourceKey@$cid@$eid@$enableResize@$_autoCropEnabled@${_reloadVersions[cacheKey] ?? 0}";
+      "$imageKey@$sourceKey@$cid@$eid@$enableResize@$autoCropEnabled@$reloadVersion";
 
   /// 落盘 key 由 [ImageDownloader.loadComicImage] 写成 4 段，不含 enableResize。
   /// 解码失败时按它删才能真正清掉损坏的缓存字节。

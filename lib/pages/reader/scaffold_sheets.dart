@@ -469,6 +469,7 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                   builder: (_) {
                     final cropOn = reader.readerSetting('autoCropBorders') == true;
                     void setCrop(bool next) {
+                      HapticFeedback.selectionClick();
                       reader.writeReaderSetting('autoCropBorders', next);
                       appdata.saveData();
                       setSheetState(() {});

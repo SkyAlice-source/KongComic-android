@@ -206,20 +206,19 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   }
 
   void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
+    final hadPreviousImage = _imageInfo != null;
+    final fadeIn = !synchronousCall && !hadPreviousImage;
     setState(() {
       _replaceImage(info: imageInfo);
       _loadingProgress = null;
       _lastException = null;
       _frameNumber = _frameNumber == null ? 0 : _frameNumber! + 1;
       _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
-      // 同步加载（缓存图）直接显示；异步加载先透明再淡入
-      if (synchronousCall) {
-        _imageOpacity = 1.0;
-      } else {
-        _imageOpacity = 0.0;
-      }
+      // 同步加载（缓存图）或 gaplessPlayback 无缝替换旧图时直接保持可见，
+      // 避免切换「自动裁白边」对比时画面闪隐一帧再淡入。
+      _imageOpacity = fadeIn ? 0.0 : 1.0;
     });
-    if (!synchronousCall) {
+    if (fadeIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           setState(() => _imageOpacity = 1.0);

@@ -305,6 +305,7 @@ class _ReaderImagesState extends State<_ReaderImages> {
       r.eid,
       r.page,
       enableResize: false,
+      autoCropEnabled: r.readerSetting('autoCropBorders') == true,
     );
     final completer = Completer<double?>();
     final stream = provider.resolve(ImageConfiguration.empty);

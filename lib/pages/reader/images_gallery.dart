@@ -71,6 +71,7 @@ class _GalleryModeState extends State<_GalleryMode>
   /// precache/download work for the same page on every builder rebuild
   /// (the builder fires repeatedly while scrolling). Bounded by chapter length.
   final Set<int> _precached = {};
+  bool? _lastAutoCropEnabled;
 
   bool isLongPressing = false;
 
@@ -158,6 +159,12 @@ class _GalleryModeState extends State<_GalleryMode>
 
   @override
   Widget build(BuildContext context) {
+    final autoCropEnabled = reader.readerSetting('autoCropBorders') == true;
+    if (_lastAutoCropEnabled != null &&
+        _lastAutoCropEnabled != autoCropEnabled) {
+      _precached.clear();
+    }
+    _lastAutoCropEnabled = autoCropEnabled;
     return Listener(
       onPointerDown: (event) {
         fingers++;
@@ -336,6 +343,7 @@ class _GalleryModeState extends State<_GalleryMode>
       imageWidgets = [
         Expanded(
           child: ComicImage(
+            key: ValueKey('${startIndex + 1}:${images[0]}'),
             width: double.infinity,
             height: double.infinity,
             image: _createImageProviderFromKey(
@@ -344,6 +352,7 @@ class _GalleryModeState extends State<_GalleryMode>
               startIndex + 1,
             ),
             fit: null, // use reader setting
+            gaplessPlayback: true,
             alignment: axis == Axis.vertical
                 ? Alignment.bottomCenter
                 : Alignment.centerRight,
@@ -353,6 +362,7 @@ class _GalleryModeState extends State<_GalleryMode>
         ),
         Expanded(
           child: ComicImage(
+            key: ValueKey('${startIndex + 2}:${images[1]}'),
             width: double.infinity,
             height: double.infinity,
             image: _createImageProviderFromKey(
@@ -361,6 +371,7 @@ class _GalleryModeState extends State<_GalleryMode>
               startIndex + 2,
             ),
             fit: null, // use reader setting
+            gaplessPlayback: true,
             alignment: axis == Axis.vertical
                 ? Alignment.topCenter
                 : Alignment.centerLeft,
@@ -379,8 +390,10 @@ class _GalleryModeState extends State<_GalleryMode>
         );
         return Expanded(
           child: ComicImage(
+            key: ValueKey('$startIndex:$imageKey'),
             image: imageProvider,
             fit: null, // use reader setting
+            gaplessPlayback: true,
             onInit: (state) => imageStates.add(state),
             onDispose: (state) => imageStates.remove(state),
           ),
