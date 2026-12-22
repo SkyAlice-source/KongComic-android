@@ -33,7 +33,6 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import dev.flutter.packages.file_selector_android.FileUtils
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -1017,17 +1016,9 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(null)
                 return@startContractForResult
             }
-            if(hasStoragePermission()) {
-                try {
-                    val filePath = FileUtils.getPathFromUri(this, uri)
-                    result.success(filePath)
-                    return@startContractForResult
-                }
-                catch (e: Exception) {
-                    // ignore
-                }
-            }
-            // use copy method
+            // 统一复制到 cache 再返回路径：file_selector_android 的 FileUtils
+            // 是插件内部实现（0.5.2+13 起改为 internal），不能跨模块直接引用；
+            // 直接读 content URI 在无存储权限时本来也走这条路径。
             val tmp = File(cacheDir, fileName)
             if(tmp.exists()) {
                 tmp.delete()
