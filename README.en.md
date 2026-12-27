@@ -41,45 +41,9 @@ Download APK from [Releases](https://github.com/SkyAlice-source/KongComic-androi
 
 ## 🔧 Build from source
 
-Requirements:
-- Flutter 3.50.3 (bundles Dart 3.14.3; pinned in `pubspec.yaml`)
-- JDK 21 (AGP 9.3 release lint requires JDK 21; CI uses Temurin 21)
-- Android SDK: Platform 37, Build-Tools, NDK 28.2.13676358, CMake 4.1.2 (install via Android Studio SDK Manager)
-- Git
-
-```bash
-flutter pub get
-flutter build apk --release --split-per-abi
-```
-
-To build a universal APK only:
-
-```bash
-flutter build apk --release
-```
-
-Outputs are written to `build/app/outputs/flutter-apk/`. `--split-per-abi` produces `arm64-v8a` / `armeabi-v7a` / `x86_64` APKs (the current Gradle config also emits a universal APK).
-
-Release signing: place the keystore under `android/` and create `android/key.properties`:
-
-```properties
-storePassword=...
-keyPassword=...
-keyAlias=...
-storeFile=../kongcomic-release.jks
-```
-
-`key.properties` and `*.jks` are gitignored and never committed. Without them, release output is unsigned.
-
-Run the same checks as CI before pushing:
-
-```bash
-for s in tools/check_*.py; do python3 "$s"; done
-flutter analyze --no-pub lib test
-flutter test --no-pub
-```
-
-> Pushing a `v*` tag triggers GitHub Actions to run the checks, build split + universal APKs, and publish a signed Release.
+- Flutter 3.50.3
+- JDK 21
+- Android SDK: Platform 37, NDK 28.2.13676358, CMake 4.1.2
 
 ## 📄 License
 
