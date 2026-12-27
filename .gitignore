@@ -59,3 +59,17 @@ overview.md
 audit_shots/
 *_audit*.html
 *_proposal*.html
+
+# Local-only artifacts (not part of the repo)
+/design/
+/DESIGN.md
+audit/
+outputs/
+screenshots/
+.agents/
+.workbuddy/
+AGENTS.md
+MEMORY.md
+tools/clean_build.py
+tools/clean_recycle.ps1
+清理构建缓存.bat

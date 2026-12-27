@@ -18,13 +18,6 @@
   </a>
 </p>
 
-<!-- 截图暂隐藏
-<p align="center">
-  <img src="doc/Screenshot_20260625_030823.png" width="200" />
-  <img src="doc/Screenshot_20260625_030912.png" width="200" />
-</p>
--->
-
 ---
 
 ## 🚀 快速安装
@@ -49,16 +42,44 @@
 ## 🔧 自行构建
 
 环境要求：
-- Flutter 3.44+（Dart 3.8+）
-- JDK 17
-- Rust 工具链（`rustup`）与 Android NDK（用于编译 `super_native_extensions`）
+- Flutter 3.50.3（自带 Dart 3.14.3，版本锁定见 `pubspec.yaml`）
+- JDK 21（AGP 9.3 的 release lint 需要 JDK 21；CI 使用 Temurin 21）
+- Android SDK：Platform 37、Build-Tools、NDK 28.2.13676358、CMake 4.1.2（可在 Android Studio 的 SDK Manager 中安装）
+- Git
 
 ```bash
 flutter pub get
 flutter build apk --release --split-per-abi
 ```
 
-> 推送 `v*` 标签后，GitHub Actions 会自动构建并发布带签名的 Release APK，无需本地手动打包。
+如需单独构建 universal 包：
+
+```bash
+flutter build apk --release
+```
+
+产物位于 `build/app/outputs/flutter-apk/`。`--split-per-abi` 会生成 `arm64-v8a` / `armeabi-v7a` / `x86_64` 分架构包（当前 Gradle 配置同时产出 universal 包）。
+
+发布签名：把 keystore 放到 `android/` 下，并在 `android/key.properties` 写入：
+
+```properties
+storePassword=...
+keyPassword=...
+keyAlias=...
+storeFile=../kongcomic-release.jks
+```
+
+`key.properties` 与 `*.jks` 已加入 `.gitignore`，不会入库；未配置时 release 产物不签名。
+
+提交前可本地复跑与 CI 一致的检查：
+
+```bash
+for s in tools/check_*.py; do python "$s"; done
+flutter analyze --no-pub lib test
+flutter test --no-pub
+```
+
+> 推送 `v*` 标签后，GitHub Actions 会自动执行检查、构建分架构 + universal APK，并发布带签名的 Release。
 
 ## 📄 许可
 
