@@ -173,9 +173,11 @@ const List<_SettingSearchEntry> _kSettingSearchIndex = [
         "theme mode dark light amoled night black system 主题 外观 深色 浅色 暗色 夜间 纯黑",
   ),
   _SettingSearchEntry(
-    "Theme Color",
+    "Accent Theme",
     1,
-    keywords: "color accent palette theme 颜色 配色 主题色",
+    subtitle: "Vermilion, Ink Black",
+    keywords:
+        "accent theme color ink black monochrome vermilion 朱砂 强调色 主题 墨黑 黑白 配色",
   ),
   _SettingSearchEntry(
     "Home Style",

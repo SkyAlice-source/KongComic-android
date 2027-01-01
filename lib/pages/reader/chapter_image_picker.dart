@@ -983,8 +983,8 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
       ),
       child: Text(
         "Current".tl,
-        style: const TextStyle(
-          color: kcOnAccentColor,
+        style: TextStyle(
+          color: kcOnAccent(context),
           fontSize: kcFont11,
           fontWeight: FontWeight.w600,
         ),
@@ -1014,7 +1014,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
         style: TextStyle(
           fontSize: kcCaption,
           fontWeight: FontWeight.w700,
-          color: kcIsAmoled() ? Colors.black : kcOnAccentColor,
+          color: kcIsAmoled() ? Colors.black : kcOnAccent(context),
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -1047,7 +1047,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
           : barFg.withValues(alpha: 0.12);
       final fg = primary
           ? (enabled
-                ? kcOnAccentColor
+                ? kcOnAccent(context)
                 : barFg.withValues(alpha: 0.42))
           : barFg.withValues(alpha: 0.92);
       return Material(
@@ -1162,7 +1162,7 @@ class _ChapterImagePickerPageState extends State<_ChapterImagePickerPage> {
                         Symbols.share_rounded,
                         size: 18,
                         color: canShare
-                            ? kcOnAccentColor
+                            ? kcOnAccent(context)
                             : barFg.withValues(alpha: 0.42),
                       ),
                       const SizedBox(width: kcSpace6),

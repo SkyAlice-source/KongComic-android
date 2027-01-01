@@ -36,6 +36,8 @@ class _ComicThumbnailsState extends State<_ComicThumbnails> {
     }
     if (isLoading) return;
     Future.microtask(() {
+      // loadNext 从 build 回调里触发，极端情况下这一帧内 State 可能已 dispose。
+      if (!mounted) return;
       setState(() {
         isLoading = true;
       });

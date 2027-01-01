@@ -141,10 +141,7 @@ class _ErrorStyle {
 
 /// 错误页图标前景：深色下走提亮一档的 [kcBrandColorOnDark]（16dp 小图标
 /// 在暗底上用原色会发闷），AMOLED 保持零彩色走中性灰，浅色用品牌红。
-Color _errorIconColor(BuildContext context) {
-  if (kcIsAmoled()) return kcBrandAdaptive(context);
-  return context.isDarkMode ? kcBrandColorOnDark : kcBrandColor;
-}
+Color _errorIconColor(BuildContext context) => kcBrandAdaptive(context);
 
 _ErrorStyle _errorStyle(KcErrorKind kind) {
   return switch (kind) {
@@ -962,8 +959,7 @@ class _KcChibiCrawlLoadingState extends State<KcChibiCrawlLoading>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final accent = widget.color ?? cs.primary;
+    final accent = widget.color ?? kcBrandAdaptive(context);
     final charW = widget.charWidth;
     final charH = charW * _aspect;
     final trackW = charW * 1.5;
@@ -1185,7 +1181,7 @@ class _KcTrackProgressState extends State<KcTrackProgress>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final accent = widget.color ?? cs.primary;
+    final accent = widget.color ?? kcBrandAdaptive(context);
     final target = _target;
 
     final bar = SizedBox(

@@ -588,7 +588,41 @@ class _AppTabBarState extends State<AppTabBar> {
               ),
             )
           : null,
-      child: widget.tabs.isEmpty ? const SizedBox() : child,
+      child: widget.tabs.isEmpty
+          ? const SizedBox()
+          : Stack(
+              children: [
+                child,
+                // 横向 tab 两端渐隐：源标签溢出被硬切时给出「还能滑」的视觉提示，
+                // 已到尽头的一侧自动收起遮罩。IgnorePointer 不拦截 tab 点击。
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: scrollController,
+                      builder: (context, _) {
+                        if (!scrollController.hasClients) return const SizedBox();
+                        final position = scrollController.position;
+                        final canLeft = position.pixels > 1;
+                        // 首帧 viewport 尚未布局时 maxScrollExtent 为 null，
+                        // 直接参与比较会抛空检查异常；hasContentDimensions 为
+                        // false 时先收起右侧遮罩，布局完成后随通知重建。
+                        final canRight = position.hasContentDimensions &&
+                            position.pixels < position.maxScrollExtent - 1;
+                        if (!canLeft && !canRight) return const SizedBox();
+                        final bg = Theme.of(context).scaffoldBackgroundColor;
+                        return Row(
+                          children: [
+                            if (canLeft) _AppTabEdgeFade(bg: bg, left: true),
+                            const Spacer(),
+                            if (canRight) _AppTabEdgeFade(bg: bg, left: false),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -665,6 +699,28 @@ class _AppTabBarState extends State<AppTabBar> {
         ),
       ),
     ).padding(tabPadding);
+  }
+}
+
+/// 横向 tab 边缘渐隐，宽度取令牌组合（kcSpaceLg + kcSpaceMd = 28dp）。
+class _AppTabEdgeFade extends StatelessWidget {
+  const _AppTabEdgeFade({required this.bg, required this.left});
+
+  final Color bg;
+  final bool left;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: kcSpaceLg + kcSpaceMd,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: left ? Alignment.centerLeft : Alignment.centerRight,
+          end: left ? Alignment.centerRight : Alignment.centerLeft,
+          colors: [bg, bg.withValues(alpha: 0)],
+        ),
+      ),
+    );
   }
 }
 
@@ -1039,7 +1095,10 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
                   border: InputBorder.none,
                 ),
                 onSubmitted: (text) {
-                  controller.onSearch?.call(text);
+                  // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误提交。
+                  kcImeGuardedSubmit(editingController, () {
+                    controller.onSearch?.call(text);
+                  });
                 },
                 onChanged: onChanged,
               ),
@@ -1145,7 +1204,10 @@ class _SearchBarState extends State<AppSearchBar> with _SearchBarMixin {
                   border: InputBorder.none,
                 ),
                 onSubmitted: (text) {
-                  _controller.onSearch?.call(text);
+                  // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误提交。
+                  kcImeGuardedSubmit(_editingController, () {
+                    _controller.onSearch?.call(text);
+                  });
                 },
               ),
             ),

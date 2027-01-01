@@ -331,7 +331,7 @@ class AppNotifications {
       channelId,
       channelNameKey.tl,
       channelDescription: channelDescKey.tl,
-      color: kcBrandColor,
+      color: kcAccentStatic(),
       importance: importance,
       priority: priority,
       showProgress: progress != null && maxProgress != null && maxProgress > 0,
@@ -653,7 +653,7 @@ class AppNotifications {
           _downloadChannelId,
           _downloadChannelNameKey.tl,
           channelDescription: _downloadChannelDescKey.tl,
-          color: kcBrandColor,
+          color: kcAccentStatic(),
           // IMPORTANCE_LOW lands in the "silent notifications" section, which
           // Android collapses — the progress bar and action buttons were
           // effectively invisible. Use default importance (no sound) instead.
@@ -697,7 +697,7 @@ class AppNotifications {
           _downloadChannelId,
           _downloadChannelNameKey.tl,
           channelDescription: _downloadChannelDescKey.tl,
-          color: kcBrandColor,
+          color: kcAccentStatic(),
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           ongoing: false,

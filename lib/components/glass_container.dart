@@ -317,9 +317,9 @@ class _LiquidGlassSurface extends AnimatedWidget {
       if (tintColor != null)
         tintColor!.withValues(alpha: opacity * 0.6)
       else if (isLight)
-        cs.primary.withValues(alpha: opacity * 0.3)
+        kcBrandAdaptive(context).withValues(alpha: opacity * 0.3)
       else
-        cs.primary.withValues(alpha: opacity * 0.2),
+        kcBrandAdaptive(context).withValues(alpha: opacity * 0.2),
       baseColor,
       if (tintColor != null)
         tintColor!.withValues(alpha: opacity * 0.3)
@@ -382,9 +382,12 @@ class GlassBottomBar extends StatelessWidget {
     final isDark = Theme.of(context).colorScheme.brightness == Brightness.dark;
     // 真·磨砂玻璃（像贴吧 Haze）的关键：不要镜面高光、不要过硬的投影。
     // 之前那道「顶部 white@0.55→0 渐变」是塑料反光感的来源，已移除。
+    // 浅色底栏必须「几乎不透明」：0.66 时高对比封面/深色列表文字会直接透出，
+    // 与底栏图标文字叠在一起（v1.6.6 真机验收 P0）。0.94 保留磨砂玻璃层次，
+    // 但背后内容已压到不可读，底栏自身标签始终清晰。
     final tintColor = isDark
-        ? Colors.black.withValues(alpha: 0.54)
-        : Colors.white.withValues(alpha: 0.66);
+        ? Colors.black.withValues(alpha: 0.86)
+        : Colors.white.withValues(alpha: 0.94);
     // 模糊半径：40 → 24。Skia 的高斯模糊开销随 sigma 增长，24 在观感上与 40
     // 差别很小（都是「看不清细节」级别的模糊），但每帧耗时明显更低。
     const blurSigma = 24.0;
@@ -396,8 +399,8 @@ class GlassBottomBar extends StatelessWidget {
       builder: (context, scrolling, _) {
         final effectiveTint = scrolling
             ? (isDark
-                  ? Colors.black.withValues(alpha: 0.72)
-                  : Colors.white.withValues(alpha: 0.88))
+                  ? Colors.black.withValues(alpha: 0.96)
+                  : Colors.white.withValues(alpha: 0.98))
             : tintColor;
 
         Widget body = Container(

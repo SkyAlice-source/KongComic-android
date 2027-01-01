@@ -235,7 +235,10 @@ class Settings with ChangeNotifier {
     'comicDisplayMode': 'brief', // detailed, brief
     'comicTileScale': 1.00, // 0.75-1.25
     'color': 'system', // red, pink, purple, green, orange, blue
-    'theme_mode': 'system', // light, dark, system
+    'theme_mode': 'system', // light, dark, system, amoled
+    // 强调色主题：brand(朱砂/品牌红) / ink(墨黑)，见 design_tokens.kcAccentTheme()
+    // 默认墨黑：新装用户第一眼是零彩色的黑白主题，红色主题变成可选。
+    'accentTheme': 'ink',
     'newFavoriteAddTo': 'end', // start, end
     'moveFavoriteAfterRead': 'none', // none, end, start
     'favoriteSort': 'manual', // manual(加入顺序), recent(最近收藏), name(标题)

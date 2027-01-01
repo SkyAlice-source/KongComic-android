@@ -180,7 +180,7 @@ class _ButtonState extends State<Button> {
             ? KcInlineSpinner(
                 size: 16,
                 color: widget.type == ButtonType.filled
-                    ? kcOnAccentColor
+                    ? kcOnAccent(context)
                     : kcBrandAdaptive(context),
               )
             : widget.child,
@@ -301,7 +301,7 @@ class _ButtonState extends State<Button> {
       // 显式指定按钮色时按亮度取黑/白前景（如「未选择」的灰态确认键），
       // 否则一律用强调色上的白字。
       final custom = widget.color;
-      if (custom == null) return kcOnAccentColor;
+      if (custom == null) return kcOnAccent(context);
       return custom.computeLuminance() > 0.5 ? Colors.black : Colors.white;
     }
     if (widget.type == ButtonType.text) {

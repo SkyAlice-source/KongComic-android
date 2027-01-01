@@ -194,8 +194,31 @@ int comicTileTitleMaxLines(double cardWidth) => cardWidth < 160 ? 1 : 2;
 double comicTileTitleBlock(double cardWidth, TextScaler scaler) {
   final fontSize = comicTileTitleFontSize(cardWidth);
   // 上内边距 4 + 标题行数 × 一行文字。
-  return 4 +
-      scaler.scale(fontSize) * 1.3 * comicTileTitleMaxLines(cardWidth);
+  return 4 + scaler.scale(fontSize) * 1.3 * comicTileTitleMaxLines(cardWidth);
+}
+
+/// 「有新章节」标记范围：给收藏夹网格里的封面贴 NEW 角标，并把该夹里没有
+/// 新更新的封面压暗一档。数据来自 [LocalFavoritesManager.getUpdates]（仅当前
+/// 文件夹），「全部」视图不套这一层——它合并多张表，没有统一的更新标记。
+class NewUpdateScope extends InheritedWidget {
+  const NewUpdateScope({super.key, required this.newIds, required super.child});
+
+  /// `sourceKey#id` 形式的有新章节条目集合。
+  final Set<String> newIds;
+
+  static NewUpdateScope? _maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<NewUpdateScope>();
+
+  static bool isActive(BuildContext context) => _maybeOf(context) != null;
+
+  static bool isNew(BuildContext context, Comic comic) =>
+      _maybeOf(context)?.newIds.contains('${comic.sourceKey}#${comic.id}') ??
+      false;
+
+  @override
+  bool updateShouldNotify(NewUpdateScope oldWidget) =>
+      oldWidget.newIds.length != newIds.length ||
+      !oldWidget.newIds.containsAll(newIds);
 }
 
 class ComicTile extends StatelessWidget {
@@ -764,7 +787,12 @@ class ComicTile extends StatelessWidget {
           onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
           onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, 24, kcSpaceSm),
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              kcSpaceSm,
+              24,
+              kcSpaceSm,
+            ),
             child: Row(
               children: [
                 image,
@@ -880,225 +908,255 @@ class ComicTile extends StatelessWidget {
           image = Hero(tag: "cover$heroID", child: image);
         }
 
+        // 追更新标记（仅收藏夹网格套了 [NewUpdateScope] 时生效）：
+        // 有新章节的封面右上角贴 NEW，没有新章节的封面压暗一档 —— 一眼分清
+        // 哪些是真正要看的更新，而不是每本都同样亮。
+        final updateScopeActive = NewUpdateScope.isActive(context);
+        final hasNewUpdate =
+            updateScopeActive && NewUpdateScope.isNew(context, comic);
         final coverStack = Stack(
           children: [
-            Positioned.fill(child: image),
-                    Align(
-                      alignment: Alignment.topLeft,
-                      child: (() {
-                        if (ThinProgressScope.of(context) &&
-                            !badgeAsTopLeftSource) {
-                          return const SizedBox();
-                        }
-                        String? text;
-                        if (badgeAsTopLeftSource &&
-                            badge != null &&
-                            badge!.isNotEmpty) {
-                          text = badge;
-                        } else {
-                          text = comic.subtitle?.replaceAll('\n', '').trim();
-                        }
-                        if (text == null || _isDirtyCoverBadge(text)) {
-                          return const SizedBox();
-                        }
-                        final fontSize = constraints.maxWidth < 80
-                            ? 8.0
-                            : constraints.maxWidth < 150
-                            ? 10.0
-                            : 12.0;
-                        return Container(
-                          margin: const EdgeInsets.fromLTRB(2, 0, 2, 2),
-                          padding: constraints.maxWidth < 80
-                              ? const EdgeInsets.fromLTRB(3, 1, 3, 1)
-                              : constraints.maxWidth < 150
-                              ? const EdgeInsets.fromLTRB(kcSpaceXs, 2, kcSpaceXs, 2)
-                              : const EdgeInsets.fromLTRB(5, 2, 5, 2),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(kcRadius8),
-                            color: Colors.black.withValues(alpha: 0.5),
-                          ),
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth * 0.62,
-                          ),
-                          child: Text(
-                            text,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: fontSize,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      })(),
+            Positioned.fill(
+              child: updateScopeActive && !hasNewUpdate
+                  ? Opacity(opacity: 0.58, child: image)
+                  : image,
+            ),
+            if (hasNewUpdate)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kcSpaceXs,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: kcAccentColor(context),
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(kcRadius8),
+                      topRight: Radius.circular(kcCardInnerRadius),
                     ),
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: (() {
-                        // Pages like Discover want a clean cover and never show
-                        // the top-right metadata pill.
-                        if (!showSourceOnCover) {
-                          return const SizedBox();
-                        }
-                        // When a history progress pill is already shown at the
-                        // bottom AND the cover's description badge repeats the
-                        // same chapter/page info, skip it to avoid clutter.
-                        // Favorites use the same area for source/date metadata,
-                        // which is not duplicated by the history pill, so keep it.
-                        // Note: history pages pass History.toComic() (a Comic),
-                        // so `comic is History` does not work; use history.
-                        if (history != null) {
-                          final desc = comic.description.toLowerCase();
-                          final isChapterLike =
-                              desc.contains('第') ||
-                              desc.contains('话') ||
-                              desc.contains('章') ||
-                              desc.contains('页') ||
-                              desc.contains('%');
-                          if (isChapterLike) {
-                            return const SizedBox();
-                          }
-                        }
-                        // Unify the chapter/page, source/date, or other metadata
-                        // into a single right-aligned pill so it never stacks into
-                        // multiple floating badges and covers the cover.
-                        // If no metadata is available, show the comic source so
-                        // favorites/grid views always expose where the comic is
-                        // from.
-                        String? text;
-                        if (comic.description.isNotEmpty) {
-                          text = comic.description;
-                        } else {
-                          final source = ComicSource.find(comic.sourceKey);
-                          text =
-                              source?.name ??
-                              (comic.sourceKey.isEmpty
-                                  ? null
-                                  : comic.sourceKey);
-                        }
-                        text = text
-                            ?.split('|')
-                            .map((e) => e.trim())
-                            .where((e) => e.isNotEmpty)
-                            .join(' · ');
-
-                        final fortSize = constraints.maxWidth < 80
-                            ? 8.0
-                            : constraints.maxWidth < 150
-                            ? 10.0
-                            : 12.0;
-
-                        if (text == null || _isDirtyCoverBadge(text)) {
-                          return const SizedBox();
-                        }
-
-                        return Padding(
-                          // 让位高度跟折角尺寸走：折角占 badgeSize 见方，
-                          // 再留 2px 呼吸，右上角的信息条不会被斜边切到。
-                          padding: EdgeInsets.only(
-                            top: isFavorite ? badgeSize + 2 : 0,
-                          ),
-                          child: Container(
-                            margin: const EdgeInsets.fromLTRB(2, 0, 2, 2),
-                            padding: constraints.maxWidth < 80
-                                ? const EdgeInsets.fromLTRB(3, 1, 3, 1)
-                                : constraints.maxWidth < 150
-                                ? const EdgeInsets.fromLTRB(kcSpaceXs, 2, kcSpaceXs, 2)
-                                : const EdgeInsets.fromLTRB(5, 2, 5, 2),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(kcRadius8),
-                              color: Colors.black.withValues(alpha: 0.5),
-                            ),
-                            constraints: BoxConstraints(
-                              maxWidth: constraints.maxWidth,
-                            ),
-                            child: Text(
-                              text,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w500,
-                                fontSize: fortSize,
-                                color: Colors.white,
-                              ),
-                              textAlign: TextAlign.right,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        );
-                      })(),
+                  ),
+                  child: Text(
+                    "NEW",
+                    style: TextStyle(
+                      fontSize: kcCaption,
+                      fontWeight: FontWeight.w700,
+                      height: 1.0,
+                      color: kcOnAccent(context),
                     ),
-                    // 底部叠漫画名的渐变条必须贴底（bottom:0）且渲染在进度条
-                    // 之前（下层）：整体上移会露出一条无渐变的封面底边，形成
-                    // 「名字黑条悬浮」的割裂感（用户反馈）。文字让位改为在渐变
-                    // 内部加 padding-bottom，进度条则叠在渐变上层。
-                    if (showTitleAtBottom)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: EdgeInsets.fromLTRB(
-                            6,
-                            12,
-                            6,
-                            histBadge != null ? 18.0 : 4.0,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.72),
-                                Colors.transparent,
-                              ],
-                            ),
-                            borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(kcCardInnerRadius),
-                              bottomRight: Radius.circular(kcCardInnerRadius),
-                            ),
-                          ),
-                          child: Text(
-                            comic.title.replaceAll('\n', ''),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: titleFont,
-                              fontWeight: FontWeight.w600,
-                              height: 1.2,
-                              // 封面底部渐变上叠白字的投影：35% 黑 scrim，
-                              // 语义同上（可读性投影，非主题色）。不再把
-                              // 带 alpha 的字面色值写进 const 列表里。
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  blurRadius: 2,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (histBadge != null)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: ThinProgressScope.of(context) ? 3 : 16,
-                        child: histBadge,
-                      ),
-                    if (favBadge != null) favBadge,
-                    if (showBottomSourceDate)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: histBadge != null ? 16 : 0,
-                        height: 16,
-                        child: _buildBottomMetadataPill(context, constraints),
-                      ),
-                  ],
+                  ),
+                ),
+              ),
+            Align(
+              alignment: Alignment.topLeft,
+              child: (() {
+                if (ThinProgressScope.of(context) && !badgeAsTopLeftSource) {
+                  return const SizedBox();
+                }
+                String? text;
+                if (badgeAsTopLeftSource &&
+                    badge != null &&
+                    badge!.isNotEmpty) {
+                  text = badge;
+                } else {
+                  text = comic.subtitle?.replaceAll('\n', '').trim();
+                }
+                if (text == null || _isDirtyCoverBadge(text)) {
+                  return const SizedBox();
+                }
+                final fontSize = constraints.maxWidth < 80
+                    ? 8.0
+                    : constraints.maxWidth < 150
+                    ? 10.0
+                    : 12.0;
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+                  padding: constraints.maxWidth < 80
+                      ? const EdgeInsets.fromLTRB(3, 1, 3, 1)
+                      : constraints.maxWidth < 150
+                      ? const EdgeInsets.fromLTRB(kcSpaceXs, 2, kcSpaceXs, 2)
+                      : const EdgeInsets.fromLTRB(5, 2, 5, 2),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(kcRadius8),
+                    color: Colors.black.withValues(alpha: 0.5),
+                  ),
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.62,
+                  ),
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: fontSize,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 );
+              })(),
+            ),
+            Align(
+              alignment: Alignment.topRight,
+              child: (() {
+                // Pages like Discover want a clean cover and never show
+                // the top-right metadata pill.
+                if (!showSourceOnCover) {
+                  return const SizedBox();
+                }
+                // When a history progress pill is already shown at the
+                // bottom AND the cover's description badge repeats the
+                // same chapter/page info, skip it to avoid clutter.
+                // Favorites use the same area for source/date metadata,
+                // which is not duplicated by the history pill, so keep it.
+                // Note: history pages pass History.toComic() (a Comic),
+                // so `comic is History` does not work; use history.
+                if (history != null) {
+                  final desc = comic.description.toLowerCase();
+                  final isChapterLike =
+                      desc.contains('第') ||
+                      desc.contains('话') ||
+                      desc.contains('章') ||
+                      desc.contains('页') ||
+                      desc.contains('%');
+                  if (isChapterLike) {
+                    return const SizedBox();
+                  }
+                }
+                // Unify the chapter/page, source/date, or other metadata
+                // into a single right-aligned pill so it never stacks into
+                // multiple floating badges and covers the cover.
+                // If no metadata is available, show the comic source so
+                // favorites/grid views always expose where the comic is
+                // from.
+                String? text;
+                if (comic.description.isNotEmpty) {
+                  text = comic.description;
+                } else {
+                  final source = ComicSource.find(comic.sourceKey);
+                  text =
+                      source?.name ??
+                      (comic.sourceKey.isEmpty ? null : comic.sourceKey);
+                }
+                text = text
+                    ?.split('|')
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .join(' · ');
+
+                final fortSize = constraints.maxWidth < 80
+                    ? 8.0
+                    : constraints.maxWidth < 150
+                    ? 10.0
+                    : 12.0;
+
+                if (text == null || _isDirtyCoverBadge(text)) {
+                  return const SizedBox();
+                }
+
+                return Padding(
+                  // 让位高度跟折角尺寸走：折角占 badgeSize 见方，
+                  // 再留 2px 呼吸，右上角的信息条不会被斜边切到。
+                  padding: EdgeInsets.only(top: isFavorite ? badgeSize + 2 : 0),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+                    padding: constraints.maxWidth < 80
+                        ? const EdgeInsets.fromLTRB(3, 1, 3, 1)
+                        : constraints.maxWidth < 150
+                        ? const EdgeInsets.fromLTRB(kcSpaceXs, 2, kcSpaceXs, 2)
+                        : const EdgeInsets.fromLTRB(5, 2, 5, 2),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(kcRadius8),
+                      color: Colors.black.withValues(alpha: 0.5),
+                    ),
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: Text(
+                      text,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        fontSize: fortSize,
+                        color: Colors.white,
+                      ),
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                );
+              })(),
+            ),
+            // 底部叠漫画名的渐变条必须贴底（bottom:0）且渲染在进度条
+            // 之前（下层）：整体上移会露出一条无渐变的封面底边，形成
+            // 「名字黑条悬浮」的割裂感（用户反馈）。文字让位改为在渐变
+            // 内部加 padding-bottom，进度条则叠在渐变上层。
+            if (showTitleAtBottom)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(
+                    6,
+                    12,
+                    6,
+                    histBadge != null ? 18.0 : 4.0,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.72),
+                        Colors.transparent,
+                      ],
+                    ),
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(kcCardInnerRadius),
+                      bottomRight: Radius.circular(kcCardInnerRadius),
+                    ),
+                  ),
+                  child: Text(
+                    comic.title.replaceAll('\n', '').displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: titleFont,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      // 封面底部渐变上叠白字的投影：35% 黑 scrim，
+                      // 语义同上（可读性投影，非主题色）。不再把
+                      // 带 alpha 的字面色值写进 const 列表里。
+                      shadows: [
+                        Shadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (histBadge != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: ThinProgressScope.of(context) ? 3 : 16,
+                child: histBadge,
+              ),
+            if (favBadge != null) favBadge,
+            if (showBottomSourceDate)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: histBadge != null ? 16 : 0,
+                height: 16,
+                child: _buildBottomMetadataPill(context, constraints),
+              ),
+          ],
+        );
 
         Widget content = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1121,7 +1179,7 @@ class ComicTile extends StatelessWidget {
                   0,
                 ),
                 child: Text(
-                  comic.title.replaceAll('\n', ''),
+                  comic.title.replaceAll('\n', '').displayTitle,
                   maxLines: titleMaxLines,
                   // clip 会把字从中间劈开（「美奈酱与千寻姊」截在笔画上），
                   // 窄卡更常见；改省略号，截断位置看起来是排版而非故障。
@@ -1339,6 +1397,24 @@ class _ComicDescription extends StatelessWidget {
   final bool enableTranslate;
   final double? rating;
 
+  /// 列表卡最多展示的标签数：以前一张卡能铺 5~6 个标签，标签区比标题和作者
+  /// 还抢眼。收敛到 2 个且不再追加「+N」胶囊——胶囊越少，标题与作者越清爽；
+  /// 全部题材留给详情页。
+  static const int _kMaxListTags = 2;
+
+  /// 标签里属于「作者 / 画师」的命名空间（与 ComicDetails.findAuthor 同口径，
+  /// 另补繁体「畫師」）。这些标签不再当标签铺，而是提到副标题位置。
+  static const Set<String> _kAuthorTagKeys = {
+    'author',
+    'authors',
+    'artist',
+    'artists',
+    '作者',
+    '作者名',
+    '画师',
+    '畫師',
+  };
+
   @override
   Widget build(BuildContext context) {
     // Create a new filtered list instead of mutating the original.
@@ -1348,21 +1424,41 @@ class _ComicDescription extends StatelessWidget {
         .map((s) => s.replaceAll("\n", " "))
         .where((s) => !_isDirtyCoverBadge(s.split(':').last))
         .toList();
+    // 把「作者:xxx」类标签从标签堆里拎出来，副标题为空时用它当作者；标签区
+    // 只留题材标签，并截断到 _kMaxListTags 个（不再追加「+N」）。
+    final authorNames = <String>[];
+    final displayTags = <String>[];
+    for (final s in processedTags ?? const <String>[]) {
+      final sep = s.indexOf(':');
+      final key = sep > 0 ? s.substring(0, sep).trim().toLowerCase() : '';
+      if (_kAuthorTagKeys.contains(key)) {
+        final name = s.substring(sep + 1).trim();
+        if (name.isNotEmpty && !authorNames.contains(name)) {
+          authorNames.add(name);
+        }
+      } else {
+        displayTags.add(s);
+      }
+    }
+    final subtitleText = subtitle.isNotEmpty
+        ? subtitle
+        : authorNames.join(' / ');
+    final visibleTags = displayTags.take(_kMaxListTags).toList();
     var enableTranslate =
         App.locale.languageCode == 'zh' && this.enableTranslate;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          title.trim(),
+          title.trim().displayTitle,
           style: const TextStyle(fontWeight: FontWeight.w500, fontSize: kcBody),
           maxLines: maxLines,
           overflow: TextOverflow.ellipsis,
           softWrap: true,
         ),
-        if (subtitle != "")
+        if (subtitleText != "")
           Text(
-            subtitle,
+            subtitleText,
             style: TextStyle(
               fontSize: kcCaption,
               color: context.colorScheme.onSurface.withValues(alpha: 0.7),
@@ -1372,42 +1468,29 @@ class _ComicDescription extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         const SizedBox(height: 4),
-        if (processedTags != null && processedTags.isNotEmpty)
-          Expanded(
+        // 标签盒不再用 Expanded 撑满剩余高度：列表卡高度由封面固定（152dp），
+        // 以前 Expanded 把中间全部吃掉、日期被钉在卡片底部，一本只有 1~2 行标签
+        // 时标签和日期之间会空出一大片。现在标签按自然高度紧跟标题，日期紧随其
+        // 后，多出来的空白沉到卡片底部；标签过多时 Flexible 以剩余高度封顶、由
+        // ClipRect 裁掉溢出的行，不会把日期挤出卡片。
+        if (visibleTags.isNotEmpty)
+          Flexible(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // 一行的实际高度 = 标签 21 + 行间距 8 = 29。高度只按「能完整放下的
-                // 行数」给，多出来的空间留白 —— 以前用 21 + cnt * 25 估算（把
-                // runSpacing 当成 4），容器比内容矮 4px/行，于是最后一行总是被
-                // 裁掉一截：标题折成两行、可用高度变小的时候，第二排标签的底部
-                // 就缺一块。宁可少显示一行，也不要显示半截。
-                const double tagHeight = 21;
-                const double tagRunSpacing = 8;
-                final rows =
-                    ((constraints.maxHeight + tagRunSpacing) /
-                            (tagHeight + tagRunSpacing))
-                        .floor();
-                if (rows <= 0) {
-                  return Container();
-                }
-                return Container(
+                return ClipRect(
                   clipBehavior: Clip.antiAlias,
-                  height: rows * tagHeight + (rows - 1) * tagRunSpacing,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(),
                   child: Wrap(
                     runAlignment: WrapAlignment.start,
-                    clipBehavior: Clip.antiAlias,
                     crossAxisAlignment: WrapCrossAlignment.end,
-                    spacing: 8,
-                    runSpacing: tagRunSpacing,
+                    spacing: kcSpaceSm,
+                    runSpacing: kcSpaceSm,
                     children: [
-                      for (var s in processedTags)
+                      for (var s in visibleTags)
                         Builder(
                           builder: (context) {
                             final cs = context.colorScheme;
                             return Container(
-                              height: tagHeight,
+                              height: 21,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: kcSpaceSm,
                               ),
@@ -1438,12 +1521,11 @@ class _ComicDescription extends StatelessWidget {
                         ),
                     ],
                   ),
-                ).toAlign(Alignment.topCenter);
+                );
               },
             ),
-          )
-        else
-          const Spacer(),
+          ),
+        const SizedBox(height: kcSpaceSm),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [

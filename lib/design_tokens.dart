@@ -25,13 +25,34 @@ const Color kcDarkBackground = Color(0xFF100D0F);
 const Color kcAmoledBackground = Color(0xFF0A0A0A);
 const Color kcDarkForeground = Color(0xFFEDEAEB);
 
-/// 可选主题色板：key 与 `settings['color']` 一一对应，值为 (primary, secondary)。
+/// 墨黑主题的深色画布：纯中性冷灰，不沾品牌红那层暖调。
+const Color kcInkDarkBackground = Color(0xFF121212);
+
+/// 墨黑主题色阶：浅色 = 近黑强调 + 冷灰；深色 = 近白强调 + 中性深灰。
+const Color kcInkLightAccent = Color(0xFF1B1B1D);
+const Color kcInkLightSecondary = Color(0xFF5A5A5E);
+const Color kcInkLightTertiary = Color(0xFF8E8E93);
+const Color kcInkLightOnSurfaceVariant = Color(0xFF5D6068);
+const Color kcInkLightError = Color(0xFF8C1D18);
+const Color kcInkDarkAccent = Color(0xFFF2F2F2);
+const Color kcInkDarkSecondary = Color(0xFFB0B0B0);
+const Color kcInkDarkTertiary = Color(0xFF808080);
+const Color kcInkDarkSurfaceLowest = Color(0xFF0B0B0B);
+const Color kcInkDarkSurfaceLow = Color(0xFF1A1A1A);
+const Color kcInkDarkSurfaceContainer = Color(0xFF222222);
+const Color kcInkDarkSurfaceHigh = Color(0xFF2A2A2A);
+const Color kcInkDarkSurfaceHighest = Color(0xFF333333);
+const Color kcInkDarkOnSurfaceVariant = Color(0xFFA8A8A8);
+const Color kcInkDarkOutline = Color(0xFF4A4A4A);
+const Color kcInkDarkOutlineVariant = Color(0xFF333333);
+const Color kcInkDarkError = Color(0xFFFFB4AB);
+const Color kcInkDarkOnError = Color(0xFF690005);
+const Color kcInkDarkInverseSurface = Color(0xFFE0E0E0);
+
+/// 可选色盘对照表（`settings['color']` 旧方案的色值留存）。
 ///
-/// **唯一事实来源**：`main.dart` 用它生成 ColorScheme，设置页用它画色点。
-/// 以前色值只写在 `translateColorSetting()` 里，设置页要显示色点就得再抄一份，
-/// 抄错一个色值就会出现「点的是紫、界面是蓝」。
-///
-/// 顺序即设置页的展示顺序；`system`（= 品牌红）放在首位当默认项。
+/// 当前强调色主题只开放「品牌红 / 墨黑」两个（[KcAccentTheme]），不再读取
+/// `settings['color']`；这张表留给后续彩色主题阶段复用，避免色值散落重写。
 const Map<String, (Color, Color)> kcThemePalettes = {
   // 默认项不跟壁纸动态取色，直接落品牌红 + 同族珊瑚红。
   'system': (kcBrandColor, kcBrandColorOnDark),
@@ -54,32 +75,54 @@ const Map<String, (Color, Color)> kcThemePalettes = {
 /// 当前是否为 **AMOLED 纯黑外观**。
 ///
 /// 只有 `theme_mode == 'amoled'` 才算；「深色」与「跟随系统（系统为暗色）」都走
-/// 带品牌红的深色方案。AMOLED 是唯一「零彩色、只用灰阶」的外观。
+/// 深色方案。AMOLED 是唯一「零彩色、只用灰阶」的外观，与强调色主题无关。
 bool kcIsAmoled() => appdata.isAmoledMode;
+
+/// 强调色主题：**墨黑**（默认）/ **朱砂**（原「品牌红」，品牌红没变、
+/// 只是 UI 名称改叫朱砂）。
+///
+/// 只决定「强调色出口」（[kcAccentColor] / [kcBrandAdaptive] /
+/// [kcAccentSurface] / [kcOnAccent]）与 `main.dart` 的主题方案：
+/// - 朱砂（brand）：浅色 #D4381B、深色提亮至 #E4553A，与收藏红心同源；
+/// - 墨黑：强调色直接取 `colorScheme.onSurface`（浅色近黑 / 深色近白），
+///   全站只靠反色与字重表达选中，不再出现任何彩色。
+///
+/// AMOLED 始终走中性灰阶，与这里选什么无关（`kcIsAmoled()` 分支优先）。
+enum KcAccentTheme { brand, ink }
+
+/// 默认墨黑（`!= 'brand'` 一律 ink）：新装用户 / 老用户未显式设置过该键时
+/// 都落墨黑；已在设置里选过朱砂的用户不受影响。
+KcAccentTheme kcAccentTheme() =>
+    appdata.settings['accentTheme'] == 'brand'
+        ? KcAccentTheme.brand
+        : KcAccentTheme.ink;
 
 /// 「主 CTA / 当前项 / 开关 ON」的强调色。
 ///
-/// - **浅色 / 深色**：品牌红 [kcBrandColor]，与收藏红心同源，是全站唯一强调色。
-///   深色下红压在暖近黑底上更「沉」，不需要另一套色值。
-/// - **AMOLED**：退化为中性灰 [ColorScheme.surfaceContainerHigh]。纯黑外观要求
-///   「零彩色」——纯灰底上不能冒出一颗红，用「深灰浮起 + 白字」表达选中 / 激活。
+/// - **品牌红主题**：浅/深色恒为 [kcBrandColor]；
+/// - **墨黑主题**：`colorScheme.onSurface`（浅色近黑、深色近白）；
+/// - **AMOLED**（优先）：退化为中性灰 [ColorScheme.surfaceContainerHigh]，
+///   纯黑外观零彩色，用「深灰浮起 + 白字」表达选中 / 激活。
 ///
 /// ⚠️ 只用于**面与线**（实心按钮底、选中项描边、开关轨道、进度填充）。
 ///   图标 / 文字类品牌标记（收藏心、选中勾、动作栏图标）请用 [kcBrandAdaptive]，
-///   AMOLED 下会同步走中性灰而不破坏「零彩色」。
+///   随主题 / AMOLED 一起切换。
 Color kcAccentColor(BuildContext context) {
-  if (kcIsAmoled()) return Theme.of(context).colorScheme.surfaceContainerHigh;
+  final cs = Theme.of(context).colorScheme;
+  if (kcIsAmoled()) return cs.surfaceContainerHigh;
+  if (kcAccentTheme() == KcAccentTheme.ink) return cs.onSurface;
   return kcBrandColor;
 }
 
 /// 品牌色标记（收藏心、选中勾、动作栏图标、清空/全选等小字）。
 ///
-/// 浅色走品牌红 [kcBrandColor]；深色走提亮一档的 [kcBrandColorOnDark]（#E4553A），
-/// 在 `#181415` 暗卡上对比度由 3.8:1 抬升至 4.9:1（过 WCAG AA）；AMOLED 下取主题
-/// `primary`（亮灰），保持纯黑外观零彩色。面与线请走 [kcAccentColor]。
+/// 品牌红主题：浅色 [kcBrandColor]、深色提亮一档 [kcBrandColorOnDark]（在暗卡上
+/// 对比度 3.8→4.9:1）；墨黑主题取 `onSurface`；AMOLED 取主题 `primary`（亮灰）。
+/// 面与线请走 [kcAccentColor]。
 Color kcBrandAdaptive(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
   if (kcIsAmoled()) return cs.primary;
+  if (kcAccentTheme() == KcAccentTheme.ink) return cs.onSurface;
   return cs.brightness == Brightness.dark ? kcBrandColorOnDark : kcBrandColor;
 }
 
@@ -109,11 +152,25 @@ Color kcInfoColor(BuildContext context) {
       : Colors.blue.shade800;
 }
 
-/// 品牌红之上的前景色（按钮文字 / 图标 / 选中态文字）。
+/// 强调色底（[kcAccentColor]）之上的前景色（按钮文字 / 图标 / 选中态文字）。
 ///
-/// 不能复用 `cs.onPrimary`：AMOLED 下 `primary` 是浅灰、`onPrimary` 是黑，
-/// 配红底只有 4.3:1 且观感发脏。红底上的白字对比度 4.8:1，是唯一正确解。
-const Color kcOnAccentColor = Colors.white;
+/// 不能复用 `cs.onPrimary` 或写死白色：
+/// - 品牌红主题：红底恒白字（白在 #D4381B 上 4.8:1；AMOLED 的浅灰 primary + 黑字
+///   只有 4.3:1 且发脏）；
+/// - 墨黑主题：浅色是近黑底 → 白字；深色是近白底 → 用 `cs.surface`（深色）反色，
+///   否则白字压白底直接看不见。
+/// 没有 BuildContext 的场景（系统通知小图标着色）用的强调色。
+Color kcAccentStatic() =>
+    kcAccentTheme() == KcAccentTheme.ink ? const Color(0xFF8E8E93) : kcBrandColor;
+
+Color kcOnAccent(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  if (kcIsAmoled()) return Colors.white;
+  if (kcAccentTheme() == KcAccentTheme.ink) {
+    return cs.brightness == Brightness.dark ? cs.surface : Colors.white;
+  }
+  return Colors.white;
+}
 
 /// 暗底上的品牌色**前景**（小字号文字 / 小图标）。
 ///
@@ -124,12 +181,14 @@ const Color kcBrandColorOnDark = Color(0xFFE4553A);
 /// 强调色的「柔光底」：极低透明度叠在低对比容器上，用于「当前章节 / 上次阅读」
 /// 这类需要点出焦点、又不能整块高饱和的卡片。
 ///
-/// - 浅色 / 深色：品牌红薄染（深色底更暗，同透明度就够用）。
-/// - AMOLED：中性灰（[ColorScheme.onSurface]）薄染，保持零彩色。
+/// - 品牌红主题：品牌红薄染（深色底更暗，同透明度就够用）；
+/// - 墨黑主题：`onSurface` 薄染，得到中性灰阶底；
+/// - AMOLED：中性灰薄染，保持零彩色。
 Color kcAccentSurface(BuildContext context, {double alpha = 0.10}) {
   final cs = Theme.of(context).colorScheme;
   final gray = kcIsAmoled();
-  final tint = gray ? cs.onSurface : kcBrandColor;
+  final neutral = gray || kcAccentTheme() == KcAccentTheme.ink;
+  final tint = neutral ? cs.onSurface : kcBrandColor;
   return Color.alphaBlend(
     tint.withValues(alpha: gray ? alpha * 0.5 : alpha),
     cs.surfaceContainerLow,
@@ -723,4 +782,26 @@ InputDecoration kcInputDecoration(
     errorBorder: theme.errorBorder,
     focusedErrorBorder: theme.focusedErrorBorder,
   );
+}
+
+/// 中文输入法「组合中」保护（Tone UI 原则：中文输入法选词按回车不误提交）。
+///
+/// 中文 IME（拼音 / 注音 / 双拼）在候选词确认前按回车，本意是「上屏当前
+/// 候选」，但 Flutter 的 `onSubmitted` 不区分组合态，会把还没选完的拼音串
+/// （`TextEditingValue.composing` 非空）直接当最终文本交出去：搜「魔女」
+/// 变成搜 "mo nv"，登录回车把拼音填进密码框。所有带提交动作（搜索 /
+/// 登录 / 跳页 / 添加源）的输入框，`onSubmitted` 都必须经过这里过滤。
+///
+/// - [kcImeComposing]：该输入框是否正处于组合态（候选词未上屏）；
+/// - [kcImeGuardedSubmit]：组合中直接吞掉这次回车，把它还给 IME 用于
+///   确认候选词；组合结束后再按回车才真正触发 [submit]。
+bool kcImeComposing(TextEditingController controller) =>
+    controller.value.composing != TextRange.empty;
+
+void kcImeGuardedSubmit(
+  TextEditingController controller,
+  VoidCallback submit,
+) {
+  if (kcImeComposing(controller)) return;
+  submit();
 }

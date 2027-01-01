@@ -15,6 +15,8 @@ export 'list_tile.dart';
 export 'pill_chip.dart';
 export 'hero_blocks.dart';
 export 'card.dart';
+export 'kc_primary_cta.dart';
+export 'kc_hscroll_fade.dart';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;

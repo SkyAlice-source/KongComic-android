@@ -361,7 +361,7 @@ class _SelectableComicCell extends StatelessWidget {
                 child: Icon(
                   Symbols.check_rounded,
                   size: 15,
-                  color: kcOnAccentColor,
+                  color: kcOnAccent(context),
                 ),
               ),
             ),
@@ -853,7 +853,8 @@ class ComicListState extends State<ComicList> {
               autofocus: true,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: kcInputDecoration(context, labelText: "Page".tl),
-              onSubmitted: (_) => submit(),
+              // 中文 IME 组合态时吞掉回车（数字键盘一般不进组合态，纯兜底）。
+              onSubmitted: (_) => kcImeGuardedSubmit(controller, submit),
             ).paddingHorizontal(16),
             actions: [Button.filled(onPressed: submit, child: Text("Jump".tl))],
           );
@@ -1393,8 +1394,8 @@ class _PagePickerDialogState extends State<_PagePickerDialog> {
               style: TextStyle(
                 fontSize: kcBody,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                // 红底前景一律 kcOnAccentColor（恒白）；onPrimary 在 AMOLED 下是黑。
-                color: selected ? kcOnAccentColor : cs.onSurface,
+                // 红底前景一律 kcOnAccent（恒白）；onPrimary 在 AMOLED 下是黑。
+                color: selected ? kcOnAccent(context) : cs.onSurface,
               ),
             ),
           ),

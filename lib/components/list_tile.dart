@@ -311,7 +311,7 @@ class KcListTile extends StatelessWidget {
             color: selected
                 ? (isDark
                       ? Colors.white.withValues(alpha: 0.06)
-                      : cs.primary.withValues(alpha: 0.06))
+                      : kcBrandAdaptive(context).withValues(alpha: 0.06))
                 : Colors.transparent,
             child: InkWell(
               onTap: enabled ? onTap : null,

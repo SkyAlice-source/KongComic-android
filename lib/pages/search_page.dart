@@ -1090,10 +1090,13 @@ class _SearchPageState extends State<SearchPage> with AutoListenMixin {
                     textInputAction: TextInputAction.search,
                     keyboardType: TextInputType.text,
                     onSubmitted: (text) {
-                      if (text.isNotEmpty) {
-                        suggestions.clear();
-                        search(text);
-                      }
+                      // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误提交。
+                      kcImeGuardedSubmit(_searchTextController, () {
+                        if (text.isNotEmpty) {
+                          suggestions.clear();
+                          search(text);
+                        }
+                      });
                     },
                     onChanged: (_) {
                       _debounceTimer?.cancel();

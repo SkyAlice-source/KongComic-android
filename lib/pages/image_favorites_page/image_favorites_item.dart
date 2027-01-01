@@ -351,7 +351,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                       color: kcBrandAdaptive(context),
                       shape: BoxShape.circle,
                     ),
-                    child: KcIcon(Symbols.check_circle_rounded, size: 11, color: kcOnAccentColor),
+                    child: KcIcon(Symbols.check_circle_rounded, size: 11, color: kcOnAccent(context)),
                   ),
                 );
               },

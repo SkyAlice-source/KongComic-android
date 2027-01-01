@@ -465,89 +465,89 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       ),
       ToolsPillMoreButton(
         entries: [
-              // ── 整理：换文件夹 / 调整选择 ──
-              if (!isAllFolder)
-                MenuEntry(
-                  icon: KcIcon(Symbols.drive_file_move_rounded, size: 18),
-                  text: "Move to folder".tl,
-                  onClick: () => favoriteOption('move'),
-                ),
-              if (!isAllFolder)
-                MenuEntry(
-                  icon: KcIcon(Symbols.content_copy_rounded, size: 18),
-                  text: "Copy to folder".tl,
-                  onClick: () => favoriteOption('add'),
-                ),
-              MenuEntry(
-                icon: KcIcon(Symbols.flip_rounded, size: 18),
-                text: "Invert Selection".tl,
-                onClick: invertSelection,
-              ),
-              MenuEntry.divider(),
-              // ── 单项动作：只在选中 1 本时才有意义，多选时整组隐去 ──
-              if (selectedComics.length == 1)
-                MenuEntry(
-                  icon: KcIcon(Symbols.book_2_rounded, size: 18),
-                  text: "Read".tl,
-                  onClick: () {
-                    final c = selectedComics.keys.first as FavoriteItem;
-                    // Push onto the main navigator so back returns to the
-                    // local favorites page instead of the home page.
-                    App.mainNavigatorKey?.currentContext?.to(
-                      () => ReaderWithLoading(id: c.id, sourceKey: c.sourceKey),
-                    );
-                  },
-                ),
-              if (selectedComics.length == 1)
-                MenuEntry(
-                  icon: KcIcon(Symbols.chevron_right_rounded, size: 18),
-                  text: "Jump to Detail".tl,
-                  onClick: () {
-                    final c = selectedComics.keys.first as FavoriteItem;
-                    App.mainNavigatorKey?.currentContext?.to(
-                      () => ComicPage(id: c.id, sourceKey: c.sourceKey),
-                    );
-                  },
-                ),
-              if (selectedComics.length == 1)
-                MenuEntry(
-                  icon: KcIcon(Symbols.content_copy_rounded, size: 18),
-                  text: "Copy Title".tl,
-                  onClick: () {
-                    Clipboard.setData(
-                      ClipboardData(text: selectedComics.keys.first.title),
-                    );
-                    context.showMessage(message: "Copied".tl);
-                  },
-                ),
-              MenuEntry(
-                icon: KcIcon(Symbols.download_rounded, size: 18),
-                text: "Download".tl,
-                onClick: downloadSelected,
-              ),
-              MenuEntry.divider(),
-              // ── 危险操作：取消收藏 ──
-              // 原「Delete Comic」与「Remove from favorites」底层都是删收藏表里
-              // 的行，只是后者不带确认 —— 合并成一项并统一加确认，同时避免
-              // 「Delete Comic」被误解成连本地下载的文件一起删。
-              MenuEntry(
-                icon: KcIcon(Symbols.favorite_rounded, size: 18),
-                text: "Remove from favorites".tl,
-                color: context.colorScheme.error,
-                onClick: () {
-                  showConfirmDialog(
-                    context: context,
-                    title: "Remove from favorites".tl,
-                    content: "Remove @c comics from favorites?".tlParams({
-                      "c": selectedComics.length,
-                    }),
-                    btnColor: context.colorScheme.error,
-                    onConfirm: _removeSelectedFromFavorites,
-                  );
-                },
-              ),
-            ],
+          // ── 整理：换文件夹 / 调整选择 ──
+          if (!isAllFolder)
+            MenuEntry(
+              icon: KcIcon(Symbols.drive_file_move_rounded, size: 18),
+              text: "Move to folder".tl,
+              onClick: () => favoriteOption('move'),
+            ),
+          if (!isAllFolder)
+            MenuEntry(
+              icon: KcIcon(Symbols.content_copy_rounded, size: 18),
+              text: "Copy to folder".tl,
+              onClick: () => favoriteOption('add'),
+            ),
+          MenuEntry(
+            icon: KcIcon(Symbols.flip_rounded, size: 18),
+            text: "Invert Selection".tl,
+            onClick: invertSelection,
           ),
+          MenuEntry.divider(),
+          // ── 单项动作：只在选中 1 本时才有意义，多选时整组隐去 ──
+          if (selectedComics.length == 1)
+            MenuEntry(
+              icon: KcIcon(Symbols.book_2_rounded, size: 18),
+              text: "Read".tl,
+              onClick: () {
+                final c = selectedComics.keys.first as FavoriteItem;
+                // Push onto the main navigator so back returns to the
+                // local favorites page instead of the home page.
+                App.mainNavigatorKey?.currentContext?.to(
+                  () => ReaderWithLoading(id: c.id, sourceKey: c.sourceKey),
+                );
+              },
+            ),
+          if (selectedComics.length == 1)
+            MenuEntry(
+              icon: KcIcon(Symbols.chevron_right_rounded, size: 18),
+              text: "Jump to Detail".tl,
+              onClick: () {
+                final c = selectedComics.keys.first as FavoriteItem;
+                App.mainNavigatorKey?.currentContext?.to(
+                  () => ComicPage(id: c.id, sourceKey: c.sourceKey),
+                );
+              },
+            ),
+          if (selectedComics.length == 1)
+            MenuEntry(
+              icon: KcIcon(Symbols.content_copy_rounded, size: 18),
+              text: "Copy Title".tl,
+              onClick: () {
+                Clipboard.setData(
+                  ClipboardData(text: selectedComics.keys.first.title),
+                );
+                context.showMessage(message: "Copied".tl);
+              },
+            ),
+          MenuEntry(
+            icon: KcIcon(Symbols.download_rounded, size: 18),
+            text: "Download".tl,
+            onClick: downloadSelected,
+          ),
+          MenuEntry.divider(),
+          // ── 危险操作：取消收藏 ──
+          // 原「Delete Comic」与「Remove from favorites」底层都是删收藏表里
+          // 的行，只是后者不带确认 —— 合并成一项并统一加确认，同时避免
+          // 「Delete Comic」被误解成连本地下载的文件一起删。
+          MenuEntry(
+            icon: KcIcon(Symbols.favorite_rounded, size: 18),
+            text: "Remove from favorites".tl,
+            color: context.colorScheme.error,
+            onClick: () {
+              showConfirmDialog(
+                context: context,
+                title: "Remove from favorites".tl,
+                content: "Remove @c comics from favorites?".tlParams({
+                  "c": selectedComics.length,
+                }),
+                btnColor: context.colorScheme.error,
+                onConfirm: _removeSelectedFromFavorites,
+              );
+            },
+          ),
+        ],
+      ),
     ];
   }
 
@@ -668,7 +668,11 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPressed,
-              child: SizedBox(width: 40, height: 40, child: Center(child: child)),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(child: child),
+              ),
             ),
           ),
         ),
@@ -802,9 +806,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       context: context,
       title: "Filter".tl,
       initial: readFilterSelect,
-      options: [
-        for (final f in readFilterList) (value: f, label: f.tl),
-      ],
+      options: [for (final f in readFilterList) (value: f, label: f.tl)],
     ).then((picked) {
       if (picked == null || !mounted) return;
       _pickReadFilter(picked);
@@ -820,12 +822,14 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _GroupPills(
-          favPage: favPage,
-          showNewButton: false,
-        ),
+        _GroupPills(favPage: favPage, showNewButton: false),
         Padding(
-          padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceXs, kcSpaceLg, kcSpaceSm),
+          padding: const EdgeInsets.fromLTRB(
+            kcSpaceLg,
+            kcSpaceXs,
+            kcSpaceLg,
+            kcSpaceSm,
+          ),
           child: Row(
             children: [
               // 筛选 / 排序是一组状态胶囊，靠左排在一起；••• 是辅助动作，
@@ -836,7 +840,9 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                     return Align(
                       alignment: Alignment.centerLeft,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -977,54 +983,63 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
     Widget body = RefreshIndicator(
       onRefresh: _onPullRefresh,
       child: SmoothCustomScrollView(
-      controller: widget.controller,
-      // 空文件夹也要能下拉刷新；末尾留白避开浮岛 dock 与多选贴底工具条。
-      alwaysScrollable: true,
-      bottomPadding:
-          kcPageBottomInset(context) +
-          kcDockedToolbarLift +
-          (multiSelectMode ? kcMinTapTarget + kcSpaceMd : 0.0),
-      slivers: [
-        // 极简 2 行筛选区（文件夹胶囊 + 状态筛选/排序）。
-        if (!multiSelectMode)
-          SliverToBoxAdapter(child: _buildFilterSection()),
-        if (_usePagination)
-          PaginatedSliverGridComics(
-            key: _gridKey,
-            pageLoader: _loadPage,
-            // 只有多选态才套「每本单独边框」的单元格外框；正常阅读态让封面
-            // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
-            selections: multiSelectMode ? selectedComics : null,
-            showSourceOnCover: false,
-            showBottomSourceDate: false,
-            onLoadedComicsChanged: (loaded) {
-              _loadedComics = loaded.cast<FavoriteItem>();
-            },
-            menuBuilder: (c) {
-              return _buildMenuEntries(c);
-            },
-            onTap: (c, heroID) => _handleTap(c, heroID),
-            onLongPressed: (c, heroID) => _handleLongPress(c, heroID),
-          )
-        else if (!multiSelectMode && visible.isEmpty)
-          SliverFillRemaining(child: _buildEmptyState())
-        else
-          SliverGridComics(
-            comics: visible,
-            // 只有多选态才套「每本单独边框」的单元格外框；正常阅读态让封面
-            // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
-            selections: multiSelectMode ? selectedComics : null,
-            showSourceOnCover: false,
-            showBottomSourceDate: false,
-            menuBuilder: (c) {
-              return _buildMenuEntries(c);
-            },
-            onTap: (c, heroID) => _handleTap(c, heroID),
-            onLongPressed: (c, heroID) => _handleLongPress(c, heroID),
-          ),
-      ],
+        controller: widget.controller,
+        // 空文件夹也要能下拉刷新；末尾留白避开浮岛 dock 与多选贴底工具条。
+        alwaysScrollable: true,
+        bottomPadding:
+            kcPageBottomInset(context) +
+            kcDockedToolbarLift +
+            (multiSelectMode ? kcMinTapTarget + kcSpaceMd : 0.0),
+        slivers: [
+          // 极简 2 行筛选区（文件夹胶囊 + 状态筛选/排序）。
+          if (!multiSelectMode)
+            SliverToBoxAdapter(child: _buildFilterSection()),
+          if (_usePagination)
+            PaginatedSliverGridComics(
+              key: _gridKey,
+              pageLoader: _loadPage,
+              // 只有多选态才套「每本单独边框」的单元格外框；正常阅读态让封面
+              // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
+              selections: multiSelectMode ? selectedComics : null,
+              showSourceOnCover: false,
+              showBottomSourceDate: false,
+              onLoadedComicsChanged: (loaded) {
+                _loadedComics = loaded.cast<FavoriteItem>();
+              },
+              menuBuilder: (c) {
+                return _buildMenuEntries(c);
+              },
+              onTap: (c, heroID) => _handleTap(c, heroID),
+              onLongPressed: (c, heroID) => _handleLongPress(c, heroID),
+            )
+          else if (!multiSelectMode && visible.isEmpty)
+            SliverFillRemaining(child: _buildEmptyState())
+          else
+            SliverGridComics(
+              comics: visible,
+              // 只有多选态才套「每本单独边框」的单元格外框；正常阅读态让封面
+              // 直接铺到卡座边缘，不再因为 6dp margin + 2dp 透明边四周留空。
+              selections: multiSelectMode ? selectedComics : null,
+              showSourceOnCover: false,
+              showBottomSourceDate: false,
+              menuBuilder: (c) {
+                return _buildMenuEntries(c);
+              },
+              onTap: (c, heroID) => _handleTap(c, heroID),
+              onLongPressed: (c, heroID) => _handleLongPress(c, heroID),
+            ),
+        ],
       ),
     );
+    // 收藏夹网格：有更新的封面角标 NEW、其余压暗；「全部」视图没有统一的
+    // 更新标记，不套这一层（与筛选器 RecentlyUpdated 的口径一致）。
+    if (!isAllFolder && manager.existsFolder(widget.folder)) {
+      final newIds = manager
+          .getUpdates(widget.folder)
+          .map((e) => '${e.sourceKey}#${e.id}')
+          .toSet();
+      body = NewUpdateScope(newIds: newIds, child: body);
+    }
     body = AppScrollBar(
       topPadding: 48,
       controller: widget.controller,
@@ -1093,7 +1108,9 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
           return PopUpWidgetScaffold(
             title: favPage.folder ?? "Unselected".tl,
             body: Padding(
-              padding: EdgeInsets.only(bottom: context.padding.bottom + kcSpaceLg),
+              padding: EdgeInsets.only(
+                bottom: context.padding.bottom + kcSpaceLg,
+              ),
               child: Container(
                 constraints: const BoxConstraints(
                   maxHeight: 700,
@@ -1112,6 +1129,8 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                                 child: Button.text(
                                   onPressed: () {
                                     newFolder().then((v) {
+                                      // newFolder 等待用户输入期间页面可能已被关闭。
+                                      if (!mounted) return;
                                       setState(() {
                                         targetFolders = userFolderNames()
                                             .where(
@@ -1125,7 +1144,10 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage>
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      KcIcon(Symbols.add_circle_rounded, size: 20),
+                                      KcIcon(
+                                        Symbols.add_circle_rounded,
+                                        size: 20,
+                                      ),
                                       const SizedBox(width: 4),
                                       Text("New Folder".tl),
                                     ],

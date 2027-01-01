@@ -7,6 +7,7 @@ import 'package:kong_comic/foundation/appdata.dart';
 import 'package:kong_comic/foundation/favorites.dart';
 import 'package:kong_comic/pages/comic_details_page/comic_page.dart';
 import 'package:kong_comic/utils/data_sync.dart';
+import 'package:kong_comic/utils/ext.dart';
 import 'package:kong_comic/utils/follow_update_worker.dart';
 import 'package:kong_comic/utils/notifications.dart';
 import 'package:kong_comic/utils/translations.dart';
@@ -104,7 +105,10 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   Widget buildNotConfigured(BuildContext context) {
     return SliverToBoxAdapter(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: kcSpaceSm),
+        margin: const EdgeInsets.symmetric(
+          horizontal: kcSpaceSm,
+          vertical: kcSpaceSm,
+        ),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
           border: Border.all(
@@ -174,7 +178,12 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
 
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceSm),
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceSm,
+          kcSpaceLg,
+          kcSpaceSm,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(kcRadius22),
@@ -276,9 +285,7 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
                                       ),
                                       const SizedBox(width: kcSpace6),
                                       Text(
-                                        checking
-                                            ? "Cancel".tl
-                                            : "Check Now".tl,
+                                        checking ? "Cancel".tl : "Check Now".tl,
                                         style: TextStyle(
                                           fontSize: kcBody,
                                           fontWeight: FontWeight.w600,
@@ -348,15 +355,25 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   Widget _sourceHeader(String source, int count) {
     return SliverToBoxAdapter(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: kcSpaceLg, vertical: kcSpaceXs),
+        margin: const EdgeInsets.symmetric(
+          horizontal: kcSpaceLg,
+          vertical: kcSpaceXs,
+        ),
         child: Row(
           children: [
-            KcIcon(Symbols.public_rounded, size: 16, color: kcBrandAdaptive(context)),
+            KcIcon(
+              Symbols.public_rounded,
+              size: 16,
+              color: kcBrandAdaptive(context),
+            ),
             const SizedBox(width: 6),
             Text(source, style: TextStyle(fontSize: kcSubtitle)),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceSm,
+                vertical: 2,
+              ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(kcRadius8),
@@ -377,15 +394,27 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   Widget _folderHeader(String folder, int total, int updated) {
     return SliverToBoxAdapter(
       child: Container(
-        margin: const EdgeInsets.only(left: kcSpaceLg, right: kcSpaceLg, top: kcSpaceMd, bottom: kcSpaceXs),
+        margin: const EdgeInsets.only(
+          left: kcSpaceLg,
+          right: kcSpaceLg,
+          top: kcSpaceMd,
+          bottom: kcSpaceXs,
+        ),
         child: Row(
           children: [
-            KcIcon(Symbols.folder_rounded, size: 16, color: kcBrandAdaptive(context)),
+            KcIcon(
+              Symbols.folder_rounded,
+              size: 16,
+              color: kcBrandAdaptive(context),
+            ),
             const SizedBox(width: 6),
             Text(folder, style: TextStyle(fontSize: kcSubtitle)),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceSm,
+                vertical: 2,
+              ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(kcRadius8),
@@ -398,7 +427,10 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
             if (updated > 0) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: kcSpaceSm, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kcSpaceSm,
+                  vertical: 2,
+                ),
                 decoration: BoxDecoration(
                   // 用品牌强调浅染而非 errorContainer：
                   // 1) 语义上「有更新」不是错误；2) AMOLED 下 errorContainer 被
@@ -441,7 +473,12 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
       slivers.add(
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(kcSpaceLg, 0, kcSpaceLg, kcSpaceSm),
+            padding: const EdgeInsets.fromLTRB(
+              kcSpaceLg,
+              0,
+              kcSpaceLg,
+              kcSpaceSm,
+            ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(kcRadius22),
@@ -472,7 +509,10 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
   List<Widget> buildUpdatedComics() {
     final header = SliverToBoxAdapter(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: kcRowInsetH, vertical: kcSpaceSm),
+        margin: const EdgeInsets.symmetric(
+          horizontal: kcRowInsetH,
+          vertical: kcSpaceSm,
+        ),
         padding: const EdgeInsets.symmetric(vertical: kcSpaceXs),
         decoration: BoxDecoration(
           border: Border(
@@ -484,7 +524,11 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
         ),
         child: Row(
           children: [
-            KcIcon(Symbols.refresh_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            KcIcon(
+              Symbols.refresh_rounded,
+              size: 18,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Text("Updates".tl, style: TextStyle(fontSize: kcSectionTitle)),
             const Spacer(),
@@ -561,9 +605,10 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: kcStatusColor(context, ok: true).withValues(
-                        alpha: 0.12,
-                      ),
+                      color: kcStatusColor(
+                        context,
+                        ok: true,
+                      ).withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -623,7 +668,12 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
     final cs = Theme.of(context).colorScheme;
     final toggleCard = SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceMd, kcSpaceLg, kcSpaceSm),
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpaceMd,
+          kcSpaceLg,
+          kcSpaceSm,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(kcRadius22),
@@ -651,9 +701,13 @@ class _FollowUpdatesPageState extends AutomaticGlobalState<FollowUpdatesPage> {
                       ),
                     ),
                     const Spacer(),
-                    KcIcon(_showAll
+                    KcIcon(
+                      _showAll
                           ? Symbols.keyboard_arrow_up_rounded
-                          : Symbols.keyboard_arrow_down_rounded, size: 16, color: cs.onSurfaceVariant),
+                          : Symbols.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -985,6 +1039,8 @@ class _FollowComicRow extends StatelessWidget {
   static const double _coverWidth = 46;
   static const double _coverHeight = 62;
 
+  String get _heroTag => 'follow_${comic.type.value}_${comic.id}';
+
   void _open() {
     App.mainNavigatorKey?.currentContext?.to(
       () => ComicPage(
@@ -992,6 +1048,7 @@ class _FollowComicRow extends StatelessWidget {
         sourceKey: comic.sourceKey,
         cover: comic.cover,
         title: comic.title,
+        heroTag: _heroTag,
       ),
     );
   }
@@ -1006,29 +1063,77 @@ class _FollowComicRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(kcCardRadius),
       onTap: _open,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpace6, kcSpaceLg, kcSpace6),
+        padding: const EdgeInsets.fromLTRB(
+          kcSpaceLg,
+          kcSpace6,
+          kcSpaceLg,
+          kcSpace6,
+        ),
         child: Row(
           children: [
-            Container(
-              width: _coverWidth,
-              height: _coverHeight,
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(kcRadius8),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: image == null
-                  ? const SizedBox()
-                  : AnimatedImage(
-                      key: ValueKey(image.hashCode),
-                      image: image,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.medium,
-                      cacheWidth: (_coverWidth * dpr).ceil().clamp(24, 400),
-                      cacheHeight: (_coverHeight * dpr).ceil().clamp(24, 400),
+            Hero(
+              tag: _heroTag,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // 没有新章节的条目封面压暗一档：追更列表里「有更新」靠
+                  // 右侧 NEW 角标 + 亮度对比一起区分，扫一眼就能跳过已看过的。
+                  Opacity(
+                    opacity: comic.hasNewUpdate ? 1 : 0.72,
+                    child: Container(
+                      width: _coverWidth,
+                      height: _coverHeight,
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(kcRadius8),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: image == null
+                          ? const SizedBox()
+                          : AnimatedImage(
+                              key: ValueKey(image.hashCode),
+                              image: image,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                              cacheWidth: (_coverWidth * dpr).ceil().clamp(
+                                24,
+                                400,
+                              ),
+                              cacheHeight: (_coverHeight * dpr).ceil().clamp(
+                                24,
+                                400,
+                              ),
+                            ),
                     ),
+                  ),
+                  if (comic.hasNewUpdate)
+                    Positioned(
+                      left: -3,
+                      top: -3,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kcAccentColor(context),
+                          borderRadius: BorderRadius.circular(kcRadius4),
+                        ),
+                        child: Text(
+                          "NEW",
+                          style: TextStyle(
+                            fontSize: kcCaption,
+                            fontWeight: FontWeight.w700,
+                            height: 1.1,
+                            color: kcOnAccent(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1037,7 +1142,7 @@ class _FollowComicRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    comic.title.replaceAll('\n', ''),
+                    comic.title.replaceAll('\n', '').displayTitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

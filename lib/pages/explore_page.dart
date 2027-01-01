@@ -28,7 +28,8 @@ class _ExplorePageState extends State<ExplorePage>
         AutoListenMixin {
   late TabController controller;
 
-  final showFB = ValueNotifier<bool>(true);
+  // 上滑（回顶方向）时露出，静止 2.2s 后由 AutoHideValueNotifier 自动收起。
+  final showFB = AutoHideValueNotifier(false);
 
   double location = 0;
 

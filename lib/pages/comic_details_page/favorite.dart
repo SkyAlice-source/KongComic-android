@@ -634,6 +634,8 @@ class _LocalSectionState extends State<_LocalSection> {
           ),
           onTap: () {
             newFolder().then((v) {
+              // newFolder 等待用户输入期间页面可能已被关闭。
+              if (!mounted) return;
               setState(() {
                 localFolders = LocalFavoritesManager().folderNames;
               });

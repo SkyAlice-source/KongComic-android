@@ -1,5 +1,38 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:kong_comic/components/components.dart';
+
+/// 回顶按钮显隐用的「自动淡出」布尔通知器。
+///
+/// 常驻右下角的 56dp FAB 会长期压住列表项的三点菜单 / 时间 / 标签
+/// （v1.6.6 真机验收 P0：历史页、收藏页、发现页均复现）。各页面沿用原有的
+/// 滚动方向判断（上滑显示、下滑隐藏），这里只加一层保证：每次置为 true 后
+/// 静止 [idle] 即自动归 false，按钮不会一直挂在内容上遮挡操作列。
+class AutoHideValueNotifier extends ValueNotifier<bool> {
+  AutoHideValueNotifier(super.value, {
+    this.idle = const Duration(milliseconds: 2200),
+  });
+
+  final Duration idle;
+
+  Timer? _timer;
+
+  @override
+  set value(bool next) {
+    super.value = next;
+    _timer?.cancel();
+    if (next) {
+      _timer = Timer(idle, () => super.value = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
 
 /// 回顶悬浮按钮的统一样式。
 ///

@@ -159,10 +159,10 @@ class _LocalComicsPageState extends State<LocalComicsPage>
                     ),
                     child: Text(
                       "$count",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: kcCaption,
                         fontWeight: FontWeight.w700,
-                        color: kcOnAccentColor,
+                        color: kcOnAccent(context),
                       ),
                     ),
                   )
@@ -355,6 +355,8 @@ class _LocalComicsPageState extends State<LocalComicsPage>
           text: "Delete".tl,
           onClick: () {
             deleteComics(selectedComics.keys.toList()).then((value) {
+              // 删除（含弹确认框）期间页面可能已被关闭。
+              if (!mounted) return;
               if (value) {
                 setState(() {
                   multiSelectMode = false;
@@ -600,6 +602,8 @@ class _LocalComicsPageState extends State<LocalComicsPage>
                   text: "Delete".tl,
                   onClick: () {
                     deleteComics([c as LocalComic]).then((value) {
+                      // 删除（含弹确认框）期间页面可能已被关闭。
+                      if (!mounted) return;
                       if (value && multiSelectMode) {
                         setState(() {
                           multiSelectMode = false;
@@ -1096,7 +1100,7 @@ Future<List<String>?> _pickExportChapters(
                               fontWeight: FontWeight.w600,
                               color: selected.isEmpty
                                   ? cs.onSurface.withValues(alpha: 0.38)
-                                  : kcOnAccentColor,
+                                  : kcOnAccent(context),
                             ),
                           ),
                         ),

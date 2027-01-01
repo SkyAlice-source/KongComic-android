@@ -763,7 +763,14 @@ class _SideNaviWidget extends StatelessWidget {
     // 与手机端底部浮岛导航（_SingleBottomNaviWidget + _LiquidIndicator）保持完全一致的
     // 配色语言：选中态为 primary（浅色品牌红 / 深色亮珊瑚红 / AMOLED 亮灰）+ 同色 18%
     // 柔光药丸底，未选中态为 onSurface 80%，消除平板与手机两套配色分裂。
-    final fg = enabled ? cs.primary : cs.onSurface.withValues(alpha: 0.80);
+    final fg = enabled
+        ? kcBrandAdaptive(context)
+        : cs.onSurface.withValues(alpha: 0.80);
+    // 选中标签不跟图标一起染成强调色：红字压在 18% 红底上达不到 4.5:1
+    // （见 _SingleBottomNaviWidget 同名注释），侧栏与底栏保持同一口径。
+    final labelFg = enabled
+        ? cs.onSurface
+        : cs.onSurface.withValues(alpha: 0.80);
     final baseIcon = entry.icon;
     final icon = baseIcon is KcIcon
         ? KcIcon(
@@ -802,7 +809,7 @@ class _SideNaviWidget extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: enabled
-                  ? cs.primary.withValues(alpha: 0.18)
+                  ? kcBrandAdaptive(context).withValues(alpha: 0.18)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(kcCardRadius),
             ),
@@ -818,9 +825,10 @@ class _SideNaviWidget extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: kcBody,
-                            fontWeight:
-                                enabled ? FontWeight.w600 : FontWeight.w500,
-                            color: fg,
+                            fontWeight: enabled
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: labelFg,
                           ),
                         ),
                       ),
@@ -923,7 +931,7 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
             animateFill: true,
           )
         : (isActive ? widget.entry.activeIcon : baseIcon);
-    final activeClr = colorScheme.primary;
+    final activeClr = kcBrandAdaptive(context);
     // 贴吧里未选中是接近纯黑/纯白的高对比色（alpha 0.80），而不是发灰的 secondary，
     // 这样「选中=蓝色药丸」和「未选中=实色图标」的对比才够干脆。
     final inactiveClr = colorScheme.onSurface.withValues(alpha: 0.80);
@@ -937,7 +945,10 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
         // 横向 padding 从 16 收到 10：448dp 宽的手机屏（如 1344×2992@480）分 5 格
         // 后每格约 83dp，16 的 padding 只剩 51dp，11sp 的 "Categories"（约 57dp）
         // 放不下，会在底部导航里溢出约 7px（文字被裁成 "Categorie"）。
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: kcSpaceXs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: kcSpaceXs,
+        ),
         decoration: BoxDecoration(
           // 选中态背景交给底栏的「液体选中框」滑动药丸（_LiquidIndicator），
           // 这里只保留文字/图标的高亮色，避免两层背景叠加。
@@ -968,7 +979,10 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
                   // kcCaption 一致）；外层有 FittedBox(scaleDown)，窄屏也不会溢出。
                   fontSize: kcCaption,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                  color: isActive ? activeClr : inactiveClr,
+                  // 标签不跟图标一起染成品牌红：红字压在 18% 红药丸上只有
+                  // 3.4~4.1:1（低于 12sp 的 4.5:1）。强调色只给图标，选中标签
+                  // 走 onSurface 加粗，和 M3 NavigationBar 的语义一致。
+                  color: isActive ? colorScheme.onSurface : inactiveClr,
                 ),
               ),
             ),
@@ -1001,7 +1015,6 @@ class _LiquidIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     // 全局最高频动效：每次切 tab 都跑一次 420ms 弹性过冲，是前庭敏感用户
     // 最容易不适的一处。「移除动画」时直接瞬切 + 线性，连液体拉伸一起关掉。
     final reduced = kcReduceMotion(context);
@@ -1013,17 +1026,13 @@ class _LiquidIndicator extends StatelessWidget {
       builder: (context, page, _) {
         return TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: page.toDouble(), end: page.toDouble()),
-          duration: reduced
-              ? Duration.zero
-              : const Duration(milliseconds: 420),
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 420),
           curve: reduced ? Curves.linear : Curves.elasticOut,
           builder: (context, value, _) {
             final left = value * itemW;
             // 移动途中（value 非整数）横向微拉伸模拟液体；静止时 frac=0 → 不拉伸。
             final frac = value - value.floorToDouble();
-            final stretch = reduced
-                ? 1.0
-                : 1 + 0.08 * math.sin(frac * math.pi);
+            final stretch = reduced ? 1.0 : 1 + 0.08 * math.sin(frac * math.pi);
             return Positioned(
               left: left,
               top: 0,
@@ -1041,7 +1050,7 @@ class _LiquidIndicator extends StatelessWidget {
                       width: math.min(62.0, itemW - 8),
                       height: height,
                       decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.18),
+                        color: kcBrandAdaptive(context).withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(kcPillRadius),
                       ),
                     ),

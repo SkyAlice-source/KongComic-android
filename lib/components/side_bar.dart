@@ -91,7 +91,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
                     : 0,
               ),
               color: useSurfaceTintColor
-                  ? Theme.of(context).colorScheme.primary.withAlpha(20)
+                  ? kcBrandAdaptive(context).withAlpha(20)
                   : null,
               child: body,
             ),

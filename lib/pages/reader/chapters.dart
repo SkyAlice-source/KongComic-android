@@ -147,7 +147,7 @@ class _ChaptersViewState extends State<_ChaptersView> {
                   fontSize: kcCaption,
                   fontWeight: FontWeight.w600,
                   color: selected
-                      ? kcOnAccentColor
+                      ? kcOnAccent(context)
                       : cs.onSurface.withValues(alpha: 0.78),
                 ),
               ),

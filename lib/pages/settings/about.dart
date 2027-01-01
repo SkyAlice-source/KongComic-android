@@ -223,6 +223,8 @@ class _MirrorSettingState extends State<_MirrorSetting> {
             );
           }).toList(),
         ).then((value) {
+          // 弹窗等待用户选择期间页面可能已被关闭。
+          if (!mounted) return;
           if (value != null) {
             UpdateMirrorPreference.mode = value;
             setState(() {});

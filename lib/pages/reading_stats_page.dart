@@ -20,10 +20,16 @@ Future<void> showReadingStatsDialog(BuildContext context) {
         padding: EdgeInsets.only(top: kcSpaceSm),
         child: ReadingStatsContent(inDialog: true),
       ),
+      // 确定走全站唯一的 KcPrimaryCta 撑满弹窗宽：原来这里是一颗右下角
+      // 小号红色胶囊，成了主按钮的第三套样式，也和首页/详情的主 CTA 不同高。
       actions: [
-        Button.filled(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text("OK".tl),
+        Expanded(
+          child: KcPrimaryCta(
+            label: "OK".tl,
+            icon: Symbols.check_rounded,
+            expand: true,
+            onTap: () => Navigator.of(ctx).pop(),
+          ),
         ),
       ],
     ),
@@ -62,8 +68,7 @@ computeReadingActivity(Iterable<DateTime> readTimes, {DateTime? now}) {
   // 23/25 小时，直接 difference().inDays 或 subtract(Duration(days: 1))
   // 会把昨天算成今天，连签也会在切换日断掉。
   DateTime dayOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
-  DateTime prevDay(DateTime d) =>
-      DateTime.utc(d.year, d.month, d.day - 1);
+  DateTime prevDay(DateTime d) => DateTime.utc(d.year, d.month, d.day - 1);
   final todayStart = dayOf(current);
   final dailyCounts = List<int>.filled(7, 0);
   final activeDays = <DateTime>{};
@@ -77,7 +82,9 @@ computeReadingActivity(Iterable<DateTime> readTimes, {DateTime? now}) {
   }
   final weekComics = dailyCounts.fold<int>(0, (a, b) => a + b);
   var streakDays = 0;
-  var cursor = activeDays.contains(todayStart) ? todayStart : prevDay(todayStart);
+  var cursor = activeDays.contains(todayStart)
+      ? todayStart
+      : prevDay(todayStart);
   while (activeDays.contains(cursor)) {
     streakDays++;
     cursor = prevDay(cursor);
@@ -124,8 +131,8 @@ class ReadingStatsContent extends StatelessWidget {
     final sourceCounts = <String, int>{};
     for (final h in histories) {
       final key = h.type.sourceKey;
-      final name = ComicSource.find(key)?.name ??
-          (key == 'local' ? "Local".tl : key);
+      final name =
+          ComicSource.find(key)?.name ?? (key == 'local' ? "Local".tl : key);
       sourceCounts[name] = (sourceCounts[name] ?? 0) + 1;
     }
     final topSources = sourceCounts.entries.toList()
@@ -183,95 +190,95 @@ class ReadingStatsContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-          Row(
+        Row(
+          children: [
+            Expanded(
+              child: statTile(
+                Symbols.menu_book_rounded,
+                "$totalComics",
+                "Comics Read".tl,
+              ),
+            ),
+            const SizedBox(width: kcSpaceMd),
+            Expanded(
+              child: statTile(
+                Symbols.auto_stories_rounded,
+                "$totalChapters",
+                "Chapters Read".tl,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: kcSpaceMd),
+        Row(
+          children: [
+            Expanded(
+              child: statTile(
+                Symbols.favorite_rounded,
+                "$totalFavorites",
+                "Favorites".tl,
+              ),
+            ),
+            const SizedBox(width: kcSpaceMd),
+            Expanded(
+              child: statTile(
+                Symbols.folder_rounded,
+                "$totalLocal",
+                "Local Comics".tl,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: kcSpaceLg),
+        cardBox(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: statTile(
-                  Symbols.menu_book_rounded,
-                  "$totalComics",
-                  "Comics Read".tl,
-                ),
-              ),
-              const SizedBox(width: kcSpaceMd),
-              Expanded(
-                child: statTile(
-                  Symbols.auto_stories_rounded,
-                  "$totalChapters",
-                  "Chapters Read".tl,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: kcSpaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: statTile(
-                  Symbols.favorite_rounded,
-                  "$totalFavorites",
-                  "Favorites".tl,
-                ),
-              ),
-              const SizedBox(width: kcSpaceMd),
-              Expanded(
-                child: statTile(
-                  Symbols.folder_rounded,
-                  "$totalLocal",
-                  "Local Comics".tl,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: kcSpaceLg),
-          cardBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        "Last 7 Days".tl,
-                        style: TextStyle(
-                          fontSize: kcBody,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      "Last 7 Days".tl,
+                      style: TextStyle(
+                        fontSize: kcBody,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
                       ),
                     ),
-                    if (histories.isNotEmpty)
-                      Text(
-                        "@week this week · @streak d streak".tlParams({
-                          'week': '$weekComics',
-                          'streak': '$streakDays',
-                        }),
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          color: cs.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: kcSpaceMd),
-                if (histories.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: kcSpaceLg),
-                    child: Center(
-                      child: Text(
-                        "Start reading comics to see your reading trends here."
-                            .tl,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: kcCaption,
-                          color: cs.onSurfaceVariant,
-                        ),
+                  ),
+                  if (histories.isNotEmpty)
+                    Text(
+                      "@week this week · @streak d streak".tlParams({
+                        'week': '$weekComics',
+                        'streak': '$streakDays',
+                      }),
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                  )
-                else
-                  SizedBox(
-                    height: 112,
+                ],
+              ),
+              const SizedBox(height: kcSpaceMd),
+              if (histories.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: kcSpaceLg),
+                  child: Center(
+                    child: Text(
+                      "Start reading comics to see your reading trends here."
+                          .tl,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: kcCaption,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 112,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -299,23 +306,45 @@ class ReadingStatsContent extends StatelessWidget {
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.bottomCenter,
-                                    child: FractionallySizedBox(
-                                      heightFactor: (dailyCounts[i] / maxDaily)
-                                          .clamp(0.08, 1.0),
-                                      widthFactor: 0.6,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: dailyCounts[i] > 0
-                                              ? kcBrandAdaptive(context)
-                                              : cs.onSurface.withValues(
-                                                  alpha: 0.08,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            kcRadius8,
+                                    child: dailyCounts[i] == 0
+                                        // 0 值不再画一条与正值同形的灰色短柱（容易
+                                        // 被读成「有一点阅读」），改用一个极淡的小
+                                        // 圆点占位，保持基线对齐。
+                                        ? Container(
+                                            width: 5,
+                                            height: 5,
+                                            margin: const EdgeInsets.only(
+                                              bottom: kcSpaceXs,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: cs.onSurface.withValues(
+                                                alpha: 0.14,
+                                              ),
+                                            ),
+                                          )
+                                        : FractionallySizedBox(
+                                            heightFactor:
+                                                (dailyCounts[i] / maxDaily)
+                                                    .clamp(0.08, 1.0),
+                                            widthFactor: 0.6,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                // 只有「今天」这根用强调色，历史几天
+                                                // 退成中性灰：七根同红会分不清当下与
+                                                // 过去，也不抢掉统计卡的层级。
+                                                color: i == 6
+                                                    ? kcBrandAdaptive(context)
+                                                    : cs.onSurface.withValues(
+                                                        alpha: 0.22,
+                                                      ),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      kcRadius8,
+                                                    ),
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: kcSpaceXs),
@@ -333,66 +362,66 @@ class ReadingStatsContent extends StatelessWidget {
                     ],
                   ),
                 ),
+            ],
+          ),
+        ),
+        if (topSources.isNotEmpty) ...[
+          const SizedBox(height: kcSpaceLg),
+          cardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Top Sources".tl,
+                  style: TextStyle(
+                    fontSize: kcBody,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: kcSpaceMd),
+                for (final entry in topSources.take(5)) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          entry.key,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: kcBody,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        "${entry.value}",
+                        style: TextStyle(
+                          fontSize: kcCaption,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: kcSpaceXs),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(kcPillRadius),
+                    child: LinearProgressIndicator(
+                      value: entry.value / topSources.first.value,
+                      minHeight: 5,
+                      color: kcBrandAdaptive(context),
+                      backgroundColor: cs.onSurface.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  const SizedBox(height: kcSpaceSm),
+                ],
               ],
             ),
           ),
-          if (topSources.isNotEmpty) ...[
-            const SizedBox(height: kcSpaceLg),
-            cardBox(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Top Sources".tl,
-                    style: TextStyle(
-                      fontSize: kcBody,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: kcSpaceMd),
-                  for (final entry in topSources.take(5)) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            entry.key,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: kcBody,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          "${entry.value}",
-                          style: TextStyle(
-                            fontSize: kcCaption,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurfaceVariant,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: kcSpaceXs),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(kcPillRadius),
-                      child: LinearProgressIndicator(
-                        value: entry.value / topSources.first.value,
-                        minHeight: 5,
-                        color: kcBrandAdaptive(context),
-                        backgroundColor: cs.onSurface.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    const SizedBox(height: kcSpaceSm),
-                  ],
-                ],
-              ),
-            ),
-          ],
         ],
-      );
+      ],
+    );
   }
 }

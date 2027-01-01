@@ -97,6 +97,56 @@ extension StringExt on String {
   bool get isNum => double.tryParse(this) != null;
 
   bool get isInt => int.tryParse(this) != null;
+
+  /// 尾部方/圆/全角括号的片段，如 `[禁漫汉化组]`、`（XX字幕组）`、`【XX制作】`。
+  static final RegExp _trailingGroup = RegExp(
+    r'\s*[\[\(（【][^\[\]\(\)（）【】]*[\]\)）】]\s*$',
+  );
+
+  /// 认定为「发布方噪音」的关键词：汉化 / 字幕 / 扫图 / 嵌字等制作与搬运
+  /// 署名。只在这些词命中时剥括号，避免把 `[第2卷]`、`（新装版）` 这类
+  /// 属于书名本身的括号误删。
+  static const List<String> _titleNoiseKeywords = [
+    '汉化',
+    '漢化',
+    '字幕',
+    '製作',
+    '制作',
+    '扫图',
+    '掃圖',
+    '嵌字',
+    '校对',
+    '校對',
+    '翻译',
+    '翻譯',
+    '修图',
+    '修圖',
+    '图源',
+    '圖源',
+    '出品',
+    '发布',
+    '發佈',
+    '分享',
+    '漫译',
+    '漫譯',
+  ];
+
+  /// 展示用书名：剥掉尾部属于汉化组 / 字幕组 / 制作组的括号署名。
+  /// 源站标题常把署名直接拼在书名后（`魔技科的剑士…[禁漫汉化组][孟伦/CHuN]`），
+  /// 列表和首页轮播会被撑成三行噪音。完整原名仍在详情页与搜索/去重里使用。
+  String get displayTitle {
+    var t = trim();
+    while (true) {
+      final m = _trailingGroup.firstMatch(t);
+      if (m == null) break;
+      final seg = m.group(0)!;
+      if (!_titleNoiseKeywords.any(seg.contains)) break;
+      final rest = t.substring(0, m.start).trim();
+      if (rest.isEmpty) break;
+      t = rest;
+    }
+    return t;
+  }
 }
 
 abstract class ListOrNull {

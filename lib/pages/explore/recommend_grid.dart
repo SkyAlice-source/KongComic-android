@@ -95,13 +95,14 @@ class ExploreRecommendPageState
     }
   }
 
-  void _openComic(Comic c) {
+  void _openComic(Comic c, int heroID) {
     App.mainNavigatorKey?.currentContext?.to(
       () => ComicPage(
         id: c.id,
         sourceKey: c.sourceKey,
         cover: c.cover,
         title: c.title,
+        heroID: heroID >= 0 ? heroID : null,
       ),
     );
   }
@@ -145,7 +146,10 @@ class ExploreRecommendPageState
                   // 这个动作实际是「翻到下一页取另一批」，叫「刷新」会让人以为只是
                   // 重拉同一批（那样内容根本不会变），文案必须和真实语义对齐。
                   "Shuffle".tl,
-                  style: TextStyle(fontSize: kcBody, color: cs.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: kcBody,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -181,7 +185,7 @@ class ExploreRecommendPageState
             SliverGridComics(
               comics: comics,
               showSourceOnCover: false,
-              onTap: (c, _) => _openComic(c),
+              onTap: (c, heroID) => _openComic(c, heroID),
             ),
             SliverToBoxAdapter(
               child: Padding(

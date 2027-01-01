@@ -333,7 +333,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> with AutoListenMixin {
     return base.copyWith(
       colorScheme: base.colorScheme.copyWith(
         primary: kcAccentColor(context),
-        onPrimary: kcOnAccentColor,
+        onPrimary: kcOnAccent(context),
         // 浅色玻璃栏上的前景沿用 App 浅色主题 onSurface，深色仍纯白。
         onSurface: isDark ? Colors.white : lightFg,
         onSurfaceVariant: isDark

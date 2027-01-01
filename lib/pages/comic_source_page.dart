@@ -349,6 +349,16 @@ enum _SourceFilter { all, enabled, disabled, unreachable, update }
 class _BodyState extends State<_Body> with AutoListenMixin {
   var url = "";
 
+  /// 添加源输入框的 controller：仅用于中文 IME 组合态判断
+  /// （见 [kcImeGuardedSubmit]），文本本身仍由 onChanged 收进 [url]。
+  final _urlController = TextEditingController();
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
   /// Selection mode for batch operations.
   bool _selecting = false;
   final Set<String> _selected = {};
@@ -1274,6 +1284,7 @@ class _BodyState extends State<_Body> with AutoListenMixin {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    controller: _urlController,
                     decoration: kcInputDecoration(
                       context,
                       hintText: "URL".tl,
@@ -1291,7 +1302,9 @@ class _BodyState extends State<_Body> with AutoListenMixin {
                     onChanged: (value) {
                       url = value;
                     },
-                    onSubmitted: handleAddSource,
+                    // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误添加。
+                    onSubmitted: (value) =>
+                        kcImeGuardedSubmit(_urlController, () => handleAddSource(value)),
                   ),
                   const SizedBox(height: 10),
                   Row(

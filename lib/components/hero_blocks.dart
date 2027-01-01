@@ -93,6 +93,8 @@ class KcContinueHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
+    final maxPage = history.maxPage ?? 0;
+    final finished = maxPage > 0 && history.page >= maxPage;
     return Padding(
       padding: const EdgeInsets.fromLTRB(kcSpaceLg, kcSpaceSm, kcSpaceLg, kcSpaceXs),
       child: DecoratedBox(
@@ -155,38 +157,16 @@ class KcContinueHero extends StatelessWidget {
                           padding: const EdgeInsets.only(top: kcSpace6, bottom: kcSpaceSm),
                           child: KcPageProgressBar(history: history),
                         ),
-                        Material(
-                          color: kcAccentColor(context),
-                          borderRadius: BorderRadius.circular(kcPillRadius),
-                          child: InkWell(
-                            onTap: onOpen,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const KcIcon(
-                                    Symbols.play_arrow_rounded,
-                                    size: 16,
-                                    color: kcOnAccentColor,
-                                    filled: true,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    "Continue Reading".tl,
-                                    style: TextStyle(
-                                      fontSize: kcCaption,
-                                      fontWeight: FontWeight.w600,
-                                      color: kcOnAccentColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        // 主 CTA 走全站唯一实现（品牌红胶囊、48dp 高），
+                        // 不再在这里手写一颗 ~28dp 高的私有胶囊。
+                        KcPrimaryCta(
+                          label: finished
+                              ? "Completed".tl
+                              : "Continue Reading".tl,
+                          icon: finished
+                              ? Symbols.replay_rounded
+                              : Symbols.play_arrow_rounded,
+                          onTap: onOpen,
                         ),
                       ],
                     ),
@@ -575,7 +555,7 @@ class KcHistoryTile extends StatelessWidget {
                 child: Icon(
                   Symbols.check_rounded,
                   size: 15,
-                  color: kcOnAccentColor,
+                  color: kcOnAccent(context),
                 ),
               ),
             ),

@@ -394,10 +394,10 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
                       ),
                       child: Text(
                         "Retry".tl,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: kcCaption,
                           fontWeight: FontWeight.w600,
-                          color: kcOnAccentColor,
+                          color: kcOnAccent(context),
                         ),
                       ),
                     ),

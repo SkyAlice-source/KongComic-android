@@ -9,6 +9,7 @@ import 'package:kong_comic/foundation/comic_type.dart';
 import 'package:kong_comic/foundation/history.dart';
 import 'package:kong_comic/foundation/listen_mixin.dart';
 import 'package:kong_comic/pages/comic_details_page/comic_page.dart';
+import 'package:kong_comic/pages/explore_page.dart';
 import 'package:kong_comic/pages/reading_stats_page.dart';
 import 'package:kong_comic/pages/favorites/favorites_page.dart';
 import 'package:kong_comic/utils/translations.dart';
@@ -46,11 +47,29 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   void dispose() {
     _paneIndex?.removeListener(_onPaneIndexChanged);
     _scrollController.dispose();
+    _fabVisibility.dispose();
     super.dispose();
   }
 
   void _onSettingsChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// 与收藏页 / 发现页同源的滚动方向判断：上滑（回顶方向）露出按钮，
+  /// 下滑时收起；露出后的自动淡出由 [AutoHideValueNotifier] 负责。
+  bool _onFabScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final current = n.metrics.pixels;
+    if (current > _scrollPos && current != 0 && _fabVisibility.value) {
+      _fabVisibility.value = false;
+    } else if ((current < _scrollPos - 50 || current == 0) &&
+        !_fabVisibility.value) {
+      _fabVisibility.value = true;
+    }
+    if (current > _scrollPos || current < _scrollPos - 50) {
+      _scrollPos = current;
+    }
+    return false;
   }
 
   void onUpdate() {
@@ -196,6 +215,10 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
 
   /// Controls the scroll view so the FAB can scroll the list back to top.
   final ScrollController _scrollController = ScrollController();
+  // 回顶 FAB 按需露出：上滑时短暂出现，静止 2.2s 后自动淡出，
+  // 不长期压住列表三点菜单 / 时间。
+  final AutoHideValueNotifier _fabVisibility = AutoHideValueNotifier(false);
+  double _scrollPos = 0;
 
   /// Page loader for PaginatedSliverGridComics.
   Future<List<Comic>> _loadPage(int offset, int limit) async {
@@ -361,92 +384,101 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
           // 骨架归一：hero 与网格共用 900dp 内容列并居中，平板不再出现
           // 「7 列后孤行 + 右半空白」。手机宽度不足 900，等价于不约束。
           // 多选态把工具条贴到底部（浮岛 dock 上方），所以外层用 Stack。
-          body: Stack(
-            children: [
-              KcPageContent(
-                child: RefreshIndicator(
-                  onRefresh: _onPullRefresh,
-                  child: SmoothCustomScrollView(
-                    controller: _scrollController,
-                    // 下拉刷新在空历史 / 筛选无结果时也要能触发；末尾留白让
-                    // 最后一行能滚到浮岛 dock（多选时还有贴底工具条）之上。
-                    alwaysScrollable: true,
-                    bottomPadding:
-                        kcPageBottomInset(context) +
-                        kcDockedToolbarLift +
-                        (multiSelectMode ? kcMinTapTarget + kcSpaceMd : 0.0),
-                    slivers: [
-                      // 方案 A：续读英雄卡 —— 主页英雄卡语言的移植，取最近一条历史。
-                      if (continueHistory != null)
-                        SliverToBoxAdapter(
-                          child: KcContinueHero(
-                            history: continueHistory,
-                            onOpen: () => _openComic(continueHistory, -1),
+          body: NotificationListener<ScrollNotification>(
+            onNotification: _onFabScroll,
+            child: Stack(
+              children: [
+                KcPageContent(
+                  child: RefreshIndicator(
+                    onRefresh: _onPullRefresh,
+                    child: SmoothCustomScrollView(
+                      controller: _scrollController,
+                      // 下拉刷新在空历史 / 筛选无结果时也要能触发；末尾留白让
+                      // 最后一行能滚到浮岛 dock（多选时还有贴底工具条）之上。
+                      alwaysScrollable: true,
+                      bottomPadding:
+                          kcPageBottomInset(context) +
+                          kcDockedToolbarLift +
+                          (multiSelectMode ? kcMinTapTarget + kcSpaceMd : 0.0),
+                      slivers: [
+                        // 方案 A：续读英雄卡 —— 主页英雄卡语言的移植，取最近一条历史。
+                        if (continueHistory != null)
+                          SliverToBoxAdapter(
+                            child: KcContinueHero(
+                              history: continueHistory,
+                              onOpen: () => _openComic(continueHistory, -1),
+                            ),
                           ),
-                        ),
-                      // 方案 B：筛选状态常驻内容区，选中态 + 结果数 + 重置
-                      // 都有文字证据；多选态收起，把高度让给列表。
-                      if (!multiSelectMode)
-                        SliverToBoxAdapter(child: _buildFilterChips()),
-                      if (useBriefGrid)
-                        PaginatedSliverGridComics(
-                          key: _gridKey,
-                          pageLoader: _loadPage,
-                          selections: selectedComics,
-                          showSourceOnCover: false,
-                          badgeAsTopLeftSource: true,
-                          onLoadedComicsChanged: (comics) {
-                            _loadedComics = comics.cast<History>();
-                          },
-                          // 方案 D：长按直接进入多选并选中该项；辅助行的
-                          // 常驻「多选」按钮是另一条更显式的路径。
-                          onLongPressed: (c, heroID) => _enterMultiSelect(c),
-                          onTap: multiSelectMode
-                              ? (c, heroID) {
-                                  setState(() {
-                                    if (selectedComics.containsKey(c as History)) {
-                                      selectedComics.remove(c);
-                                    } else {
-                                      selectedComics[c] = true;
-                                    }
-                                    if (selectedComics.isEmpty) {
-                                      multiSelectMode = false;
-                                    }
-                                  });
-                                }
-                              : null,
-                          badgeBuilder: (c) {
-                            return ComicSource.find(c.sourceKey)?.name;
-                          },
-                          badgeColorBuilder: (c) {
-                            return Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHigh;
-                          },
-                          menuBuilder: (c) => _tileMenu(c as History),
-                        )
-                      else
-                        ..._groupedSlivers(),
-                    ],
+                        // 方案 B：筛选状态常驻内容区，选中态 + 结果数 + 重置
+                        // 都有文字证据；多选态收起，把高度让给列表。
+                        if (!multiSelectMode)
+                          SliverToBoxAdapter(child: _buildFilterChips()),
+                        if (useBriefGrid)
+                          PaginatedSliverGridComics(
+                            key: _gridKey,
+                            pageLoader: _loadPage,
+                            selections: selectedComics,
+                            showSourceOnCover: false,
+                            badgeAsTopLeftSource: true,
+                            onLoadedComicsChanged: (comics) {
+                              _loadedComics = comics.cast<History>();
+                            },
+                            // 方案 D：长按直接进入多选并选中该项；辅助行的
+                            // 常驻「多选」按钮是另一条更显式的路径。
+                            onLongPressed: (c, heroID) => _enterMultiSelect(c),
+                            onTap: multiSelectMode
+                                ? (c, heroID) {
+                                    setState(() {
+                                      if (selectedComics.containsKey(
+                                        c as History,
+                                      )) {
+                                        selectedComics.remove(c);
+                                      } else {
+                                        selectedComics[c] = true;
+                                      }
+                                      if (selectedComics.isEmpty) {
+                                        multiSelectMode = false;
+                                      }
+                                    });
+                                  }
+                                : null,
+                            badgeBuilder: (c) {
+                              return ComicSource.find(c.sourceKey)?.name;
+                            },
+                            badgeColorBuilder: (c) {
+                              return Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHigh;
+                            },
+                            menuBuilder: (c) => _tileMenu(c as History),
+                          )
+                        else
+                          ..._groupedSlivers(),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (multiSelectMode)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: kcPageBottomInset(context) + kcDockedToolbarLift,
-                  child: KcDockedToolbar(
-                    selectedCount: selectedComics.length,
-                    actions: _multiSelectActions(),
-                    onExit: _exitMultiSelect,
+                if (multiSelectMode)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: kcPageBottomInset(context) + kcDockedToolbarLift,
+                    child: KcDockedToolbar(
+                      selectedCount: selectedComics.length,
+                      actions: _multiSelectActions(),
+                      onExit: _exitMultiSelect,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-          // 多选态隐藏回到顶部的 FAB，避免和贴底工具条/手势抢位置。
-          floatingActionButton:
-              multiSelectMode ? null : _buildScrollTopFab(),
+          // 多选态与静止态都不显示 FAB，避免和列表操作列/贴底工具条抢位置。
+          floatingActionButton: ValueListenableBuilder<bool>(
+            valueListenable: _fabVisibility,
+            builder: (context, visible, _) => (!multiSelectMode && visible)
+                ? _buildScrollTopFab()
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     );
@@ -585,6 +617,9 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
             title: 'No comics'.tl,
             subtitle:
                 "No comics yet? Add a comic source or favorite some comics.".tl,
+            // 空态不能只留一句话：给一个能立刻离开这里的动作（去发现页）。
+            actionLabel: "Browse Discover".tl,
+            onAction: () => context.to(() => const ExplorePage()),
           ),
         ),
       ];
@@ -629,10 +664,10 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
   ///
   /// 历史页不再自绘 SliverAppbar，改用共享顶栏后必须主动注入。正常态标题为
   /// null（回退到共享栏的「History」静态标签）；多选态显示「已选 N 项」。
-/// 操作正常态只留一枚裸搜索图标，多选态顶栏清空（动作移到贴底工具条）；
-/// 同时隐藏共享 [paneActions]，避免顶栏再散出另一圈全局图标。
-/// 发现页同款的一键布局切换 + 多选 / 刷新 / 清空历史放在内容区辅助行，
-/// 重载走下拉手势。
+  /// 操作正常态只留一枚裸搜索图标，多选态顶栏清空（动作移到贴底工具条）；
+  /// 同时隐藏共享 [paneActions]，避免顶栏再散出另一圈全局图标。
+  /// 发现页同款的一键布局切换 + 多选 / 刷新 / 清空历史放在内容区辅助行，
+  /// 重载走下拉手势。
   /// 本页在 NaviPane 底栏里的索引（首次 build 时记录）。用于判断本页是否处于
   /// 前台：切到别的 tab 后要把签名清空，否则切回来时签名仍命中、不会重新注入，
   /// 顶栏操作就丢了（[NaviPane.updatePage] 会在换页时把 notifier 重置为 null）。
@@ -707,9 +742,7 @@ class _HistoryPageState extends State<HistoryPage> with AutoListenMixin {
             )
           : null;
       // 方案 C：多选态顶栏不留任何动作，全部交给贴底工具条（单手可达）。
-      final actions = multiSelectMode
-          ? const <Widget>[]
-          : _normalActions();
+      final actions = multiSelectMode ? const <Widget>[] : _normalActions();
       _injectedTitle = title;
       _injectedActions = actions;
       pane.pageTitleNotifier.value = title;

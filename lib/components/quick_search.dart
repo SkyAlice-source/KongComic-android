@@ -496,14 +496,17 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
                 });
               },
               onSubmitted: (_) {
-                final tokens = _tokens;
-                if (tokens.isEmpty) return;
-                final sections = _sectionsFor(tokens);
-                if (sections.isNotEmpty) {
-                  _openHit(sections.first.hits.first);
-                } else {
-                  _openWebSearch();
-                }
+                // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误提交。
+                kcImeGuardedSubmit(_controller, () {
+                  final tokens = _tokens;
+                  if (tokens.isEmpty) return;
+                  final sections = _sectionsFor(tokens);
+                  if (sections.isNotEmpty) {
+                    _openHit(sections.first.hits.first);
+                  } else {
+                    _openWebSearch();
+                  }
+                });
               },
             ),
           ),

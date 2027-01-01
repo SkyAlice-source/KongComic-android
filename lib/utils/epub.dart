@@ -25,6 +25,12 @@ class EpubData {
   });
 }
 
+/// `File.extension` 返回的是**带点**扩展名（如 `.jpg`），手写 `'img0.$ext'`
+/// 会拼出 `img0..jpg` 双点文件名——文件、HTML src、manifest href 三方只要
+/// 有一方少一个点，阅读器就找不到图片（历史上正是这个 bug 导致导出的
+/// EPUB 整本图挂）。所有扩展名拼接统一过这里，保证恰好一个点。
+String _normalizeExt(String ext) => ext.startsWith('.') ? ext : '.$ext';
+
 Future<File> createEpubComic(
   EpubData data,
   String cacheDir,
@@ -58,10 +64,10 @@ Future<File> createEpubComic(
   // copy images, create html files
   final imageDir = Directory(FilePath.join(workingDir.path, 'OEBPS', 'images'));
   imageDir.createSync();
-  final coverExt = data.cover.extension;
+  final coverExt = _normalizeExt(data.cover.extension);
   final coverMime = FileType.fromExtension(coverExt).mime;
   imageDir
-      .joinFile('cover.$coverExt')
+      .joinFile('cover$coverExt')
       .writeAsBytesSync(data.cover.readAsBytesSync());
   int imgIndex = 0;
   int chapterIndex = 0;
@@ -71,7 +77,7 @@ Future<File> createEpubComic(
   );
   var manifestStrBuilder = StringBuffer();
   manifestStrBuilder.writeln(
-    '        <item id="cover_image" href="OEBPS/images/cover.$coverExt" media-type="$coverMime"/>',
+    '        <item id="cover_image" href="OEBPS/images/cover$coverExt" media-type="$coverMime"/>',
   );
   manifestStrBuilder.writeln(
     '        <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
@@ -79,11 +85,11 @@ Future<File> createEpubComic(
   for (final chapter in data.chapters.keys) {
     var images = <String>[];
     for (final image in data.chapters[chapter]!) {
-      final ext = image.extension;
+      final ext = _normalizeExt(image.extension);
       imageDir
-          .joinFile('img$imgIndex.$ext')
+          .joinFile('img$imgIndex$ext')
           .writeAsBytesSync(image.readAsBytesSync());
-      images.add('images/img$imgIndex.$ext');
+      images.add('images/img$imgIndex$ext');
       var mime = FileType.fromExtension(ext).mime;
       manifestStrBuilder.writeln(
         '        <item id="img$imgIndex" href="OEBPS/images/img$imgIndex$ext" media-type="$mime"/>',

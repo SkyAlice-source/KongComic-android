@@ -171,7 +171,7 @@ class KcChoiceDialog extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: kcFont15,
                                 fontWeight: FontWeight.w600,
-                                color: kcOnAccentColor,
+                                color: kcOnAccent(context),
                               ),
                             ),
                           ),
@@ -192,7 +192,7 @@ class KcChoiceDialog extends StatelessWidget {
 ///
 /// 与 AppTabBar（下划线 + 自动宽度滑块）不同：弹窗宽度有限，两个 tab 必须
 /// 各占一半、滑块也是半宽，才不会出现「红色小块孤零零贴在左边、右边一大片
-/// 空白」的失衡感。选中态沿用品牌红 + [kcOnAccentColor]，与确认按钮同源。
+/// 空白」的失衡感。选中态沿用品牌红 + [kcOnAccent]，与确认按钮同源。
 class KcChoiceTabBar extends StatelessWidget {
   const KcChoiceTabBar({
     super.key,

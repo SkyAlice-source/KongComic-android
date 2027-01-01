@@ -1814,10 +1814,10 @@ extension _ReaderScaffoldSheets on _ReaderScaffoldState {
                                         color: kcAccentColor(sheetContext),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const KcIcon(
+                                      child: KcIcon(
                                         Symbols.check_rounded,
                                         size: 14,
-                                        color: kcOnAccentColor,
+                                        color: kcOnAccent(context),
                                       ),
                                     ),
                                   ),

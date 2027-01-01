@@ -501,10 +501,10 @@ Widget _kcDialogConfirmPill(
         alignment: Alignment.center,
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: kcBody,
             fontWeight: FontWeight.w600,
-            color: kcOnAccentColor,
+            color: kcOnAccent(context),
           ),
         ),
       ),
@@ -1329,10 +1329,10 @@ Future<ImageSaveChoice?> showImageSaveDialog(
               child: Center(
                 child: Text(
                   "Save".tl,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: kcBody,
                     fontWeight: FontWeight.w600,
-                    color: kcOnAccentColor,
+                    color: kcOnAccent(context),
                   ),
                 ),
               ),

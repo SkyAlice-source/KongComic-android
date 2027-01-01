@@ -197,6 +197,9 @@ class _WindowButtonsState extends State<_WindowButtons> with WindowListener {
   void initState() {
     windowManager.addListener(this);
     windowManager.isMaximized().then((value) {
+      // 异步回调返回时窗口页面可能已关闭，不检查会抛
+      // setState() called after dispose()。
+      if (!mounted) return;
       if (value) {
         setState(() {
           isMaximized = true;

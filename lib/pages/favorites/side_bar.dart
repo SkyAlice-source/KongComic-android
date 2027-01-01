@@ -514,7 +514,7 @@ class _LeftBarState extends State<_LeftBar>
       trailing: name != _localAllFolderLabel
           ? MenuButton(
               color: isSelected
-                  ? kcOnAccentColor
+                  ? kcOnAccent(context)
                   : context.colorScheme.onSurfaceVariant,
               entries: [
                 MenuEntry(

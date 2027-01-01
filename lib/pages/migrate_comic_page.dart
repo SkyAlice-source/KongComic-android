@@ -280,7 +280,9 @@ class _MigrateComicPageState extends State<MigrateComicPage> {
                       context,
                       hintText: "Search keyword".tl,
                     ),
-                    onSubmitted: _runSearch,
+                    // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误提交。
+                    onSubmitted: (text) =>
+                        kcImeGuardedSubmit(_keywordController, () => _runSearch(text)),
                   ),
                 ),
                 const SizedBox(width: kcSpaceSm),

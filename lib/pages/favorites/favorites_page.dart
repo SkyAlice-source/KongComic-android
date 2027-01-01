@@ -50,9 +50,10 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
 
   FolderList? folderList;
 
-  // 收藏页整体回顶按钮：复用与发现/历史页一致的 ScrollTopFab
+  // 收藏页整体回顶按钮：上滑露出，静止后由 AutoHideValueNotifier 自动收起，
+  // 避免常驻右下角压住列表项的三点菜单。
   final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<bool> _showFab = ValueNotifier(true);
+  final AutoHideValueNotifier _showFab = AutoHideValueNotifier(false);
   double _scrollPos = 0;
 
   /// 收藏变化：让模块级推荐依据缓存下次重算（发现页也会用到同一份依据）。
@@ -153,7 +154,7 @@ class _FavoritesPageState extends State<FavoritesPage> with AutoListenMixin {
       this.isNetwork = isNetwork;
       this.folder = folder;
     });
-    _showFab.value = true; // 切到别的文件夹后回到顶部，回顶按钮重新出现
+    _showFab.value = false; // 切到别的文件夹后从顶部开始，回顶按钮先让开内容
     // 内联切换视图与换 tab 同理：新视图从顶部开始看，底栏放回来。
     // 否则在总览滚到深处（底栏已被滚动收起）点进文件夹，底栏一直不出现。
     NaviPane.of(context).setBottomBarCollapsed(false);

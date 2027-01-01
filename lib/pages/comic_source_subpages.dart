@@ -180,7 +180,17 @@ class _LoginPageState extends State<_LoginPage> {
   String password = "";
   bool loading = false;
 
+  /// 密码输入框的 controller：仅用于中文 IME 组合态判断
+  /// （见 [kcImeGuardedSubmit]），文本本身仍由 onChanged 收进 [password]。
+  final _passwordController = TextEditingController();
+
   final Map<String, String> _cookies = {};
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +221,7 @@ class _LoginPageState extends State<_LoginPage> {
                   ).paddingBottom(16),
                 if (widget.config.cookieFields == null)
                   TextField(
+                    controller: _passwordController,
                     decoration: kcInputDecoration(
                       context,
                       labelText: "Password".tl,
@@ -220,7 +231,9 @@ class _LoginPageState extends State<_LoginPage> {
                     onChanged: (s) {
                       password = s;
                     },
-                    onSubmitted: (s) => login(),
+                    // 中文 IME 组合态（候选词未上屏）时吞掉回车，不误登录。
+                    onSubmitted: (s) =>
+                        kcImeGuardedSubmit(_passwordController, login),
                     autofillHints: const [AutofillHints.password],
                   ).paddingBottom(16),
                 for (var field in widget.config.cookieFields ?? <String>[])

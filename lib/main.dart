@@ -231,18 +231,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  /// 各主题色的种子色。
+  /// 强调色主题的 (primary, secondary) 种子色对。
   ///
-  /// - 色值统一定义在 [kcThemePalettes]（design_tokens.dart），设置页画色点也用
-  ///   同一张表，不再两处各写一份。
-  /// - 删除 [orange] 主题：与 red 在色相环上过于接近，造成「双红重复」。
-  /// - secondary 统一采用互补/冷暖对比色，让同一主题内的 primary 与 secondary
-  ///   拉开层次，避免整体看起来「一个颜色」。
-  /// 返回 (primary, secondary) 配色对。
+  /// 只认两个主题：墨黑（默认）与朱砂（原「品牌红」）。墨黑主题的具体明暗值在 getTheme 的
+  /// ink 分支按亮/暗另行落到近黑 / 近白，这里给一对中性种子占位即可。
+  /// 旧的 8 色 `settings['color']` 色盘（[kcThemePalettes]）本期不参与主题生成。
   (Color, Color) translateColorSetting() {
-    final key = appdata.settings['color'];
-    // 未知 key（旧版本保存过已下线的主题色）一律退回品牌红。
-    return kcThemePalettes[key] ?? (kcBrandColor, kcBrandColorOnDark);
+    if (kcAccentTheme() == KcAccentTheme.ink) {
+      return (kcInkLightAccent, kcInkLightSecondary);
+    }
+    return (kcBrandColor, kcBrandColorOnDark);
   }
 
   ThemeData getTheme(
@@ -277,17 +275,92 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ];
     }
     final bool isDark = brightness == Brightness.dark;
+    // 强调色主题：品牌红 / 墨黑。AMOLED（grayscale）优先级最高，与主题无关。
+    final bool ink = kcAccentTheme() == KcAccentTheme.ink;
     // 三套外观，互不串味：
-    // · 浅色：用户所选强调色（蓝/红/绿…）的鲜艳配色；
-    // · 深色（含「跟随系统」落到暗色）：品牌红 + 暖近黑底，彩色只在强调处出现；
+    // · 浅色：品牌红（强调色 = #D4381B）的鲜艳配色；
+    // · 深色（含「跟随系统」落到暗色）：品牌红 + 暖近黑底；
+    // · 墨黑主题：中性冷灰底 + 强调色 = onSurface（浅色近黑 / 深色近白），零彩色；
     // · AMOLED：纯黑 + 纯灰阶，全站零彩色。
     final bool grayscale = isDark && amoled;
     final Color bg = isDark
-        ? (amoled ? kcAmoledBackground : kcDarkBackground)
+        ? (amoled
+              ? kcAmoledBackground
+              : (ink ? kcInkDarkBackground : kcDarkBackground))
         : const Color(0xFFF3F5F8);
 
     final ColorScheme scheme;
-    if (grayscale) {
+    if (ink && !grayscale) {
+      // 墨黑主题：全站中性灰阶（不复用深色那套带红调的暖黑表面）。
+      // 浅色强调色取近黑 #1B1B1D；深色强调色取近白 #F2F2F2（= onSurface，
+      // kcAccentColor 在 ink 下直接读 onSurface，两处保持一致）。
+      if (!isDark) {
+        scheme =
+            SeedColorScheme.fromSeeds(
+              primaryKey: kcInkLightAccent,
+              secondaryKey: kcInkLightSecondary,
+              tertiaryKey: kcInkLightTertiary,
+              brightness: brightness,
+              tones: FlexTones.vivid(Brightness.light),
+            ).copyWith(
+              surfaceTint: Colors.transparent,
+              primary: kcInkLightAccent,
+              onPrimary: Colors.white,
+              onSurface: kcInkLightAccent,
+              onSurfaceVariant: kcInkLightOnSurfaceVariant,
+              error: kcInkLightError,
+              onError: Colors.white,
+              surface: kcLightCanvas,
+              surfaceContainerLowest: Colors.white,
+              surfaceContainerLow: Colors.white,
+              surfaceContainer: kcLightContainer,
+              surfaceContainerHigh: kcLightContainerHigh,
+              surfaceContainerHighest: kcLightContainerHighest,
+              secondaryContainer: kcLightContainerHigh,
+              outline: kcLightOutline,
+              outlineVariant: kcLightOutlineVariant,
+            );
+      } else {
+        scheme =
+            SeedColorScheme.fromSeeds(
+              primaryKey: Colors.white,
+              secondaryKey: kcInkDarkSecondary,
+              tertiaryKey: kcInkDarkTertiary,
+              brightness: brightness,
+              tones: FlexTones.soft(brightness),
+            ).copyWith(
+              surfaceTint: Colors.transparent,
+              primary: kcInkDarkAccent,
+              onPrimary: Colors.black,
+              secondary: kcInkDarkSecondary,
+              onSecondary: Colors.black,
+              tertiary: kcInkDarkTertiary,
+              onTertiary: Colors.white,
+              surface: kcInkDarkBackground,
+              surfaceContainerLowest: kcInkDarkSurfaceLowest,
+              surfaceContainerLow: kcInkDarkSurfaceLow,
+              surfaceContainer: kcInkDarkSurfaceContainer,
+              surfaceContainerHigh: kcInkDarkSurfaceHigh,
+              surfaceContainerHighest: kcInkDarkSurfaceHighest,
+              onSurface: kcInkDarkAccent,
+              onSurfaceVariant: kcInkDarkOnSurfaceVariant,
+              outline: kcInkDarkOutline,
+              outlineVariant: kcInkDarkSurfaceHighest,
+              primaryContainer: kcInkDarkSurfaceHighest,
+              onPrimaryContainer: Colors.white,
+              secondaryContainer: kcInkDarkSurfaceHigh,
+              onSecondaryContainer: kcInkDarkAccent,
+              tertiaryContainer: kcInkDarkSurfaceHigh,
+              onTertiaryContainer: kcInkDarkAccent,
+              error: kcInkDarkError,
+              onError: kcInkDarkOnError,
+              errorContainer: kcInkDarkSurfaceHigh,
+              onErrorContainer: kcInkDarkAccent,
+              inverseSurface: kcInkDarkInverseSurface,
+              inversePrimary: kcInkLightAccent,
+            );
+      }
+    } else if (grayscale) {
       // 灰度深色：所有表面/容器/容器高都中性化，选中态、开关、CTA 等由组件层用
       // cs.surfaceContainerHigh 等灰阶表达，绝不冒出主题色。
       final surface = amoled
@@ -666,44 +739,42 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
       );
     }
-    // 浅色 / 深色：主按钮恒为品牌红 + 白字，次级按钮（取消、跳转说明等）走
-    // 中性灰文字而不是主题强调色。否则浅色下默认「蓝」会在红色设计里突兀地
-    // 冒出来（分页「前进」、弹窗「退出」都踩过这个坑）。
+    // 浅色 / 深色（含墨黑主题）：主按钮恒为强调色 + 反色前景，次级按钮（取消、
+    // 跳转说明等）走中性灰文字。强调色随主题：品牌红 → kcBrandColor；墨黑 →
+    // scheme.onSurface（浅色近黑 / 深色近白），前景反色（深色墨黑用表面色）。
+    final Color accent = ink ? scheme.onSurface : kcBrandColor;
+    final Color onAccent = ink && isDark ? scheme.surface : Colors.white;
     final Color disabledBg = scheme.onSurface.withValues(alpha: 0.08);
     final Color disabledFg = scheme.onSurface.withValues(alpha: 0.38);
     return theme.copyWith(
-      // 勾选 / 单选 / 进度条统一走品牌红：它们是最常出现「选中」语义的原生
-      // 控件，若仍跟着用户选的强调色（默认蓝），会和红色按钮同屏打架。
+      // 勾选 / 单选 / 进度条统一走当前强调色：它们是最常出现「选中」语义的
+      // 原生控件，不能各自跑偏。
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? kcBrandColor : null,
+          (states) => states.contains(WidgetState.selected) ? accent : null,
         ),
-        checkColor: const WidgetStatePropertyAll(Colors.white),
+        checkColor: WidgetStatePropertyAll(onAccent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kcRadius6),
         ),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? kcBrandColor : null,
+          (states) => states.contains(WidgetState.selected) ? accent : null,
         ),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: kcBrandColor,
-      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? disabledBg
-                : kcBrandColor,
+                : accent,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? disabledFg
-                : Colors.white,
+                : onAccent,
           ),
           overlayColor: WidgetStatePropertyAll(
             Colors.white.withValues(alpha: 0.10),

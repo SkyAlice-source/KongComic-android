@@ -17,9 +17,23 @@ import 'package:kong_comic/components/components.dart';
 import 'package:kong_comic/foundation/appdata.dart';
 
 void main() {
-  // kcIsAmoled() 读的是全局 settings；测试不改盘，只在内存里切，用完还原。
-  setUp(() => appdata.settings['theme_mode'] = 'system');
-  tearDown(() => appdata.settings['theme_mode'] = 'system');
+  // kcIsAmoled() / kcAccentTheme() 读的是全局 settings；测试不改盘，只在内存里切，用完还原。
+  setUp(() {
+    appdata.settings['theme_mode'] = 'system';
+    appdata.settings['accentTheme'] = 'brand';
+  });
+  tearDown(() {
+    appdata.settings['theme_mode'] = 'system';
+    appdata.settings['accentTheme'] = 'brand';
+  });
+
+  double contrastRatio(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    final hi = la > lb ? la : lb;
+    final lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+  }
 
   Widget host(
     Widget child, {
@@ -197,6 +211,71 @@ void main() {
       final element = tester.element(find.byType(SizedBox));
       expect(kcIsAmoled(), isFalse);
       expect(kcBrandAdaptive(element), kcBrandColorOnDark);
+    });
+  });
+
+  group('墨黑强调色主题（ink）', () {
+    // 墨黑主题的硬约束：强调色取 cs.onSurface（浅色近黑 / 深色近白），落在
+    // 强调面内的前景（kcOnAccent）必须对强调色达 AA 4.5。两道题都钉死：
+    // 令牌被谁改回品牌红，或 onAccent 算成同色，这里直接红。
+    testWidgets('浅色：强调色取 onSurface、近黑底白字 ≥ 4.5', (tester) async {
+      appdata.settings['accentTheme'] = 'ink';
+      await tester.pumpWidget(host(const SizedBox()));
+      final element = tester.element(find.byType(SizedBox));
+      final cs = Theme.of(element).colorScheme;
+
+      expect(kcAccentTheme(), KcAccentTheme.ink);
+      expect(kcBrandAdaptive(element), cs.onSurface);
+      expect(kcAccentColor(element), cs.onSurface);
+      expect(kcOnAccent(element), Colors.white);
+      expect(
+        contrastRatio(kcOnAccent(element), kcAccentColor(element)),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    testWidgets('深色：强调色近白、落回 surface 深底字 ≥ 4.5', (tester) async {
+      appdata.settings['accentTheme'] = 'ink';
+      appdata.settings['theme_mode'] = 'dark';
+      await tester.pumpWidget(
+        host(const SizedBox(), brightness: Brightness.dark),
+      );
+      final element = tester.element(find.byType(SizedBox));
+      final cs = Theme.of(element).colorScheme;
+
+      expect(kcBrandAdaptive(element), cs.onSurface);
+      expect(kcAccentColor(element), cs.onSurface);
+      expect(kcOnAccent(element), cs.surface);
+      expect(
+        contrastRatio(kcOnAccent(element), kcAccentColor(element)),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
+    testWidgets('墨黑下 AMOLED 仍无彩色且强调面退中性', (tester) async {
+      appdata.settings['accentTheme'] = 'ink';
+      appdata.settings['theme_mode'] = 'amoled';
+      await tester.pumpWidget(
+        host(
+          KcCard(
+            color: kcAmoledBackground,
+            child: const Padding(
+              padding: EdgeInsets.all(kcSpaceLg),
+              child: Text(
+                'Ink on OLED',
+                style: TextStyle(fontSize: kcBody, color: kcDarkForeground),
+              ),
+            ),
+          ),
+          brightness: Brightness.dark,
+          amoled: true,
+        ),
+      );
+      final element = tester.element(find.byType(KcCard));
+      expect(kcIsAmoled(), isTrue);
+      expect(kcAccentColor(element), isNot(kcBrandColor));
+      expect(kcBrandAdaptive(element), isNot(kcBrandColorOnDark));
+      await expectAccessible(tester, contrast: true);
     });
   });
 

@@ -2,7 +2,7 @@ part of 'settings_page.dart';
 
 /// 外观：三段整齐的 Clash 纯白 22dp 大圆角卡片
 /// 1. 主题模式卡（4 张 Clash 质感缩略预览）
-/// 2. 主题颜色卡（4×2 均分网格 + 双环选中态 + 深色/AMOLED 置灰禁用态）
+/// 2. 强调色主题卡（墨黑 / 朱砂，两张带色板的可选卡；默认墨黑）
 /// 3. 显示细节卡（主页样式 + 阅读器始终深色背景 + 封面网格密度）
 class AppearanceSettings extends StatefulWidget {
   const AppearanceSettings({super.key});
@@ -14,7 +14,10 @@ class AppearanceSettings extends StatefulWidget {
 class _AppearanceSettingsState extends State<AppearanceSettings> {
   String get _mode => appdata.settings['theme_mode'] as String? ?? 'system';
 
-  String get _color => appdata.settings['color'] as String? ?? 'system';
+  /// 强调色主题：'brand'（朱砂，即原品牌红）/ 'ink'（墨黑）。
+  /// 默认墨黑（与 appdata 默认值一致）。
+  String get _accentTheme =>
+      appdata.settings['accentTheme'] as String? ?? 'ink';
 
   String get _homeStyle => appdata.settings['homeStyle'] as String? ?? 'bento';
 
@@ -62,8 +65,6 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final paletteEntries = kcThemePalettes.entries.toList();
 
     return SmoothCustomScrollView(
       slivers: [
@@ -87,7 +88,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
           ),
         ),
         _SettingPartTitle(
-          title: "Theme Color".tl,
+          title: "Accent Theme".tl,
           icon: const KcIcon(Symbols.palette_rounded, size: 20),
         ),
         SliverToBoxAdapter(
@@ -95,47 +96,39 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 kcSpaceMd,
-                kcSpaceLg,
+                kcSpaceMd,
                 kcSpaceMd,
                 kcSpaceMd,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 深色 / AMOLED 下主题色不生效，轻度置灰 + 禁用点击避免误解
-                  IgnorePointer(
-                    ignoring: isDark,
-                    child: AnimatedOpacity(
-                      duration: kcReduceMotion(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      opacity: isDark ? 0.42 : 1.0,
-                      child: Column(
-                        children: [
-                          for (var row = 0; row < paletteEntries.length; row += 4)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                bottom: row + 4 < paletteEntries.length
-                                    ? kcSpaceMd
-                                    : 0,
-                              ),
-                              child: Row(
-                                children: [
-                                  for (var col = 0; col < 4; col++)
-                                    Expanded(
-                                      child: row + col < paletteEntries.length
-                                          ? _buildColorDot(
-                                              paletteEntries[row + col].key,
-                                              paletteEntries[row + col].value.$1,
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-                                ],
-                              ),
-                            ),
-                        ],
+                  Row(
+                    spacing: kcSpaceSm,
+                    children: [
+                      Expanded(
+                        child: _buildAccentThemeCard(
+                          value: 'brand',
+                          title: "Vermilion".tl,
+                          subtitle:
+                              "Coral accent for buttons, favorites and highlights."
+                                  .tl,
+                          icon: Symbols.local_fire_department_rounded,
+                          swatch: kcBrandColor,
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: _buildAccentThemeCard(
+                          value: 'ink',
+                          title: "Ink Black".tl,
+                          subtitle:
+                              "Monochrome accents: black on light, white on dark."
+                                  .tl,
+                          icon: Symbols.contrast_rounded,
+                          swatch: cs.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: kcSpaceMd),
                   Row(
@@ -148,7 +141,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
                       const SizedBox(width: kcSpace6),
                       Expanded(
                         child: Text(
-                          "Applies to light appearance. Dark always uses brand red, AMOLED is pure grayscale."
+                          "Applies to light and dark. AMOLED is always grayscale."
                               .tl,
                           style: TextStyle(
                             fontSize: kcCaption,
@@ -493,26 +486,21 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     _ => "System".tl,
   };
 
-  /// Clash 质感缩略预览：浅色呈现「冷灰画布 + 纯白卡片 + 实心主题色条」，
-  /// 深色呈现「暖近黑 + 抬升暗卡 + 珊瑚红」，AMOLED 呈现「纯黑 + 灰阶卡 + 亮灰条」。
+  /// Clash 质感缩略预览：浅色呈现「冷灰画布 + 纯白卡片 + 实心强调色条」，
+  /// 深色呈现「暖近黑 + 抬升暗卡 + 珊瑚红」，AMOLED 呈现「纯黑 + 灰阶卡 + 亮灰条」；
+  /// 墨黑主题下强调条换成近黑（浅色）/ 近白（深色），深色画布换中性冷灰。
   Widget _buildPreview(String mode) {
-    final picked = (kcThemePalettes[_color] ?? kcThemePalettes['system']!).$1;
+    final ink = _accentTheme == 'ink';
+    final lightAccent = ink ? kcInkLightAccent : kcBrandColor;
+    final darkBg = ink ? kcInkDarkBackground : _darkBg;
+    final darkCard = ink ? kcInkDarkSurfaceContainer : kcReaderHudBg;
+    final darkAccent = ink ? kcInkDarkAccent : kcBrandColorOnDark;
 
     switch (mode) {
       case "light":
-        return _previewPane(
-          kcLightCanvas,
-          Colors.white,
-          kcShadowInk,
-          picked,
-        );
+        return _previewPane(kcLightCanvas, Colors.white, kcShadowInk, lightAccent);
       case "dark":
-        return _previewPane(
-          _darkBg,
-          kcReaderHudBg,
-          _darkFg,
-          kcBrandColorOnDark,
-        );
+        return _previewPane(darkBg, darkCard, _darkFg, darkAccent);
       case "amoled":
         return _previewPane(
           _amoledBg,
@@ -528,16 +516,11 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
                 kcLightCanvas,
                 Colors.white,
                 kcShadowInk,
-                picked,
+                lightAccent,
               ),
             ),
             Expanded(
-              child: _previewPane(
-                _darkBg,
-                kcReaderHudBg,
-                _darkFg,
-                kcBrandColorOnDark,
-              ),
+              child: _previewPane(darkBg, darkCard, _darkFg, darkAccent),
             ),
           ],
         );
@@ -601,87 +584,104 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     );
   }
 
-  /// 主题色点：选中时用「纯白内环 + 主题色外环」双环 + 对勾，去掉生硬黑框。
-  Widget _buildColorDot(String key, Color swatch) {
-    final selected = _color == key;
+  /// 强调色主题卡：色板圆点 + 图标 + 标题/说明，选中时品牌色描边 + 勾。
+  /// 与「主页样式」卡同一套语言（圆角 16 + 发丝描边 + AnimatedContainer）。
+  Widget _buildAccentThemeCard({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color swatch,
+  }) {
+    final selected = _accentTheme == value;
     final cs = Theme.of(context).colorScheme;
-    final check = swatch.computeLuminance() > 0.65 ? Colors.black : Colors.white;
-
+    final borderAccent = kcBrandAdaptive(context);
     return Semantics(
       button: true,
       selected: selected,
-      label: _colorLabel(key),
+      label: title,
       child: KcPressScale(
-        pressedScale: 0.92,
-        child: InkWell(
+        pressedScale: 0.97,
+        child: Material(
+          color: cs.surface,
           borderRadius: BorderRadius.circular(kcRadius16),
-          onTap: () => _write('color', key),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: kcSpaceXs),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: kcReduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  width: 44,
-                  height: 44,
-                  padding: EdgeInsets.all(selected ? 3 : 0),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: selected
-                        ? Border.all(color: swatch, width: 2.2)
-                        : Border.all(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _write('accentTheme', value),
+            child: AnimatedContainer(
+              duration: kcReduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              padding: const EdgeInsets.all(kcSpaceMd),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kcRadius16),
+                border: Border.all(
+                  color: selected ? borderAccent : kcTonalBorder(context),
+                  width: selected ? 1.5 : kcHairline,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: swatch,
+                          border: Border.all(
                             color: cs.outlineVariant.withValues(alpha: 0.45),
                             width: kcHairline,
                           ),
+                        ),
+                        child: KcIcon(
+                          icon,
+                          size: 15,
+                          color: swatch.computeLuminance() > 0.5
+                              ? Colors.black
+                              : Colors.white,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (selected)
+                        KcIcon(
+                          Symbols.check_circle_rounded,
+                          size: 18,
+                          color: borderAccent,
+                          filled: true,
+                        ),
+                    ],
                   ),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: swatch,
+                  const SizedBox(height: kcSpaceSm),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcBody,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
                     ),
-                    child: selected
-                        ? KcIcon(
-                            Symbols.check_rounded,
-                            size: 18,
-                            color: check,
-                            weight: 600,
-                          )
-                        : null,
                   ),
-                ),
-                const SizedBox(height: kcSpace6),
-                Text(
-                  _colorLabel(key),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: kcCaption,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    color: selected
-                        ? cs.onSurface
-                        : cs.onSurfaceVariant,
+                  const SizedBox(height: kcSpaceXs),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: kcCaption,
+                      height: 1.35,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
-
-  String _colorLabel(String key) => switch (key) {
-    "red" => "Red".tl,
-    "pink" => "Pink".tl,
-    "purple" => "Purple".tl,
-    "green" => "Green".tl,
-    "blue" => "Blue".tl,
-    "yellow" => "Yellow".tl,
-    "cyan" => "Cyan".tl,
-    _ => "Default".tl,
-  };
 }

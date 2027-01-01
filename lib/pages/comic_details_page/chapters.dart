@@ -122,7 +122,6 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final useRanges = chapters.length > _kPageChunkSize;
     final rangeCount = useRanges
         ? ((chapters.length - 1) ~/ _kPageChunkSize) + 1
@@ -209,61 +208,35 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
                     kcSpaceLg,
                     kcSpaceSm,
                   ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: kcSpaceSm,
-                      children: [
-                        for (var r = 0; r < rangeCount; r++) ...[
-                          (() {
-                            final segStart = r * _kPageChunkSize;
-                            final segCount = math.min(
-                              _kPageChunkSize,
-                              chapters.length - segStart,
-                            );
-                            final label = reverse
-                                ? "${chapters.length - segStart}–${chapters.length - segStart - segCount + 1}"
-                                : "${segStart + 1}–${segStart + segCount}";
-                            final active = r == safeRange;
-                            return KcPressScale(
-                              pressedScale: 0.96,
-                              child: Material(
-                                color: active
-                                    ? cs.onSurface
-                                    : cs.surfaceContainerLow,
-                                shape: StadiumBorder(
-                                  side: active
-                                      ? BorderSide.none
-                                      : BorderSide(
-                                          color: kcTonalBorder(context),
-                                          width: kcHairline,
-                                        ),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => setState(() => _selectedRange = r),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: kcSpaceMd,
-                                      vertical: kcSpace6,
-                                    ),
-                                    child: Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontSize: kcCaption,
-                                        fontWeight: FontWeight.w600,
-                                        color: active
-                                            ? cs.surface
-                                            : cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          })(),
+                  child: KcHScrollFade(
+                    builder: (context, controller) => SingleChildScrollView(
+                      controller: controller,
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        spacing: kcSpaceSm,
+                        children: [
+                          for (var r = 0; r < rangeCount; r++)
+                            (() {
+                              final segStart = r * _kPageChunkSize;
+                              final segCount = math.min(
+                                _kPageChunkSize,
+                                chapters.length - segStart,
+                              );
+                              final label = reverse
+                                  ? "${chapters.length - segStart}–${chapters.length - segStart - segCount + 1}"
+                                  : "${segStart + 1}–${segStart + segCount}";
+                              // 范围分段统一用 KcPillChip（选中 = 墨黑实心胶囊），
+                              // 不再在这里手写第二套胶囊样式与命中区；溢出侧由
+                              // KcHScrollFade 渐隐收边，不再硬切半截。
+                              return KcPillChip(
+                                label: label,
+                                selected: r == safeRange,
+                                onTap: () =>
+                                    setState(() => _selectedRange = r),
+                              );
+                            })(),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -635,17 +608,15 @@ Widget _buildChapterTile(
   required VoidCallback onTap,
 }) {
   final cs = context.colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  // 强调色跟着外观走：浅色 / 深色是品牌红，AMOLED 退化为中性灰。若深色仍用
-  // 主题 primary，同一颗「当前章节」的描边会和阅读按钮分成两套颜色。
-  final accent = kcAccentColor(context);
+  // 当前章节统一走「激活 = 品牌红浅底 + 加粗高对比字」：去掉原先的 1.5px 红描边，
+  // 那套「红边 + 浅底」是筛选黑胶囊 / 激活柔光红底之外的第三种选中语言。
+  // 底色 14% 与 KcPillChip.soft 同一档；文字仍用 onSurface（红字在深色底上只有
+  // 3.5~4.1:1，13sp 小字读不清，对比度优先于配色一致）。
   return Padding(
     padding: const EdgeInsets.fromLTRB(kcSpaceXs, kcSpaceXs, kcSpaceXs, kcSpaceXs),
     child: Material(
       color: isCurrent
-          // 极淡红染而不是整块 primaryContainer：既点出「当前」，又不会在
-          // 深色页面上糊成一块更亮的砖；亮色下用 7% 保持同样的轻量感。
-          ? kcAccentSurface(context, alpha: isDark ? 0.12 : 0.07)
+          ? kcAccentSurface(context, alpha: 0.14)
           : cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(kcCardRadius),
       child: InkWell(
@@ -653,34 +624,24 @@ Widget _buildChapterTile(
         borderRadius: BorderRadius.circular(kcCardRadius),
         child: Stack(
           children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(kcCardRadius),
-                border: isCurrent
-                    ? Border.all(color: accent, width: 1.5)
-                    : null,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kcSpaceMd,
+                vertical: kcSpace6,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Center(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      // 当前章节文字保持高对比（暗色下是白字）：红字在纯黑底上
-                      // 只有 4.1:1，13sp 小字读不清；「当前」交给红边+红底表达。
-                      color: isCurrent
-                          ? cs.onSurface
-                          : visited
-                          ? cs.onSurfaceVariant
-                          : cs.onSurface,
-                      fontWeight: isCurrent ? FontWeight.w600 : null,
-                    ),
+              child: Center(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isCurrent
+                        ? cs.onSurface
+                        : visited
+                        ? cs.onSurfaceVariant
+                        : cs.onSurface,
+                    fontWeight: isCurrent ? FontWeight.w600 : null,
                   ),
                 ),
               ),
